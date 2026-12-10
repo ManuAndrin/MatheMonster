@@ -1,0 +1,604 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// Runtime test menu drawn with Unity IMGUI. Right-click+Shift on a board
+/// cell opens it near the cursor.
+/// </summary>
+public class DevMenuUI : BaseMenuUI
+{
+    public TestSpawner testSpawner;
+    private Vector2 testListScrollPosition;
+    private Vector2 categoryScrollPosition;
+    private string selectedCategory = "SUM";
+
+    private readonly string[] categories =
+    {
+        "SUM", "PRODUCT", "FUNCTIONS",
+        "SYNTAX", "VALID", "STUCK", "COMPLEX", "POSITIONAL",
+        "FRACTIONS", "POWERS", "EQUALS", "DANGLING", "BRACKETS3",
+        "MACHINES"
+    };
+
+    private GUIStyle categoryStyle;
+    private GUIStyle selectedCategoryStyle;
+    private GUIStyle testButtonStyle;
+    private GUIStyle expectedStyle;
+    private GUIStyle actionButtonStyle;
+    private GUIStyle warnStyle;
+
+    // ---- Replace / Cancel modal ----
+    private bool _confirmOpen;
+    private int _confirmCollisions;
+    private System.Action _confirmOnReplace;
+
+    private void Awake()
+    {
+        if (testSpawner == null) testSpawner = GetComponent<TestSpawner>();
+        if (testSpawner == null)
+            Debug.LogError("DevMenuUI needs a TestSpawner component on the same GameObject.", this);
+    }
+
+    protected override bool HasModalDialog => _confirmOpen;
+
+    // ============================================================
+    // Styles
+    // ============================================================
+
+    private void EnsureStyles()
+    {
+        EnsureBaseStyles();
+        if (categoryStyle != null) return;
+
+        categoryStyle = new GUIStyle(GUI.skin.button)
+        {
+            alignment = TextAnchor.MiddleLeft,
+            fontSize = 12,
+            padding = new RectOffset(8, 6, 7, 7)
+        };
+        categoryStyle.normal.textColor = Color.white;
+
+        selectedCategoryStyle = new GUIStyle(categoryStyle);
+        selectedCategoryStyle.normal.background = MakeTexture(new Color(0.12f, 0.48f, 0.42f, 1f));
+
+        testButtonStyle = new GUIStyle(GUI.skin.button)
+        {
+            alignment = TextAnchor.MiddleLeft,
+            fontSize = 13,
+            wordWrap = true,
+            padding = new RectOffset(8, 8, 7, 7)
+        };
+
+        expectedStyle = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = 10,
+            wordWrap = true
+        };
+        expectedStyle.normal.textColor = new Color(0.72f, 0.78f, 0.80f);
+
+        actionButtonStyle = new GUIStyle(GUI.skin.button)
+        {
+            fontSize = 12,
+            wordWrap = true,
+            padding = new RectOffset(8, 8, 8, 8)
+        };
+
+        warnStyle = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = 13,
+            wordWrap = true
+        };
+        warnStyle.normal.textColor = new Color(1f, 0.72f, 0.35f);
+    }
+
+    // ============================================================
+    // Drawing
+    // ============================================================
+
+    private void OnGUI()
+    {
+        if (!isOpen || testSpawner == null) return;
+
+        EnsureStyles();
+        Rect rect = GetMenuRect();
+        GUI.Box(rect, GUIContent.none, windowStyle);
+
+        GUILayout.BeginArea(new Rect(rect.x + 12, rect.y + 8, rect.width - 24, rect.height - 16));
+        DrawHeader();
+        if (_confirmOpen) DrawConfirmation();
+        else               DrawMain();
+        GUILayout.EndArea();
+    }
+
+    private void DrawHeader()
+    {
+        DrawBaseHeader("BALL TESTS");
+    }
+
+    private void DrawMain()
+    {
+        GUILayout.Space(6);
+        GUILayout.BeginHorizontal();
+
+        // Left column: actions + category list
+        GUILayout.BeginVertical(GUILayout.Width(150));
+        if (GUILayout.Button("SPAWN ALL TESTS", actionButtonStyle, GUILayout.MinHeight(42)))
+        {
+            var all = new List<TestSpawner.TestSetup>(testSpawner.Tests);
+            RequestSpawnWithCollisionCheck(
+                all,
+                () => testSpawner.SpawnAllTests(board, originCell));
+            return;
+        }
+
+        if (GUILayout.Button("COPY", actionButtonStyle, GUILayout.MinHeight(36)))
+        {
+            if (board != null && LassoSelection.CopyFormation(board))
+                Debug.Log("[DevMenuUI] Selection copied for in-game paste.");
+        }
+        if (GUILayout.Button("COPY TO CLIPBOARD",
+                             actionButtonStyle, GUILayout.MinHeight(36)))
+        {
+            if (board != null) CopyFormationToClipboard();
+        }
+        if (GUILayout.Button("PASTE SELECTION", actionButtonStyle, GUILayout.MinHeight(36)))
+        {
+            if (board != null)
+                LassoSelection.PasteFormation(board, originCell);
+        }
+        if (GUILayout.Button("CUT SELECTION", actionButtonStyle, GUILayout.MinHeight(36)))
+        {
+            if (board != null && LassoSelection.CopyFormation(board))
+            {
+                LassoSelection.DeleteSelection(board);
+                Debug.Log("[DevMenuUI] Selection cut.");
+            }
+        }
+
+        categoryScrollPosition = GUILayout.BeginScrollView(
+            categoryScrollPosition,
+            GUILayout.Width(150),
+            GUILayout.ExpandHeight(true));
+
+        foreach (string category in categories)
+        {
+            GUIStyle style = category == selectedCategory
+                ? selectedCategoryStyle : categoryStyle;
+            if (GUILayout.Button(category, style, GUILayout.Height(34)))
+                selectedCategory = category;
+        }
+        GUILayout.EndScrollView();
+        GUILayout.EndVertical();
+
+        GUILayout.Space(12);
+
+        // Right column: category spawn + test list
+        GUILayout.BeginVertical();
+        if (GUILayout.Button("SPAWN ALL " + selectedCategory + " TESTS",
+                             actionButtonStyle, GUILayout.MinHeight(38)))
+        {
+            var list = new List<TestSpawner.TestSetup>();
+            foreach (var s in testSpawner.Tests)
+                if (s.category == selectedCategory) list.Add(s);
+
+            RequestSpawnWithCollisionCheck(
+                list,
+                () => testSpawner.SpawnCategoryTests(
+                    selectedCategory, board, originCell, null));
+            return;
+        }
+        GUILayout.Space(6);
+
+        testListScrollPosition = GUILayout.BeginScrollView(
+            testListScrollPosition, GUILayout.ExpandHeight(true));
+
+        foreach (var setup in testSpawner.Tests)
+        {
+            if (setup.category != selectedCategory) continue;
+
+            if (GUILayout.Button(setup.name, testButtonStyle, GUILayout.MinHeight(32)))
+            {
+                RequestSpawnWithCollisionCheck(
+                    new List<TestSpawner.TestSetup> { setup },
+                    () => testSpawner.SpawnTest(setup, board, originCell));
+                return;
+            }
+            GUILayout.Label("Expected: " + setup.expected, expectedStyle);
+            GUILayout.Space(5);
+        }
+        GUILayout.EndScrollView();
+        GUILayout.EndVertical();
+
+        GUILayout.EndHorizontal();
+    }
+
+    private void DrawConfirmation()
+    {
+        GUILayout.Space(20);
+        GUILayout.Label("Replace existing balls?", titleStyle);
+        GUILayout.Space(8);
+        GUILayout.Label(
+            $"{_confirmCollisions} cell(s) in this test's footprint are already occupied. " +
+            "Replacing will remove the balls currently in those cells.",
+            warnStyle);
+        GUILayout.Space(16);
+
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("Replace", GUILayout.Height(34)))
+        {
+            var action = _confirmOnReplace;
+            _confirmOpen = false;
+            _confirmOnReplace = null;
+            action?.Invoke();
+        }
+        if (GUILayout.Button("Cancel", GUILayout.Height(34)))
+        {
+            _confirmOpen = false;
+            _confirmOnReplace = null;
+        }
+        GUILayout.EndHorizontal();
+    }
+
+    // ============================================================
+    // Replace / Cancel routing
+    // ============================================================
+
+    public void ConfirmReplace(int collisions, System.Action onReplace)
+    {
+        _confirmCollisions = collisions;
+        _confirmOnReplace = onReplace;
+        _confirmOpen = true;
+        ShouldBlockSpawnerInput = true;
+    }
+
+    private void RequestSpawnWithCollisionCheck(
+        List<TestSpawner.TestSetup> setups, System.Action spawnAction)
+    {
+        if (board == null || setups == null || setups.Count == 0) return;
+
+        var hits = testSpawner.GetOccupiedCells(setups, board, originCell);
+        if (hits.Count == 0)
+        {
+            spawnAction?.Invoke();
+            Close();
+            return;
+        }
+
+        ConfirmReplace(hits.Count, () =>
+        {
+            foreach (var cell in hits)
+            {
+                var occupant = board.GetOrNull(cell);
+                if (occupant == null) continue;
+                board.Remove(cell);
+                if (occupant.gameObject != null) Destroy(occupant.gameObject);
+            }
+            spawnAction?.Invoke();
+            Close();
+        });
+    }
+
+    private void CopyFormationToClipboard()
+    {
+        if (board == null) return;
+
+        var cells = LassoSelection.GetSelectedCells(board);
+        if (cells == null || cells.Count == 0)
+        {
+            Debug.LogWarning("[DevMenuUI] Select some balls with the lasso first.");
+            return;
+        }
+
+        // Anchor at the bounding-box bottom-left, matching in-game paste.
+        Vector2Int anchor = new Vector2Int(int.MaxValue, int.MaxValue);
+        foreach (var cell in cells)
+        {
+            if (cell.x < anchor.x) anchor.x = cell.x;
+            if (cell.y < anchor.y) anchor.y = cell.y;
+        }
+        if (anchor.x == int.MaxValue) return;
+
+        var sb = new System.Text.StringBuilder();
+
+        string blanksComment = BuildBlanksComment(board, cells, anchor);
+        if (!string.IsNullOrEmpty(blanksComment))
+            sb.AppendLine(blanksComment);
+
+        string equalsComment = BuildEqualsComment(board, cells, anchor);
+        if (!string.IsNullOrEmpty(equalsComment))
+            sb.AppendLine(equalsComment);
+
+        string varComment = BuildVariablesComment(board, cells, anchor);
+        if (!string.IsNullOrEmpty(varComment))
+            sb.AppendLine(varComment);
+
+        string bracketComment = BuildBracketsComment(board, cells, anchor);
+        if (!string.IsNullOrEmpty(bracketComment))
+            sb.AppendLine(bracketComment);
+
+        sb.AppendLine("tests.Add(new TestSetup(\"SUM\", \"My formation\", \"Expected result\",");
+
+        var sortedCells = new List<Vector2Int>(cells);
+        sortedCells.Sort((a, b) =>
+        {
+            if (a.y != b.y) return a.y.CompareTo(b.y);
+            return a.x.CompareTo(b.x);
+        });
+
+        int emitted = 0;
+        foreach (var cell in sortedCells)
+        {
+            var ball = board.GetOrNull(cell);
+            if (ball == null) continue;
+
+            string content = ball.GetMathContent();
+            content = content
+                .Replace("\\", "\\\\")
+                .Replace("\"", "\\\"");
+
+            int dx = cell.x - anchor.x;
+            int dy = cell.y - anchor.y;
+
+            string facingArg = string.Empty;
+            var dop = ball.GetComponent<DirectionalOperator>();
+            if (dop != null && dop.IsActive)
+            {
+                facingArg = ", DirectionalOperator.Facing." +
+                            dop.FacingDirection.ToString();
+            }
+
+            int bracketLevel = board.GetBracketLevel(cell);
+            string bracketArg = string.Empty;
+            if (bracketLevel > 0)
+            {
+                if (facingArg.Length == 0) facingArg = ", null";
+                bracketArg = ", " + bracketLevel;
+            }
+
+            sb.Append("    new BallPlacement(")
+              .Append(dx).Append(", ")
+              .Append(dy).Append(", \"")
+              .Append(content).Append("\"")
+              .Append(facingArg)
+              .Append(bracketArg)
+              .Append(")");
+
+            emitted++;
+            sb.AppendLine(",");
+        }
+
+        if (emitted == 0)
+        {
+            Debug.LogWarning("[DevMenuUI] Selection contained no balls.");
+            return;
+        }
+
+        string text = sb.ToString();
+        int lastComma = text.LastIndexOf(',');
+        if (lastComma >= 0)
+            text = text.Substring(0, lastComma) + "));\n";
+
+        GUIUtility.systemCopyBuffer = text;
+        Debug.Log($"[DevMenuUI] Copied {emitted} ball(s) to the system clipboard.");
+    }
+
+    private string BuildBlanksComment(
+        GridBoardManager board, List<Vector2Int> cells, Vector2Int anchor)
+    {
+        var entries = new List<(Vector2Int cell, string val)>();
+        foreach (var cell in cells)
+        {
+            var ball = board.GetOrNull(cell);
+            if (ball == null) continue;
+            if (ball.IsLocked) continue;
+            bool isBlank = string.IsNullOrEmpty(ball.GetMathContent().Trim());
+            if (!isBlank) continue;
+
+            string val = ball.IsSolverOutput ? ball.GetSolverOutputContent() : "?";
+            if (string.IsNullOrEmpty(val)) val = "?";
+            entries.Add((cell, val));
+        }
+
+        entries.Sort((a, b) =>
+        {
+            if (a.cell.y != b.cell.y) return a.cell.y.CompareTo(b.cell.y);
+            return a.cell.x.CompareTo(b.cell.x);
+        });
+
+        if (entries.Count == 0) return string.Empty;
+
+        var parts = new List<string>();
+        foreach (var (cell, val) in entries)
+            parts.Add($"({cell.x - anchor.x},{cell.y - anchor.y})={val}");
+        return "// blanks: " + string.Join(", ", parts);
+    }
+
+    private string BuildEqualsComment(
+        GridBoardManager board, List<Vector2Int> cells, Vector2Int anchor)
+    {
+        var entries = new List<(Vector2Int cell, string text)>();
+        foreach (var cell in cells)
+        {
+            var ball = board.GetOrNull(cell);
+            if (ball == null) continue;
+            if (ball.GetMathContent().Trim() != "=") continue;
+
+            MathEquationBuilder.ConnectedEquation eq = null;
+            if (board.CurrentEquations != null)
+            {
+                foreach (var candidate in board.CurrentEquations)
+                    if (candidate?.equalsBall == ball) { eq = candidate; break; }
+            }
+
+            byte state = ball.EquationState;
+            string word = state == 1 ? "green" : state == 2 ? "red" : "blue";
+
+            string slots = BuildSlotDirections(board, cell, eq);
+            string suffix = string.IsNullOrEmpty(slots) ? "" : ":" + slots;
+            entries.Add((cell,
+                $"({cell.x - anchor.x},{cell.y - anchor.y})={word}{suffix}"));
+        }
+
+        entries.Sort((a, b) =>
+        {
+            if (a.cell.y != b.cell.y) return a.cell.y.CompareTo(b.cell.y);
+            return a.cell.x.CompareTo(b.cell.x);
+        });
+
+        if (entries.Count == 0) return string.Empty;
+
+        var parts = new List<string>();
+        foreach (var (_, text) in entries) parts.Add(text);
+        return "// equals: " + string.Join(", ", parts);
+    }
+
+    private string BuildBracketsComment(
+        GridBoardManager board, List<Vector2Int> cells, Vector2Int anchor)
+    {
+        var entries = new List<(Vector2Int cell, int level)>();
+        foreach (var cell in cells)
+        {
+            int level = board.GetBracketLevel(cell);
+            if (level <= 0) continue;
+            entries.Add((cell, level));
+        }
+
+        if (entries.Count == 0) return string.Empty;
+
+        entries.Sort((a, b) =>
+        {
+            if (a.cell.y != b.cell.y) return a.cell.y.CompareTo(b.cell.y);
+            return a.cell.x.CompareTo(b.cell.x);
+        });
+
+        var parts = new List<string>();
+        foreach (var (cell, level) in entries)
+            parts.Add($"({cell.x - anchor.x},{cell.y - anchor.y})=L{level}");
+        return "// brackets: " + string.Join(", ", parts);
+    }
+
+    private string BuildSlotDirections(
+        GridBoardManager board, Vector2Int eqCell,
+        MathEquationBuilder.ConnectedEquation eq)
+    {
+        var order = new (char tag, Vector2Int delta)[]
+        {
+            ('N', new Vector2Int( 0,  1)),
+            ('E', new Vector2Int( 1,  0)),
+            ('S', new Vector2Int( 0, -1)),
+            ('W', new Vector2Int(-1,  0)),
+        };
+
+        var parts = new List<string>();
+        foreach (var (tag, delta) in order)
+        {
+            var neighborCell = eqCell + delta;
+            var neighbor = board.GetOrNull(neighborCell);
+            if (neighbor == null) continue;
+
+            string val = "?";
+            if (eq != null && eq.slots != null && eq.slotBalls != null)
+            {
+                for (int i = 0; i < eq.slotBalls.Count; i++)
+                {
+                    if (eq.slotBalls[i] == null) continue;
+                    if (!eq.slotBalls[i].Contains(neighbor)) continue;
+                    if (TryEvaluateSlot(eq.slots[i], out double v))
+                        val = FormatSlotValue(v);
+                    break;
+                }
+            }
+            parts.Add($"{tag}({val})");
+        }
+
+        return parts.Count > 0 ? string.Join(",", parts) : string.Empty;
+    }
+
+    private static bool TryEvaluateSlot(
+        MathEquationBuilder.ExprNode node, out double v)
+    {
+        v = 0;
+        if (node == null) return false;
+        switch (node)
+        {
+            case MathEquationBuilder.NumberNode n:
+                v = n.value; return true;
+
+            case MathEquationBuilder.VarNode vn:
+                if (vn.sourceBalls != null)
+                {
+                    foreach (var vb in vn.sourceBalls)
+                    {
+                        if (vb == null || !vb.HasResolvedVariable) continue;
+                        v = vb.ResolvedVariableValue;
+                        return true;
+                    }
+                }
+                return false;
+
+            case MathEquationBuilder.OpNode o when o.left != null && o.right != null:
+                if (!TryEvaluateSlot(o.left, out double l)) return false;
+                if (!TryEvaluateSlot(o.right, out double r)) return false;
+                switch (o.op)
+                {
+                    case '+': v = l + r; return true;
+                    case '-': v = l - r; return true;
+                    case '*': v = l * r; return true;
+                    case '/': if (r == 0) return false; v = l / r; return true;
+                    case '^': v = System.Math.Pow(l, r); return true;
+                }
+                return false;
+
+            case MathEquationBuilder.OpNode o when o.left != null && o.hasFixedExponent:
+                if (!TryEvaluateSlot(o.left, out double b)) return false;
+                if (!TryEvaluateSlot(o.fixedExponent, out double e)) return false;
+                v = System.Math.Pow(b, e); return true;
+
+            default:
+                return false;
+        }
+    }
+
+    private static string FormatSlotValue(double v)
+    {
+        double rounded = System.Math.Round(v, 9);
+        if (System.Math.Abs(rounded - System.Math.Round(rounded)) < 1e-9)
+            return System.Math.Round(rounded).ToString("G",
+                System.Globalization.CultureInfo.InvariantCulture);
+        return v.ToString("G6", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    private string BuildVariablesComment(
+        GridBoardManager board, List<Vector2Int> cells, Vector2Int anchor)
+    {
+        var parts = new List<string>();
+        foreach (var cell in cells)
+        {
+            var ball = board.GetOrNull(cell);
+            if (ball == null) continue;
+            if (!ball.IsPureVariableBall(out char letter)) continue;
+
+            string val = ball.HasResolvedVariable
+                ? ball.ResolvedVariableValue.ToString("G", System.Globalization.CultureInfo.InvariantCulture)
+                : "?";
+            parts.Add($"({cell.x - anchor.x},{cell.y - anchor.y})={letter}:{val}");
+        }
+        return parts.Count > 0 ? "// variables: " + string.Join(", ", parts) : string.Empty;
+    }
+
+    // ============================================================
+    // Utilities
+    // ============================================================
+
+    protected override void OnDestroy()
+    {
+        base.OnDestroy();
+        DestroyStyleTexture(selectedCategoryStyle);
+    }
+
+    private void DestroyStyleTexture(GUIStyle style)
+    {
+        if (style != null && style.normal.background != null)
+            Destroy(style.normal.background);
+    }
+}

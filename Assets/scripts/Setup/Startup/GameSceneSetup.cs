@@ -1,0 +1,391 @@
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.SceneManagement;
+using System.Collections;
+
+public class GameSceneSetup : MonoBehaviour
+{
+    [Tooltip("If true, builds the game in Awake. Set this in the GameCore scene. " +
+             "Leave false only if you're driving BuildGame() manually from a " +
+             "menu for a special case.")]
+    public bool AutoStart = true;
+
+    public float OrthoSize = 6f;
+    public const int MiniBoardLayerIndex = 22;
+    public const int MainBoardLayerIndex = 23;
+
+    
+    [Header("Unified Grid Ball")]
+    [Tooltip("The single prefab used for all grid balls. Must contain BallNumber and GridBall.")]
+    public GameObject BallPrefab;
+
+    [Header("Grid Ball Sprites")]
+    public Sprite NumberSprite;
+    public Sprite EmptySprite;
+    public Sprite TextSprite;
+    public Sprite DirectionalOperatorStraightSprite;
+    public Sprite DirectionalOperatorTurnSprite;
+    public Sprite FunctionSprite;
+    public Sprite NonDirectionalOperatorSprite;
+    public Sprite FunctionalOperatorSprite;
+
+
+    private bool _isBuilding;
+    private GameModeContext _activeContext;
+    private GameModeHost _modeHost;
+    private Scene _activeModeScene;
+
+    private void Awake()
+    {
+        if (!AutoStart) return;
+        BuildGame();
+    }
+
+    /// <summary>
+    /// Starts the Phase 3C flow: build the shared core, load the selected mode
+    /// scene additively, initialize that scene's layer prefabs, then finalize
+    /// camera/drag contexts once all boards exist.
+    /// </summary>
+    public void BuildGame()
+    {
+        if (!_isBuilding)
+            StartCoroutine(BuildGameRoutine());
+    }
+
+    private IEnumerator BuildGameRoutine()
+    {
+        _isBuilding = true;
+
+        GameMode mode = GameModeRegistry.Create(PendingGameLaunch.Mode);
+        GameModeContext ctx = BuildCore();
+        _activeContext = ctx;
+
+        var hostGo = new GameObject("GameModeHost");
+        hostGo.transform.SetParent(transform, false);
+        var host = hostGo.AddComponent<GameModeHost>();
+        _modeHost = host;
+
+        string modeSceneName = GameModeRegistry.GetSceneName(PendingGameLaunch.Mode);
+        AsyncOperation loadOperation = null;
+        try
+        {
+            loadOperation = SceneManager.LoadSceneAsync(modeSceneName, LoadSceneMode.Additive);
+        }
+        catch (System.Exception exception)
+        {
+            Debug.LogError($"[GameSceneSetup] Could not load mode scene '{modeSceneName}'. " +
+                           "Add it to File > Build Settings > Scenes In Build.\n" + exception);
+            _isBuilding = false;
+            yield break;
+        }
+
+        if (loadOperation == null)
+        {
+            Debug.LogError($"[GameSceneSetup] Scene '{modeSceneName}' is not in Build Settings. " +
+                           "Add all three mode scenes to Scenes In Build.");
+            _isBuilding = false;
+            yield break;
+        }
+
+        while (!loadOperation.isDone)
+            yield return null;
+
+        Scene modeScene = SceneManager.GetSceneByName(modeSceneName);
+        if (!modeScene.IsValid() || !modeScene.isLoaded)
+        {
+            Debug.LogError($"[GameSceneSetup] Mode scene '{modeSceneName}' failed to load.");
+            _isBuilding = false;
+            yield break;
+        }
+
+        SceneManager.SetActiveScene(modeScene);
+        _activeModeScene = modeScene;
+        ModeSceneBootstrapper bootstrapper = FindBootstrapper(modeScene);
+        if (bootstrapper == null)
+        {
+            Debug.LogError($"[GameSceneSetup] Scene '{modeSceneName}' needs a " +
+                           "ModeSceneBootstrapper component on one of its root objects.");
+            _isBuilding = false;
+            yield break;
+        }
+
+        bootstrapper.Initialize(ctx, mode, host);
+        FinalizeCore(ctx);
+        _isBuilding = false;
+    }
+
+    /// <summary>
+    /// Loads a different mode scene without rebuilding GameCore. This is the
+    /// supported entry point for future in-game mode switching UI.
+    /// </summary>
+    public void SwitchMode(PendingGameLaunch.LaunchMode targetMode)
+    {
+        if (_isBuilding)
+        {
+            Debug.LogWarning("[GameSceneSetup] Cannot switch modes while another scene transition is running.");
+            return;
+        }
+        if (_activeContext == null || _modeHost == null)
+        {
+            Debug.LogError("[GameSceneSetup] BuildGame must complete before switching modes.");
+            return;
+        }
+        StartCoroutine(SwitchModeRoutine(targetMode));
+    }
+
+    private IEnumerator SwitchModeRoutine(PendingGameLaunch.LaunchMode targetMode)
+    {
+        _isBuilding = true;
+        string targetSceneName = GameModeRegistry.GetSceneName(targetMode);
+        if (_activeModeScene.IsValid() && _activeModeScene.name == targetSceneName)
+        {
+            _isBuilding = false;
+            yield break;
+        }
+
+        // Make GameCore active before unloading the old mode scene.
+        Scene coreScene = gameObject.scene;
+        if (coreScene.IsValid() && coreScene.isLoaded)
+            SceneManager.SetActiveScene(coreScene);
+
+        _modeHost.ClearModeForSwitch();
+        ClearModeReferences(_activeContext);
+        FinalizeCore(_activeContext); // Main-board-only input/camera contexts.
+
+        if (_activeModeScene.IsValid() && _activeModeScene.isLoaded)
+        {
+            AsyncOperation unloadOperation = SceneManager.UnloadSceneAsync(_activeModeScene);
+            if (unloadOperation != null)
+                while (!unloadOperation.isDone) yield return null;
+        }
+        _activeModeScene = default;
+
+        PendingGameLaunch.Mode = targetMode;
+        string loadName = GameModeRegistry.GetSceneName(targetMode);
+        AsyncOperation loadOperation = null;
+        try
+        {
+            loadOperation = SceneManager.LoadSceneAsync(loadName, LoadSceneMode.Additive);
+        }
+        catch (System.Exception exception)
+        {
+            Debug.LogError($"[GameSceneSetup] Could not load mode scene '{loadName}'.\n" + exception);
+        }
+
+        if (loadOperation == null)
+        {
+            Debug.LogError($"[GameSceneSetup] Mode scene '{loadName}' is unavailable. Check Build Settings.");
+            _isBuilding = false;
+            yield break;
+        }
+        while (!loadOperation.isDone) yield return null;
+
+        Scene newModeScene = SceneManager.GetSceneByName(loadName);
+        if (!newModeScene.IsValid() || !newModeScene.isLoaded)
+        {
+            Debug.LogError($"[GameSceneSetup] Mode scene '{loadName}' failed to load.");
+            _isBuilding = false;
+            yield break;
+        }
+
+        SceneManager.SetActiveScene(newModeScene);
+        _activeModeScene = newModeScene;
+        ModeSceneBootstrapper bootstrapper = FindBootstrapper(newModeScene);
+        if (bootstrapper == null)
+        {
+            Debug.LogError($"[GameSceneSetup] Scene '{loadName}' has no ModeSceneBootstrapper.");
+            _isBuilding = false;
+            yield break;
+        }
+
+        bootstrapper.Initialize(_activeContext, GameModeRegistry.Create(targetMode), _modeHost);
+        FinalizeCore(_activeContext);
+        _isBuilding = false;
+    }
+
+    private static void ClearModeReferences(GameModeContext ctx)
+    {
+        if (ctx == null) return;
+        ctx.MiniBoard = null;
+        ctx.Rack = null;
+        ctx.MiniWindow = null;
+        ctx.PlayLayerRoot = null;
+        ctx.PlayLayerCanvasRoot = null;
+        ctx.BuildLayerRoot = null;
+        ctx.DevLayerRoot = null;
+        ctx.CommonUIRoot = null;
+        if (ctx.DragController != null)
+        {
+            ctx.DragController.RegularBagButtonRef = null;
+            ctx.DragController.MonsterBagButtonRef = null;
+        }
+        ctx.WorldRoot = null;
+        ctx.CanvasTransform = null;
+    }
+
+    private static ModeSceneBootstrapper FindBootstrapper(Scene scene)
+    {
+        foreach (GameObject root in scene.GetRootGameObjects())
+        {
+            var bootstrapper = root.GetComponentInChildren<ModeSceneBootstrapper>(true);
+            if (bootstrapper != null) return bootstrapper;
+        }
+        return null;
+    }
+
+    /// <summary>Creates only objects shared by every mode.</summary>
+    private GameModeContext BuildCore()
+    {
+        // ---- Main camera ----
+        var camGo = new GameObject("MainCamera");
+        camGo.transform.position = new Vector3(0f, 0f, -10f);
+        var mainCamera = camGo.AddComponent<Camera>();
+        mainCamera.orthographic = true;
+        mainCamera.orthographicSize = OrthoSize;
+        mainCamera.clearFlags = CameraClearFlags.SolidColor;
+        mainCamera.backgroundColor = new Color(0x23 / 255f, 0x35 / 255f, 0x52 / 255f, 1f);
+        camGo.transform.SetParent(transform, false);
+        mainCamera.cullingMask = 1 << MainBoardLayerIndex;
+        camGo.tag = "MainCamera";
+        var cameraController = camGo.AddComponent<BoardCameraController>();
+
+        // ---- Main board and its renderers ----
+        var boardGo = new GameObject("MainBoard");
+        boardGo.transform.SetParent(transform, false);
+        boardGo.layer = MainBoardLayerIndex;
+        var mainBoard = boardGo.AddComponent<GridBoardManager>();
+        mainBoard.BoardId = "main";
+
+        
+        // ---- Shared prefab and sprite services ----
+        var prefabHolderGo = new GameObject("GridBallPrefabs");
+        prefabHolderGo.transform.SetParent(transform, false);
+
+        var prefabHolder = prefabHolderGo.AddComponent<GridBallPrefabs>();
+        prefabHolder.BallPrefab = BallPrefab;
+
+        var spriteFactoryGo = new GameObject("BallSpriteFactory");
+        spriteFactoryGo.transform.SetParent(transform, false);
+
+        var spriteFactory = spriteFactoryGo.AddComponent<BallSpriteFactory>();
+
+        spriteFactory.Configure(
+            NumberSprite,
+            EmptySprite,
+            DirectionalOperatorStraightSprite,
+            DirectionalOperatorTurnSprite,
+            FunctionSprite,
+            NonDirectionalOperatorSprite,
+            FunctionalOperatorSprite,
+            TextSprite);
+
+
+        // ---- Main-board renderers and history ----
+        var gridRenderer = boardGo.AddComponent<GridRenderer>();
+        gridRenderer.TargetCamera = mainCamera;
+        gridRenderer.OverrideLayerIndex = MainBoardLayerIndex;
+
+        var bracketRenderer = boardGo.AddComponent<GridBracketRenderer>();
+        bracketRenderer.SortingOrder = -1;
+        boardGo.AddComponent<BoardUndoHistory>();
+
+        // ---- Shared interaction systems ----
+        var highlightGo = new GameObject("Highlighter");
+        highlightGo.transform.SetParent(transform, false);
+        var highlighter = highlightGo.AddComponent<GridCellHighlighter>();
+
+        var dragGo = new GameObject("GridDrag");
+        dragGo.transform.SetParent(transform, false);
+        var dragController = dragGo.AddComponent<GridDragController>();
+        dragController.Highlighter = highlighter;
+
+        var ballHoverRouterGo = new GameObject("BallHoverRouter");
+        ballHoverRouterGo.transform.SetParent(transform, false);
+        ballHoverRouterGo.AddComponent<BallHoverRouter>();
+
+        var keyboardSpawnerGo = new GameObject("KeyboardSpawner");
+        keyboardSpawnerGo.transform.SetParent(transform, false);
+        keyboardSpawnerGo.AddComponent<KeyboardSpawner>();
+
+        var lassoGo = new GameObject("LassoSelection");
+        lassoGo.transform.SetParent(transform, false);
+        lassoGo.AddComponent<LassoSelection>();
+
+        // ---- Shared EventSystem ----
+        // Each additive mode scene owns its own Canvas and mode-specific UI.
+        // The EventSystem stays in GameCore so there is only one active input system.
+        if (UnityEngine.EventSystems.EventSystem.current == null)
+        {
+            var eventSystemGo = new GameObject("EventSystem");
+            eventSystemGo.transform.SetParent(transform, false);
+            eventSystemGo.AddComponent<UnityEngine.EventSystems.EventSystem>();
+            eventSystemGo.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();
+        }
+
+        return new GameModeContext
+        {
+            MainBoard = mainBoard,
+            DragController = dragController,
+            MainCamera = mainCamera,
+            CameraController = cameraController,
+            Highlighter = highlighter,
+            WorldRoot = null, // Assigned to the loaded additive mode-scene root.
+            CanvasTransform = null, // Created by ModeSceneBootstrapper in that scene.
+            MainBoardLayerIndex = MainBoardLayerIndex,
+            MiniBoardLayerIndex = MiniBoardLayerIndex,
+        };
+    }
+
+    /// <summary>
+    /// Called after Apply has created any optional board. The input and camera
+    /// systems need the complete board list before the first frame updates.
+    /// </summary>
+    private static void FinalizeCore(GameModeContext ctx)
+    {
+        var boardContexts = new System.Collections.Generic.List<GridDragController.BoardContext>
+        {
+            new GridDragController.BoardContext
+            {
+                Name = "Main",
+                Board = ctx.MainBoard,
+                Camera = ctx.MainCamera,
+                UiRect = null,
+                LayerIndex = ctx.MainBoardLayerIndex,
+            }
+        };
+
+        var cameraContexts = new System.Collections.Generic.List<BoardCameraController.CameraContext>
+        {
+            new BoardCameraController.CameraContext
+            {
+                Name = "Main",
+                Camera = ctx.MainCamera,
+                UiRect = null,
+                LayerIndex = ctx.MainBoardLayerIndex,
+            }
+        };
+
+        if (ctx.MiniWindow != null)
+        {
+            boardContexts.Add(new GridDragController.BoardContext
+            {
+                Name = "Mini",
+                Board = ctx.MiniWindow.BoardManager,
+                Camera = ctx.MiniWindow.MiniCamera,
+                UiRect = ctx.MiniWindow.UiRect,
+                LayerIndex = ctx.MiniBoardLayerIndex,
+            });
+
+            cameraContexts.Add(new BoardCameraController.CameraContext
+            {
+                Name = "Mini",
+                Camera = ctx.MiniWindow.MiniCamera,
+                UiRect = ctx.MiniWindow.UiRect,
+                LayerIndex = ctx.MiniBoardLayerIndex,
+            });
+        }
+
+        ctx.DragController.Initialize(boardContexts.ToArray());
+        ctx.CameraController.Initialize(cameraContexts.ToArray());
+    }
+}
