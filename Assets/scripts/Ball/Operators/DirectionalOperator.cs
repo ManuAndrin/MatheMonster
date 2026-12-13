@@ -192,32 +192,41 @@
                 ? BallShapes.ShapeOf(content)
                 : _displayShape;
 
-            Sprite target = displayShape switch
+            // One shared sprite per operator family. Directional straight/turn
+            // tokens use the same artwork; the configured baseline direction
+            // handles the artwork's authored orientation.
+            Sprite target;
+            switch (displayShape)
             {
-                BallShape.DirectionalOperatorTurn     => factory.DirectionalOperatorTurn,
-                BallShape.DirectionalOperatorStraight => factory.DirectionalOperatorStraight,
-                BallShape.Function                    => factory.Function,
-                BallShape.NonDirectionalOperator      => factory.NonDirectionalOperator,
-                BallShape.FunctionalOperator          => factory.FunctionalOperator,
-                BallShape.Text                        => factory.Text,
-                _                                     => isBlank ? factory.Empty : factory.Number,
-            };
+                case BallShape.DirectionalOperatorTurn:
+                case BallShape.DirectionalOperatorStraight:
+                    target = factory.DirectionalOperator;
+                    break;
+                case BallShape.Function:
+                    target = factory.Function;
+                    break;
+                case BallShape.NonDirectionalOperator:
+                    target = factory.NonDirectionalOperator;
+                    break;
+                case BallShape.FunctionalOperator:
+                case BallShape.Text:
+                    target = factory.EmptyText;
+                    break;
+                default:
+                    target = isBlank ? factory.EmptyText : factory.Number;
+                    break;
+            }
 
             // Text balls inherit their visual shape from TextBallPrefab.
             // If no text override was loaded, keep the sprite already assigned
             // to the prefab instead of replacing it with the number sprite.
-            if (target == null && displayShape == BallShape.Text)
+            if (target == null && (displayShape == BallShape.Text ||
+                                   displayShape == BallShape.FunctionalOperator))
                 return;
 
-            // Preserve the existing fallbacks for all non-text ball shapes.
+            // Preserve a safe fallback for missing sprite assignments.
             if (target == null)
-            {
-                target = displayShape switch
-                {
-                    BallShape.DirectionalOperatorTurn => factory.DirectionalOperatorStraight,
-                    _ => factory.Number,
-                };
-            }
+                target = factory.Number;
 
             if (target != null && _spriteRenderer.sprite != target)
                 _spriteRenderer.sprite = target;
@@ -275,24 +284,34 @@
     }
 
     /// <summary>
-    /// The Z-rotation (degrees) that the sprite's Out side points at when
-    /// transform.rotation is identity. Subtracted from FacingToZRotation when
-    /// applying a facing so the sprite's visual Out lines up with the logic.
-    ///
-    ///   DirectionalOperatorStraight / Turn : authored Out = West  → 90°
-    ///   Function                           : authored Out = South → 180°
+    /// The direction the sprite's Out side points when its Transform rotation
+    /// is zero. These defaults are configured on GameSceneSetup so a newly
+    /// authored/replaced sprite can be aligned without changing gameplay.
     /// </summary>
     private static float AuthoredOutZRotation(BallNumber ball)
     {
         if (ball == null) return 0f;
+
+        var factory = BallSpriteFactory.Instance;
         var shape = BallShapes.ShapeOf(ball.GetMathContent());
+
         switch (shape)
         {
             case BallShape.DirectionalOperatorStraight:
             case BallShape.DirectionalOperatorTurn:
-                return 90f;     // authored Out = West
+            {
+                var direction = factory != null
+                    ? factory.DirectionalOperatorDefaultDirection
+                    : Facing.West;
+                return FacingToZRotation(direction);
+            }
             case BallShape.Function:
-                return 180f;    // authored Out = South
+            {
+                var direction = factory != null
+                    ? factory.FunctionOperatorDefaultDirection
+                    : Facing.South;
+                return FacingToZRotation(direction);
+            }
             default:
                 return 0f;
         }
