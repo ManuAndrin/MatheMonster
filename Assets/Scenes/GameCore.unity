@@ -152,13 +152,12 @@ MonoBehaviour:
   OrthoSize: 6
   BallPrefab: {fileID: 6005341120026019417, guid: e17b6b458e13e244a8d5a4917e04947e, type: 3}
   NumberSprite: {fileID: -3874800594110925324, guid: d91ca70d78614694288a9f133dba6453, type: 3}
-  EmptySprite: {fileID: -53415377773091225, guid: d91ca70d78614694288a9f133dba6453, type: 3}
-  TextSprite: {fileID: -53415377773091225, guid: d91ca70d78614694288a9f133dba6453, type: 3}
-  DirectionalOperatorStraightSprite: {fileID: 8201460538148797910, guid: d91ca70d78614694288a9f133dba6453, type: 3}
-  DirectionalOperatorTurnSprite: {fileID: 1701929125575349724, guid: d91ca70d78614694288a9f133dba6453, type: 3}
+  EmptyTextSprite: {fileID: -53415377773091225, guid: d91ca70d78614694288a9f133dba6453, type: 3}
+  DirectionalOperatorSprite: {fileID: 8201460538148797910, guid: d91ca70d78614694288a9f133dba6453, type: 3}
   FunctionSprite: {fileID: 3521145240831236332, guid: d91ca70d78614694288a9f133dba6453, type: 3}
   NonDirectionalOperatorSprite: {fileID: -5146061659871358085, guid: d91ca70d78614694288a9f133dba6453, type: 3}
-  FunctionalOperatorSprite: {fileID: -53415377773091225, guid: d91ca70d78614694288a9f133dba6453, type: 3}
+  DirectionalOperatorDefaultDirection: 3
+  FunctionOperatorDefaultDirection: 2
 --- !u!4 &63721848
 Transform:
   m_ObjectHideFlags: 0
