@@ -195,7 +195,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   ShowTopMostFoldoutHeaderGroup: 1
   library: {fileID: 11400000, guid: c009cb2a86bf61747a966e1be90e481d, type: 2}
-  monsterLibrary: {fileID: 11400000, guid: 7ba1078c0d68975448ad114faa4337b7, type: 2}
+  monsterLibrary: {fileID: 0}
 --- !u!4 &1842758077
 Transform:
   m_ObjectHideFlags: 0
