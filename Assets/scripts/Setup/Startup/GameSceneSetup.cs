@@ -21,13 +21,17 @@ public class GameSceneSetup : MonoBehaviour
 
     [Header("Grid Ball Sprites")]
     public Sprite NumberSprite;
-    public Sprite EmptySprite;
-    public Sprite TextSprite;
-    public Sprite DirectionalOperatorStraightSprite;
-    public Sprite DirectionalOperatorTurnSprite;
+    [Tooltip("Shared sprite for empty and text balls.")]
+    public Sprite EmptyTextSprite;
+    public Sprite DirectionalOperatorSprite;
     public Sprite FunctionSprite;
     public Sprite NonDirectionalOperatorSprite;
-    public Sprite FunctionalOperatorSprite;
+
+    [Header("Grid Ball Rotation Defaults")]
+    [Tooltip("Direction the directional-operator sprite's output tip faces when its Transform rotation is zero.")]
+    public DirectionalOperator.Facing DirectionalOperatorDefaultDirection = DirectionalOperator.Facing.West;
+    [Tooltip("Direction the function sprite's output side faces when its Transform rotation is zero.")]
+    public DirectionalOperator.Facing FunctionOperatorDefaultDirection = DirectionalOperator.Facing.South;
 
 
     private bool _isBuilding;
@@ -271,13 +275,12 @@ public class GameSceneSetup : MonoBehaviour
 
         spriteFactory.Configure(
             NumberSprite,
-            EmptySprite,
-            DirectionalOperatorStraightSprite,
-            DirectionalOperatorTurnSprite,
+            EmptyTextSprite,
+            DirectionalOperatorSprite,
             FunctionSprite,
             NonDirectionalOperatorSprite,
-            FunctionalOperatorSprite,
-            TextSprite);
+            DirectionalOperatorDefaultDirection,
+            FunctionOperatorDefaultDirection);
 
 
         // ---- Main-board renderers and history ----
