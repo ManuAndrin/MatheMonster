@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 public class BallSpriteFactory : MonoBehaviour
@@ -7,13 +6,16 @@ public class BallSpriteFactory : MonoBehaviour
 
     [Header("Sprite references")]
     public Sprite Number;
-    public Sprite Empty;
-    public Sprite DirectionalOperatorStraight;
-    public Sprite DirectionalOperatorTurn;
+    public Sprite EmptyText;
+    public Sprite DirectionalOperator;
     public Sprite Function;
     public Sprite NonDirectionalOperator;
-    public Sprite FunctionalOperator;
-    public Sprite Text;
+
+    [Header("Default sprite orientation")]
+    public DirectionalOperator.Facing DirectionalOperatorDefaultDirection =
+        DirectionalOperator.Facing.West;
+    public DirectionalOperator.Facing FunctionOperatorDefaultDirection =
+        DirectionalOperator.Facing.South;
 
     private void Awake()
     {
@@ -28,42 +30,33 @@ public class BallSpriteFactory : MonoBehaviour
 
     public void Configure(
         Sprite number,
-        Sprite empty,
-        Sprite directionalStraight,
-        Sprite directionalTurn,
+        Sprite emptyText,
+        Sprite directionalOperator,
         Sprite function,
         Sprite nonDirectionalOperator,
-        Sprite functionalOperator,
-        Sprite text)
+        DirectionalOperator.Facing directionalDefaultDirection,
+        DirectionalOperator.Facing functionDefaultDirection)
     {
         Number = number;
-        Empty = empty;
-        DirectionalOperatorStraight = directionalStraight;
-        DirectionalOperatorTurn = directionalTurn;
+        EmptyText = emptyText;
+        DirectionalOperator = directionalOperator;
         Function = function;
         NonDirectionalOperator = nonDirectionalOperator;
-        FunctionalOperator = functionalOperator;
-        Text = text;
+        DirectionalOperatorDefaultDirection = directionalDefaultDirection;
+        FunctionOperatorDefaultDirection = functionDefaultDirection;
 
         // Default visual fallbacks.
-        if (Empty == null)
-            Empty = Number;
+        if (EmptyText == null)
+            EmptyText = Number;
 
-        if (DirectionalOperatorTurn == null)
-            DirectionalOperatorTurn = DirectionalOperatorStraight;
+        if (DirectionalOperator == null)
+            DirectionalOperator = Number;
 
         if (Function == null)
             Function = Number;
 
         if (NonDirectionalOperator == null)
             NonDirectionalOperator = Number;
-
-        if (FunctionalOperator == null)
-            FunctionalOperator = Number;
-
-        if (Text == null)
-            Debug.LogWarning(
-                "[BallSpriteFactory] Text sprite is not assigned in GameSceneSetup.");
     }
 
     private void OnDestroy()
