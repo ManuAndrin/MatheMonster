@@ -275,24 +275,34 @@
     }
 
     /// <summary>
-    /// The Z-rotation (degrees) that the sprite's Out side points at when
-    /// transform.rotation is identity. Subtracted from FacingToZRotation when
-    /// applying a facing so the sprite's visual Out lines up with the logic.
-    ///
-    ///   DirectionalOperatorStraight / Turn : authored Out = West  → 90°
-    ///   Function                           : authored Out = South → 180°
+    /// The direction the sprite's Out side points when its Transform rotation
+    /// is zero. These defaults are configured on GameSceneSetup so a newly
+    /// authored/replaced sprite can be aligned without changing gameplay.
     /// </summary>
     private static float AuthoredOutZRotation(BallNumber ball)
     {
         if (ball == null) return 0f;
+
+        var factory = BallSpriteFactory.Instance;
         var shape = BallShapes.ShapeOf(ball.GetMathContent());
+
         switch (shape)
         {
             case BallShape.DirectionalOperatorStraight:
             case BallShape.DirectionalOperatorTurn:
-                return 90f;     // authored Out = West
+            {
+                var direction = factory != null
+                    ? factory.DirectionalOperatorDefaultDirection
+                    : Facing.West;
+                return FacingToZRotation(direction);
+            }
             case BallShape.Function:
-                return 180f;    // authored Out = South
+            {
+                var direction = factory != null
+                    ? factory.FunctionOperatorDefaultDirection
+                    : Facing.South;
+                return FacingToZRotation(direction);
+            }
             default:
                 return 0f;
         }
