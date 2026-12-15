@@ -29,9 +29,14 @@ public class GameSceneSetup : MonoBehaviour
     public Sprite NonDirectionalOperatorSprite;
 
     [Header("Ball Type Editor")]
-    public Sprite MonsterSprite;
-    public List<BallTypeDefinition> BallTypes = new List<BallTypeDefinition>();
+    public List<BallTypeDefinition> DefaultBallTypes = new List<BallTypeDefinition>();
+    public List<BallTypeDefinition> MonsterBallTypes = new List<BallTypeDefinition>();
+
+    // Legacy serialized fields retained so existing GameCore scenes migrate safely.
+    [SerializeField, HideInInspector] private Sprite MonsterSprite;
+    [SerializeField, HideInInspector] private List<BallTypeDefinition> BallTypes = new List<BallTypeDefinition>();
     [SerializeField, HideInInspector] private bool BallTypesInitialized;
+    [SerializeField, HideInInspector] private bool NewBallListsInitialized;
 
     [Header("Grid Ball Rotation Defaults")]
     [Tooltip("Direction the directional-operator sprite's output tip faces when its Transform rotation is zero.")]
@@ -49,15 +54,36 @@ public class GameSceneSetup : MonoBehaviour
 
     private void EnsureDefaultBallTypes()
     {
-        if (BallTypesInitialized) return;
-        if (BallTypes == null) BallTypes = new List<BallTypeDefinition>();
-        if (BallTypes.Count != 0) { BallTypesInitialized = true; return; }
-        BallTypes.Add(BallTypeDefinition.Builtin("Number", "", NumberSprite, DirectionalOperator.Facing.North, BallShape.Number));
-        BallTypes.Add(BallTypeDefinition.Builtin("Empty / Text", "", EmptyTextSprite, DirectionalOperator.Facing.North, BallShape.Text));
-        BallTypes.Add(BallTypeDefinition.Builtin("Directional Operator", "-,/,^", DirectionalOperatorSprite, DirectionalOperatorDefaultDirection, BallShape.DirectionalOperatorStraight));
-        BallTypes.Add(BallTypeDefinition.Builtin("Function", "", FunctionSprite, FunctionOperatorDefaultDirection, BallShape.Function));
-        BallTypes.Add(BallTypeDefinition.Builtin("Non-directional Operator", "", NonDirectionalOperatorSprite, DirectionalOperator.Facing.North, BallShape.NonDirectionalOperator));
-        BallTypesInitialized = true;
+        if (NewBallListsInitialized) return;
+        if (DefaultBallTypes == null) DefaultBallTypes = new List<BallTypeDefinition>();
+        if (MonsterBallTypes == null) MonsterBallTypes = new List<BallTypeDefinition>();
+
+        // Migrate the first editor version without discarding scene-assigned sprites.
+        if (DefaultBallTypes.Count == 0 && BallTypes != null && BallTypes.Count > 0)
+            DefaultBallTypes = new List<BallTypeDefinition>(BallTypes);
+
+        if (DefaultBallTypes.Count == 0)
+        {
+            DefaultBallTypes.Add(BallTypeDefinition.Builtin("Number", "", NumberSprite, DirectionalOperator.Facing.North, BallShape.Number));
+            DefaultBallTypes.Add(BallTypeDefinition.Builtin("Empty / Text", "", EmptyTextSprite, DirectionalOperator.Facing.North, BallShape.Text));
+            DefaultBallTypes.Add(BallTypeDefinition.Builtin("Directional Operator", "", DirectionalOperatorSprite, DirectionalOperatorDefaultDirection, BallShape.DirectionalOperatorStraight));
+            DefaultBallTypes.Add(BallTypeDefinition.Builtin("Function", "", FunctionSprite, FunctionOperatorDefaultDirection, BallShape.Function));
+            DefaultBallTypes.Add(BallTypeDefinition.Builtin("Non-directional Operator", "", NonDirectionalOperatorSprite, DirectionalOperator.Facing.North, BallShape.NonDirectionalOperator));
+        }
+
+        if (MonsterBallTypes.Count == 0 && MonsterSprite != null)
+        {
+            MonsterBallTypes.Add(new BallTypeDefinition
+            {
+                TypeName = "All Monsters",
+                MonsterKey = "*",
+                Sprite = MonsterSprite,
+                OverrideDefaults = true,
+                UseCustomSides = false,
+                MatchByShape = false
+            });
+        }
+        NewBallListsInitialized = true;
     }
 
     private void Awake()
@@ -303,8 +329,8 @@ public class GameSceneSetup : MonoBehaviour
             NonDirectionalOperatorSprite,
             DirectionalOperatorDefaultDirection,
             FunctionOperatorDefaultDirection,
-            BallTypes,
-            MonsterSprite);
+            DefaultBallTypes,
+            MonsterBallTypes);
 
 
         // ---- Main-board renderers and history ----

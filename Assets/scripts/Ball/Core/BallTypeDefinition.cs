@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 public enum BallSideKind { Flat, In, Out, DirectionalInput, DirectionalOutput }
@@ -7,6 +8,10 @@ public enum BallSideKind { Flat, In, Out, DirectionalInput, DirectionalOutput }
 public class BallTypeDefinition
 {
     public string TypeName = "New Ball";
+    [Tooltip("Only used in Monster Balls. Use * for every monster, or an exact monster key.")]
+    public string MonsterKey = "*";
+    [Tooltip("When disabled, this monster uses the matching default ball appearance and connections.")]
+    public bool OverrideDefaults = true;
     [Tooltip("Comma-separated content tokens identifying this ball type.")]
     public string ContentTokens = "";
     public Sprite Sprite;
@@ -21,6 +26,10 @@ public class BallTypeDefinition
     public BallSideKind Bottom = BallSideKind.Flat;
     public BallSideKind Left = BallSideKind.Flat;
 
+    [Header("Footprint")]
+    [Tooltip("Occupied cells relative to the anchor cell. (0,0) is always included.")]
+    public List<Vector2Int> Footprint = new List<Vector2Int> { Vector2Int.zero };
+
     public bool Matches(string content)
     {
         if (string.IsNullOrWhiteSpace(ContentTokens)) return false;
@@ -29,6 +38,8 @@ public class BallTypeDefinition
                 return true;
         return false;
     }
+
+    public bool HasFootprintCell(Vector2Int cell) => Footprint != null && Footprint.Contains(cell);
 
     public BallSideKind GetSide(Vector2Int direction)
     {
