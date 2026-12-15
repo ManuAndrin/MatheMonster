@@ -97,6 +97,9 @@ public static class MultiBallMonsterFactory
             if (isBagBall && go.GetComponent<BagBallMarker>() == null)
                 go.AddComponent<BagBallMarker>();
 
+            var ballNumber = go.GetComponent<BallNumber>();
+            if (ballNumber != null) ballNumber.RefreshDisplay();
+
             if (component.HasFacing)
             {
                 var dop = go.GetComponent<DirectionalOperator>();
