@@ -140,7 +140,7 @@ public class TileRackUI : MonoBehaviour
                 img.sprite = monsterDefinition.Sprite;
             else
             {
-                BallTypeDefinition defaultDefinition = factory.FindDefinition(content, shape);
+                BallTypeDefinition defaultDefinition = factory.FindDefinition(displayContent, shape);
                 img.sprite = defaultDefinition != null && defaultDefinition.Sprite != null
                     ? defaultDefinition.Sprite
                     : shape switch
@@ -170,9 +170,8 @@ public class TileRackUI : MonoBehaviour
         text.text = isMultiBall && multiDefinition != null
             ? multiDefinition.TypeName
             : (isTextBall ? displayContent : BallShapes.DisplayGlyph(displayContent));
-        text.fontSize = isMultiBall ? 18 : 40;
         text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        text.fontSize = 40;
+        text.fontSize = isMultiBall ? 18 : 40;
         text.alignment = TextAnchor.MiddleCenter;
         
         // Monster identity comes from the source bag, never from the text token.
