@@ -423,7 +423,7 @@ public class GridDragController : MonoBehaviour
                 if (GhostUIRenderer.Instance != null) GhostUIRenderer.Instance.Hide();
 
                 string content = _dragBallNumber.GetRawDisplayedKey();
-                BagManager.Instance.RequestReturnToBag(content);
+                BagManager.Instance.RequestReturnToBag(isMonster ? BagKind.Monster : BagKind.Regular, content);
                 Destroy(_dragBall.gameObject);
                 HistoryFor(_originBoard)?.Cancel();
 
@@ -452,7 +452,7 @@ public class GridDragController : MonoBehaviour
             // Try to add the tile BEFORE destroying the ball. If the rack
             // rejects it (Play mode + non-bag ball), fall through to normal
             // drop handling instead of destroying the ball on the spot.
-            if (rack.AddTile(content, isBag))
+            if (rack.AddTile(content, isBag, _dragBall.GetComponent<MonsterBall>() != null))
             {
                 if (_originBoard != null)
                     _originBoard.ClearBracket(_originCell);

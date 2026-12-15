@@ -130,16 +130,25 @@ public class TileRackUI : MonoBehaviour
         if (factory != null)
         {
             BallShape shape = isTextBall ? BallShape.Text : BallShapes.ShapeOf(content);
-            img.sprite = shape switch
+            BallTypeDefinition monsterDefinition = isMonster ? factory.FindMonsterDefinition(content) : null;
+            if (monsterDefinition != null && monsterDefinition.OverrideDefaults && monsterDefinition.Sprite != null)
+                img.sprite = monsterDefinition.Sprite;
+            else
             {
-                BallShape.DirectionalOperatorTurn     => factory.DirectionalOperatorTurn,
-                BallShape.DirectionalOperatorStraight => factory.DirectionalOperatorStraight,
-                BallShape.Function                    => factory.Function,
-                BallShape.NonDirectionalOperator      => factory.NonDirectionalOperator,
-                BallShape.FunctionalOperator          => factory.FunctionalOperator,
-                BallShape.Text                        => factory.Text,
-                _                                     => string.IsNullOrEmpty(content) ? factory.Empty : factory.Number
-            };
+                BallTypeDefinition defaultDefinition = factory.FindDefinition(content, shape);
+                img.sprite = defaultDefinition != null && defaultDefinition.Sprite != null
+                    ? defaultDefinition.Sprite
+                    : shape switch
+                    {
+                        BallShape.DirectionalOperatorTurn     => factory.DirectionalOperatorTurn,
+                        BallShape.DirectionalOperatorStraight => factory.DirectionalOperatorStraight,
+                        BallShape.Function                    => factory.Function,
+                        BallShape.NonDirectionalOperator      => factory.NonDirectionalOperator,
+                        BallShape.FunctionalOperator          => factory.FunctionalOperator,
+                        BallShape.Text                        => factory.Text,
+                        _                                     => string.IsNullOrEmpty(content) ? factory.Empty : factory.Number
+                    };
+            }
         }
 
         img.color = isBagBall

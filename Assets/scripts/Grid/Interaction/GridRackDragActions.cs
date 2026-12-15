@@ -181,11 +181,13 @@ internal sealed class GridRackDragActions
         var occupant = context.Board.GetOrNull(targetCell);
         string occupantContent = null;
         bool occupantIsBagBall = false;
+        bool occupantIsMonster = false;
         if (occupant != null)
         {
             occupantContent = occupant.GetRawDisplayedKey();
             occupantIsBagBall =
                 occupant.GetComponent<BagBallMarker>() != null;
+            occupantIsMonster = occupant.GetComponent<MonsterBall>() != null;
             if (rack != null && !rack.CanAcceptTile(occupantIsBagBall))
             {
                 rack.ShowTileAfterDrag();
@@ -202,7 +204,7 @@ internal sealed class GridRackDragActions
             context.Board.Remove(targetCell);
             Object.Destroy(occupant.gameObject);
             if (rack != null)
-                rack.AddTile(occupantContent, occupantIsBagBall);
+                rack.AddTile(occupantContent, occupantIsBagBall, occupantIsMonster);
         }
 
         controller.DragBall.SetGhost(false);
