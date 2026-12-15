@@ -517,6 +517,9 @@ public class LassoSelection : MonoBehaviour
         board, cell, cb.content, false, parent, layerIndex);
     if (go == null) continue;
 
+    var pendingRotation = go.GetComponent<GridTriangleRotation>();
+    if (pendingRotation != null) pendingRotation.CancelPending();
+
     if (!string.IsNullOrEmpty(cb.multiBallGroupId))
     {
         if (!pastedGroupIds.TryGetValue(cb.multiBallGroupId, out string newGroupId))
