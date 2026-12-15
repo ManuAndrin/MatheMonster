@@ -45,9 +45,15 @@ internal sealed class GridEditingActions
             return;
 
         GridDragController.HistoryFor(clickedBall.Board)?.BeginAction();
-        clickedBall.Board.ClearBracket(clickedBall.Cell);
-        clickedBall.Board.Remove(clickedBall.Cell);
-        Object.Destroy(clickedBall.gameObject);
+        var multiPart = clickedBall.GetComponent<MultiBallMonsterPart>();
+        if (multiPart != null)
+            MultiBallMonsterRuntime.DeleteGroup(clickedBall.Board, multiPart.GroupId);
+        else
+        {
+            clickedBall.Board.ClearBracket(clickedBall.Cell);
+            clickedBall.Board.Remove(clickedBall.Cell);
+            Object.Destroy(clickedBall.gameObject);
+        }
         GridDragController.HistoryFor(clickedBall.Board)?.Commit();
     }
 
