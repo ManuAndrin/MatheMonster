@@ -117,7 +117,22 @@ public class GameSceneSetup : MonoBehaviour
                 MatchByShape = false
             });
         }
+        EnsureFootprintAnchors(DefaultBallTypes);
+        EnsureFootprintAnchors(MonsterBallTypes);
         NewBallListsInitialized = true;
+    }
+
+    private static void EnsureFootprintAnchors(List<BallTypeDefinition> definitions)
+    {
+        if (definitions == null) return;
+        foreach (BallTypeDefinition definition in definitions)
+        {
+            if (definition == null) continue;
+            if (definition.Footprint == null)
+                definition.Footprint = new List<Vector2Int>();
+            if (!definition.Footprint.Contains(Vector2Int.zero))
+                definition.Footprint.Insert(0, Vector2Int.zero);
+        }
     }
 
     private void Awake()
