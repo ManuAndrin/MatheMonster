@@ -65,6 +65,9 @@ public class GameSceneSetupEditor : Editor
             item.FindPropertyRelative("TypeName").stringValue = "New Ball";
             item.FindPropertyRelative("ContentTokens").stringValue = "";
             item.FindPropertyRelative("Sprite").objectReferenceValue = null;
+            item.FindPropertyRelative("DefaultOrientation").enumValueIndex = 0;
+            item.FindPropertyRelative("MatchByShape").boolValue = false;
+            item.FindPropertyRelative("MatchingShape").enumValueIndex = 0;
             item.FindPropertyRelative("UseCustomSides").boolValue = true;
             item.FindPropertyRelative("Top").enumValueIndex = 0;
             item.FindPropertyRelative("Right").enumValueIndex = 0;

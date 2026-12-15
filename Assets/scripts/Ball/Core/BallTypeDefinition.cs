@@ -39,12 +39,28 @@ public class BallTypeDefinition
         return BallSideKind.Flat;
     }
 
-    public static BallTypeDefinition Builtin(string name, string tokens, Sprite sprite,
+    private static DirectionalOperator.Facing Opposite(DirectionalOperator.Facing facing)\n    {\n        return (DirectionalOperator.Facing)(((int)facing + 2) % 4);\n    }\n\n    private void SetSide(DirectionalOperator.Facing facing, BallSideKind kind)\n    {\n        switch (facing)\n        {\n            case DirectionalOperator.Facing.North: Top = kind; break;\n            case DirectionalOperator.Facing.East: Right = kind; break;\n            case DirectionalOperator.Facing.South: Bottom = kind; break;\n            case DirectionalOperator.Facing.West: Left = kind; break;\n        }\n    }\n\n    public static BallTypeDefinition Builtin(string name, string tokens, Sprite sprite,
         DirectionalOperator.Facing orientation = DirectionalOperator.Facing.North,
         BallShape shape = BallShape.Number)
     {
-        return new BallTypeDefinition { TypeName = name, ContentTokens = tokens,
+        var result = new BallTypeDefinition { TypeName = name, ContentTokens = tokens,
             Sprite = sprite, DefaultOrientation = orientation, UseCustomSides = false,
             MatchByShape = true, MatchingShape = shape };
+
+        if (shape == BallShape.Number || shape == BallShape.FunctionalOperator)
+            result.Top = result.Right = result.Bottom = result.Left = BallSideKind.In;
+        else if (shape == BallShape.NonDirectionalOperator)
+            result.Top = result.Right = result.Bottom = result.Left = BallSideKind.Out;
+        else if (shape == BallShape.Function)
+        {
+            result.Top = result.Right = result.Bottom = result.Left = BallSideKind.In;
+            result.SetSide(orientation, BallSideKind.Out);
+        }
+        else if (shape == BallShape.DirectionalOperatorStraight || shape == BallShape.DirectionalOperatorTurn)
+        {
+            result.SetSide(Opposite(orientation), BallSideKind.DirectionalInput);
+            result.SetSide(orientation, BallSideKind.DirectionalOutput);
+        }
+        return result;
     }
 }

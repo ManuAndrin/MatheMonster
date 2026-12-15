@@ -31,6 +31,7 @@ public class GameSceneSetup : MonoBehaviour
     [Header("Ball Type Editor")]
     public Sprite MonsterSprite;
     public List<BallTypeDefinition> BallTypes = new List<BallTypeDefinition>();
+    [SerializeField, HideInInspector] private bool BallTypesInitialized;
 
     [Header("Grid Ball Rotation Defaults")]
     [Tooltip("Direction the directional-operator sprite's output tip faces when its Transform rotation is zero.")]
@@ -48,13 +49,15 @@ public class GameSceneSetup : MonoBehaviour
 
     private void EnsureDefaultBallTypes()
     {
+        if (BallTypesInitialized) return;
         if (BallTypes == null) BallTypes = new List<BallTypeDefinition>();
-        if (BallTypes.Count != 0) return;
+        if (BallTypes.Count != 0) { BallTypesInitialized = true; return; }
         BallTypes.Add(BallTypeDefinition.Builtin("Number", "", NumberSprite, DirectionalOperator.Facing.North, BallShape.Number));
         BallTypes.Add(BallTypeDefinition.Builtin("Empty / Text", "", EmptyTextSprite, DirectionalOperator.Facing.North, BallShape.Text));
         BallTypes.Add(BallTypeDefinition.Builtin("Directional Operator", "-,/,^", DirectionalOperatorSprite, DirectionalOperatorDefaultDirection, BallShape.DirectionalOperatorStraight));
         BallTypes.Add(BallTypeDefinition.Builtin("Function", "", FunctionSprite, FunctionOperatorDefaultDirection, BallShape.Function));
         BallTypes.Add(BallTypeDefinition.Builtin("Non-directional Operator", "", NonDirectionalOperatorSprite, DirectionalOperator.Facing.North, BallShape.NonDirectionalOperator));
+        BallTypesInitialized = true;
     }
 
     private void Awake()
