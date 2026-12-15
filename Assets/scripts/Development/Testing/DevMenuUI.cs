@@ -148,6 +148,16 @@ public class DevMenuUI : BaseMenuUI
             ShouldBlockSpawnerInput = true;
         }
 
+        if (GUILayout.Button("MAKE SELECTED BAG MATH BALLS", actionButtonStyle, GUILayout.MinHeight(38)))
+        {
+            SetSelectedBagBallType(isMonster: false);
+        }
+
+        if (GUILayout.Button("MAKE SELECTED BAG MONSTER BALLS", actionButtonStyle, GUILayout.MinHeight(38)))
+        {
+            SetSelectedBagBallType(isMonster: true);
+        }
+
         if (GUILayout.Button("COPY", actionButtonStyle, GUILayout.MinHeight(36)))
         {
             if (board != null && LassoSelection.CopyFormation(board))
@@ -248,6 +258,69 @@ public class DevMenuUI : BaseMenuUI
             _saveMonsterError = string.Empty;
         }
         GUILayout.EndHorizontal();
+    }
+
+    private void SetSelectedBagBallType(bool isMonster)
+    {
+        if (board == null)
+        {
+            Debug.LogWarning("[DevMenuUI] No board is active.");
+            return;
+        }
+
+        var selected = LassoSelection.GetSelectedCells(board);
+        if (selected == null || selected.Count == 0)
+        {
+            Debug.LogWarning("[DevMenuUI] Select the balls with the lasso first.");
+            return;
+        }
+
+        var history = board.GetComponent<BoardUndoHistory>();
+        history?.BeginAction();
+
+        int changed = 0;
+        foreach (var cell in selected)
+        {
+            BallNumber ball = board.GetOrNull(cell);
+            if (ball == null) continue;
+
+            string content = ball.GetMathContent() ?? string.Empty;
+            if (isMonster && string.IsNullOrWhiteSpace(content))
+            {
+                Debug.LogWarning($"[DevMenuUI] Skipped empty ball at {cell}; monster bag entries need a content key.");
+                continue;
+            }
+
+            if (ball.GetComponent<BagBallMarker>() == null)
+                ball.gameObject.AddComponent<BagBallMarker>();
+
+            var monster = ball.GetComponent<MonsterBall>();
+            if (isMonster)
+            {
+                if (monster == null) monster = ball.gameObject.AddComponent<MonsterBall>();
+                // The ball keeps its mathematical content. Its monster identity
+                // is a separate marker used by Monster Balls overrides and bag returns.
+                monster.SetMonsterKey(content.Trim());
+            }
+            else if (monster != null)
+            {
+                Destroy(monster);
+            }
+
+            ball.RefreshDisplay();
+            changed++;
+        }
+
+        if (changed > 0)
+        {
+            history?.Commit();
+            Debug.Log($"[DevMenuUI] Converted {changed} selected ball(s) to {(isMonster ? "Monster" : "Math")} Bag Balls.");
+        }
+        else
+        {
+            history?.Cancel();
+            Debug.LogWarning("[DevMenuUI] No selected balls were converted.");
+        }
     }
 
     private void SaveSelectedConstruction()
