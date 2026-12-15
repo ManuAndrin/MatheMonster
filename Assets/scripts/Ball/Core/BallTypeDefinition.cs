@@ -39,7 +39,23 @@ public class BallTypeDefinition
         return BallSideKind.Flat;
     }
 
-    private static DirectionalOperator.Facing Opposite(DirectionalOperator.Facing facing)\n    {\n        return (DirectionalOperator.Facing)(((int)facing + 2) % 4);\n    }\n\n    private void SetSide(DirectionalOperator.Facing facing, BallSideKind kind)\n    {\n        switch (facing)\n        {\n            case DirectionalOperator.Facing.North: Top = kind; break;\n            case DirectionalOperator.Facing.East: Right = kind; break;\n            case DirectionalOperator.Facing.South: Bottom = kind; break;\n            case DirectionalOperator.Facing.West: Left = kind; break;\n        }\n    }\n\n    public static BallTypeDefinition Builtin(string name, string tokens, Sprite sprite,
+    private static DirectionalOperator.Facing Opposite(DirectionalOperator.Facing facing)
+    {
+        return (DirectionalOperator.Facing)(((int)facing + 2) % 4);
+    }
+
+    private void SetSide(DirectionalOperator.Facing facing, BallSideKind kind)
+    {
+        switch (facing)
+        {
+            case DirectionalOperator.Facing.North: Top = kind; break;
+            case DirectionalOperator.Facing.East: Right = kind; break;
+            case DirectionalOperator.Facing.South: Bottom = kind; break;
+            case DirectionalOperator.Facing.West: Left = kind; break;
+        }
+    }
+
+    public static BallTypeDefinition Builtin(string name, string tokens, Sprite sprite,
         DirectionalOperator.Facing orientation = DirectionalOperator.Facing.North,
         BallShape shape = BallShape.Number)
     {
