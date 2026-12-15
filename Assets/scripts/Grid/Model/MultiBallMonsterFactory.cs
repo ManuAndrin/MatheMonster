@@ -53,6 +53,9 @@ public static class MultiBallMonsterFactory
                 return null;
             }
 
+            var pendingRotation = go.GetComponent<GridTriangleRotation>();
+            if (pendingRotation != null) pendingRotation.CancelPending();
+
             var part = go.AddComponent<MultiBallMonsterPart>();
             part.Initialize(groupId, definition.MonsterKey, component.Offset);
             if (isBagBall && go.GetComponent<BagBallMarker>() == null)
@@ -61,7 +64,7 @@ public static class MultiBallMonsterFactory
             if (component.HasFacing)
             {
                 var dop = go.GetComponent<DirectionalOperator>();
-                if (dop != null && dop.IsActive)
+                if (dop != null)
                     dop.SetFacing(component.Facing);
             }
 
