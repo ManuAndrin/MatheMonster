@@ -292,6 +292,16 @@ public class DevMenuUI : BaseMenuUI
             return;
         }
 
+        foreach (var existing in Resources.LoadAll<MultiBallMonsterAsset>("MultiBallMonsters"))
+        {
+            if (existing != null && existing.Definition != null &&
+                string.Equals(existing.Definition.MonsterKey, key, System.StringComparison.OrdinalIgnoreCase))
+            {
+                _saveMonsterError = "A monster with this name already exists. Choose a different name.";
+                return;
+            }
+        }
+
         var definition = new MultiBallMonsterDefinition
         {
             TypeName = displayName,
@@ -346,8 +356,11 @@ public class DevMenuUI : BaseMenuUI
         if (!AssetDatabase.IsValidFolder(folder))
             AssetDatabase.CreateFolder("Assets/Resources", "MultiBallMonsters");
 
+        string safeAssetName = System.Text.RegularExpressions.Regex
+            .Replace(displayName, @"[^a-zA-Z0-9 _-]", "-").Trim();
+        if (string.IsNullOrEmpty(safeAssetName)) safeAssetName = "MultiBallMonster";
         string assetPath = AssetDatabase.GenerateUniqueAssetPath(
-            folder + "/" + displayName.Replace("/", "-") + ".asset");
+            folder + "/" + safeAssetName + ".asset");
         var asset = ScriptableObject.CreateInstance<MultiBallMonsterAsset>();
         asset.Definition = definition;
         AssetDatabase.CreateAsset(asset, assetPath);
