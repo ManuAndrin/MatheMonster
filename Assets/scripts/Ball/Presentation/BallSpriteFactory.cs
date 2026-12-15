@@ -14,7 +14,6 @@ public class BallSpriteFactory : MonoBehaviour
     public Sprite Monster;
     public List<BallTypeDefinition> BallTypes = new List<BallTypeDefinition>();
     public List<BallTypeDefinition> MonsterBallTypes = new List<BallTypeDefinition>();
-    public List<BallTypeDefinition> MonsterBallTypes = new List<BallTypeDefinition>();
 
     // Backwards-compatible aliases used by TileRackUI and other existing callers.
     public Sprite Empty => EmptyText;
@@ -73,32 +72,6 @@ public class BallSpriteFactory : MonoBehaviour
 
         if (NonDirectionalOperator == null)
             NonDirectionalOperator = Number;
-    }
-
-    public BallTypeDefinition FindMonsterDefinition(string monsterKey)
-    {
-        if (MonsterBallTypes == null) return null;
-        BallTypeDefinition wildcard = null;
-        foreach (var definition in MonsterBallTypes)
-        {
-            if (definition == null) continue;
-            if (definition.MonsterKey == "*") wildcard = definition;
-            else if (string.Equals(definition.MonsterKey, monsterKey, System.StringComparison.OrdinalIgnoreCase))
-                return definition;
-        }
-        return wildcard;
-    }
-
-    public BallTypeDefinition FindDefinition(BallNumber ball, string content, BallShape shape)
-    {
-        MonsterBall marker = ball != null ? ball.GetComponent<MonsterBall>() : null;
-        if (marker != null)
-        {
-            BallTypeDefinition monsterDefinition = FindMonsterDefinition(marker.MonsterKey);
-            if (monsterDefinition != null && monsterDefinition.OverrideDefaults)
-                return monsterDefinition;
-        }
-        return FindDefinition(content, shape);
     }
 
     public BallTypeDefinition FindMonsterDefinition(string monsterKey)
