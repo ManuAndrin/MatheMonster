@@ -191,12 +191,20 @@ public sealed class MultiBallMonsterEditorWindow : EditorWindow
                         Content = newComponentContent.Trim(),
                         Offset = selectedCell,
                         Facing = newComponentFacing,
-                        HasFacing = DirectionalOperator.IsDirectionalOperatorText(newComponentContent)
+                        HasFacing = SupportsFacing(newComponentContent)
                     });
                     MarkChanged();
                 }
             }
         }
+    }
+
+    private static bool SupportsFacing(string content)
+    {
+        BallShape shape = BallShapes.ShapeOf(content);
+        return shape == BallShape.DirectionalOperatorStraight ||
+               shape == BallShape.DirectionalOperatorTurn ||
+               shape == BallShape.Function;
     }
 
     private void SaveDefinition()
