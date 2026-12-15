@@ -681,7 +681,7 @@ public class GridDragController : MonoBehaviour
                 _rigidMultiBallDrag = false;
                 LassoSelection.Clear();
                 if (Highlighter != null) Highlighter.Hide();
-                HistoryFor(_groupBoard)?.Commit();
+                HistoryFor(_groupBoard)?.Cancel();
                 _isDragging = false;
                 _pendingClickBall = null;
                 _groupDragPending = false;
