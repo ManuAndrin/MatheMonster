@@ -59,7 +59,12 @@ public sealed class BallSides : MonoBehaviour
         var factory = BallSpriteFactory.Instance;
         BallTypeDefinition definition = factory != null ? factory.FindDefinition(content) : null;
         if (definition != null && definition.UseCustomSides)
-            return definition.GetSide(delta);
+        {
+            Vector3 local = transform.InverseTransformDirection(new Vector3(delta.x, delta.y, 0f));
+            Vector2Int localDirection = new Vector2Int(
+                Mathf.RoundToInt(local.x), Mathf.RoundToInt(local.y));
+            return definition.GetSide(localDirection);
+        }
 
         BallClassification interpretation = _ball != null
             ? _ball.Interpretation

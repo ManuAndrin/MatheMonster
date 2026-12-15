@@ -124,7 +124,15 @@
             // when the ball was previously a triangle.
             if (_ball == null) _ball = GetComponent<BallNumber>();
             if (_ball == null || !BallSides.CanRotate(_ball))
-                transform.rotation = Quaternion.identity;
+            {
+                var factory = BallSpriteFactory.Instance;
+                BallTypeDefinition definition = factory != null
+                    ? factory.FindDefinition(_ball != null ? _ball.GetMathContent() : content)
+                    : null;
+                transform.rotation = definition != null
+                    ? Quaternion.Euler(0f, 0f, FacingToZRotation(definition.DefaultOrientation))
+                    : Quaternion.identity;
+            }
             else
             {
                 float z = FacingToZRotation(FacingDirection) - AuthoredOutZRotation(_ball);
@@ -209,22 +217,7 @@
             if (target != null && _spriteRenderer.sprite != target)
                 _spriteRenderer.sprite = target;
 
-            // Rotate only the artwork, not the whole ball or its label.
-            // Directional operators and functions use the gameplay-facing
-            // transform above, so their sprite child stays unrotated here.
-            BallTypeDefinition definition = factory.FindDefinition(content);
-            bool usesGameplayFacing = displayShape == BallShape.DirectionalOperatorStraight
-                || displayShape == BallShape.DirectionalOperatorTurn
-                || displayShape == BallShape.Function;
-            if (definition != null && !usesGameplayFacing)
-            {
-                float angle = FacingToZRotation(definition.DefaultOrientation);
-                _spriteRenderer.transform.localRotation = Quaternion.Euler(0f, 0f, angle);
-            }
-            else
-            {
-                _spriteRenderer.transform.localRotation = Quaternion.identity;
-            }
+
         }
 
 
