@@ -58,6 +58,15 @@ internal sealed class GridRackDragActions
 
         if (isMultiBall)
         {
+            var definition = MultiBallMonsterFactory.FindDefinition(content);
+            if (!MultiBallMonsterFactory.TryFindFreeAnchor(host.Board, cell, definition, out cell))
+            {
+                Object.FindFirstObjectByType<TileRackUI>()?.ShowTileAfterDrag();
+                CancelSourceHistory();
+                ResetRackState();
+                return;
+            }
+
             var spawnedParts = MultiBallMonsterFactory.Spawn(
                 host.Board, cell, content, controller.transform, host.LayerIndex, isBagBall);
             if (spawnedParts == null || spawnedParts.Count == 0)
