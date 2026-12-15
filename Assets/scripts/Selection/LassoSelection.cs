@@ -415,7 +415,7 @@ public class LassoSelection : MonoBehaviour
 
             DirectionalOperator.Facing? facing = null;
             var dop = ball.GetComponent<DirectionalOperator>();
-            if (dop != null && dop.IsActive)
+            if (dop != null && BallSides.CanRotate(ball))
                 facing = dop.FacingDirection;
 
             var multiPart = ball.GetComponent<MultiBallMonsterPart>();
@@ -547,7 +547,7 @@ public class LassoSelection : MonoBehaviour
     if (cb.facing.HasValue)
     {
         var dop = go.GetComponent<DirectionalOperator>();
-        if (dop != null && dop.IsActive) dop.SetFacing(cb.facing.Value);
+        if (dop != null) dop.SetFacing(cb.facing.Value);
     }
 
     if (cb.bracketLevel > 0)
