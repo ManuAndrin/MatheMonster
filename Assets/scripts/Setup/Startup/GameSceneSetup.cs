@@ -31,6 +31,7 @@ public class GameSceneSetup : MonoBehaviour
     [Header("Ball Type Editor")]
     public List<BallTypeDefinition> DefaultBallTypes = new List<BallTypeDefinition>();
     public List<BallTypeDefinition> MonsterBallTypes = new List<BallTypeDefinition>();
+    public List<MultiBallMonsterDefinition> MultiBallMonsterTypes = new List<MultiBallMonsterDefinition>();
 
     // Legacy serialized fields retained so existing GameCore scenes migrate safely.
     [SerializeField, HideInInspector] private Sprite MonsterSprite;
@@ -57,6 +58,7 @@ public class GameSceneSetup : MonoBehaviour
         if (NewBallListsInitialized) return;
         if (DefaultBallTypes == null) DefaultBallTypes = new List<BallTypeDefinition>();
         if (MonsterBallTypes == null) MonsterBallTypes = new List<BallTypeDefinition>();
+        if (MultiBallMonsterTypes == null) MultiBallMonsterTypes = new List<MultiBallMonsterDefinition>();
 
         // Migrate the first editor version without discarding scene-assigned sprites.
         if (DefaultBallTypes.Count == 0 && BallTypes != null && BallTypes.Count > 0)
