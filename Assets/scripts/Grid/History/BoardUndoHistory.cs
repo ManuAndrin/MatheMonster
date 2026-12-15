@@ -209,6 +209,9 @@ public class BoardUndoHistory : MonoBehaviour
                     _board, cs.cell, cs.content, false, parent, layerIndex);
                 if (go == null) continue;
 
+                var pendingRotation = go.GetComponent<GridTriangleRotation>();
+                if (pendingRotation != null) pendingRotation.CancelPending();
+
                 if (cs.bagBall && go.GetComponent<BagBallMarker>() == null)
                     go.AddComponent<BagBallMarker>();
 
