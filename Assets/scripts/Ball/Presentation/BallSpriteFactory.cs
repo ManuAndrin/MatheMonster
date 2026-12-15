@@ -96,6 +96,7 @@ public class BallSpriteFactory : MonoBehaviour
     public Sprite ResolveSprite(string content, BallShape shape, bool isBlank, bool isMonster)
     {
         if (isMonster && Monster != null) return Monster;
+        if (isBlank) return EmptyText;
         BallTypeDefinition definition = FindDefinition(content, shape);
         if (definition != null && definition.Sprite != null) return definition.Sprite;
 
