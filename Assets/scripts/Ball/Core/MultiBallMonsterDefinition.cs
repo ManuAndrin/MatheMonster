@@ -18,6 +18,7 @@ public class MultiBallMonsterDefinition
     {
         get
         {
+            if (string.IsNullOrWhiteSpace(MonsterKey)) return false;
             if (Components == null || Components.Count == 0) return false;
             var occupied = new HashSet<Vector2Int>();
             foreach (var component in Components)
