@@ -19,6 +19,7 @@ public class TileRackUI : MonoBehaviour
         public string Content;
         public bool IsBagBall;
         public bool IsMonster;
+        public bool IsMultiBall;
         public GameObject GameObject;
     }
 
@@ -92,6 +93,7 @@ public class TileRackUI : MonoBehaviour
     public bool AddTile(string content, bool isBagBall, bool isMonster = false)
     {
         if (!CanAcceptTile(isBagBall)) return false;
+        bool isMultiBall = isMonster && MultiBallMonsterFactory.FindDefinition(content) != null;
         
         int emptySlot = -1;
         for (int i = 0; i < MaxHandSize; i++)
@@ -100,13 +102,16 @@ public class TileRackUI : MonoBehaviour
         }
         if (emptySlot == -1) return false;
 
-        var tileGo = BuildTile(content, isBagBall, isMonster, emptySlot);
-        _slots[emptySlot] = new RackEntry { Content = content, IsBagBall = isBagBall, IsMonster = isMonster, GameObject = tileGo };
+        var tileGo = BuildTile(content, isBagBall, isMonster, isMultiBall, emptySlot);
+        _slots[emptySlot] = new RackEntry { Content = content, IsBagBall = isBagBall, IsMonster = isMonster, IsMultiBall = isMultiBall, GameObject = tileGo };
         return true;
     }
 
-    private GameObject BuildTile(string content, bool isBagBall, bool isMonster, int slotIndex)
+    private GameObject BuildTile(string content, bool isBagBall, bool isMonster, bool isMultiBall, int slotIndex)
     {
+        var multiDefinition = isMultiBall ? MultiBallMonsterFactory.FindDefinition(content) : null;
+        string displayContent = multiDefinition != null && multiDefinition.Components.Count > 0
+            ? multiDefinition.Components[0].Content : content;
         var tileGo = new GameObject($"Tile_{content}");
         tileGo.transform.SetParent(_contentRect, false);
 
@@ -122,15 +127,15 @@ public class TileRackUI : MonoBehaviour
         img.preserveAspect = true;
         
         BallClassification interpretation = GameModeHost.CurrentMode != null
-            ? GameModeHost.CurrentMode.InterpretContent(content)
-            : BallInterpreter.Interpret(content, null);
+            ? GameModeHost.CurrentMode.InterpretContent(displayContent)
+            : BallInterpreter.Interpret(displayContent, null);
         bool isTextBall = interpretation.Category == BallCategory.Text;
 
         var factory = BallSpriteFactory.Instance;
         if (factory != null)
         {
-            BallShape shape = isTextBall ? BallShape.Text : BallShapes.ShapeOf(content);
-            BallTypeDefinition monsterDefinition = isMonster ? factory.FindMonsterDefinition(content) : null;
+            BallShape shape = isTextBall ? BallShape.Text : BallShapes.ShapeOf(displayContent);
+            BallTypeDefinition monsterDefinition = isMonster && !isMultiBall ? factory.FindMonsterDefinition(content) : null;
             if (monsterDefinition != null && monsterDefinition.OverrideDefaults && monsterDefinition.Sprite != null)
                 img.sprite = monsterDefinition.Sprite;
             else
@@ -162,7 +167,10 @@ public class TileRackUI : MonoBehaviour
         textGo.AddComponent<RectTransform>();
         textGo.AddComponent<CanvasRenderer>();
         var text = textGo.AddComponent<Text>();
-        text.text = isTextBall ? content : BallShapes.DisplayGlyph(content);
+        text.text = isMultiBall && multiDefinition != null
+            ? multiDefinition.TypeName
+            : (isTextBall ? displayContent : BallShapes.DisplayGlyph(displayContent));
+        text.fontSize = isMultiBall ? 18 : 40;
         text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         text.fontSize = 40;
         text.alignment = TextAnchor.MiddleCenter;
@@ -184,7 +192,7 @@ public class TileRackUI : MonoBehaviour
             if (controller != null)
             {
                 int slot = FindSlotOfTile(tileGo);
-                controller.BeginRackDrag(content, isBagBall, isMonster, tileGo, slot);
+                controller.BeginRackDrag(content, isBagBall, isMonster, isMultiBall, tileGo, slot);
             }
         });
         trigger.triggers.Add(down);
