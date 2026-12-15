@@ -10,12 +10,22 @@ public static class MultiBallMonsterFactory
 {
     public static MultiBallMonsterDefinition FindDefinition(string monsterKey)
     {
-        var setup = UnityEngine.Object.FindFirstObjectByType<GameSceneSetup>();
-        if (setup == null || setup.MultiBallMonsterTypes == null) return null;
-
         string key = (monsterKey ?? string.Empty).Trim();
-        foreach (var definition in setup.MultiBallMonsterTypes)
+        var setup = UnityEngine.Object.FindFirstObjectByType<GameSceneSetup>();
+        if (setup != null && setup.MultiBallMonsterTypes != null)
         {
+            foreach (var definition in setup.MultiBallMonsterTypes)
+            {
+                if (definition == null || string.IsNullOrWhiteSpace(definition.MonsterKey)) continue;
+                if (string.Equals(definition.MonsterKey.Trim(), key, StringComparison.OrdinalIgnoreCase))
+                    return definition;
+            }
+        }
+
+        // DevMode-authored assets are stored permanently under Resources.
+        foreach (var asset in Resources.LoadAll<MultiBallMonsterAsset>("MultiBallMonsters"))
+        {
+            var definition = asset != null ? asset.Definition : null;
             if (definition == null || string.IsNullOrWhiteSpace(definition.MonsterKey)) continue;
             if (string.Equals(definition.MonsterKey.Trim(), key, StringComparison.OrdinalIgnoreCase))
                 return definition;
@@ -98,6 +108,14 @@ public static class MultiBallMonsterFactory
                 go.AddComponent<BagBallMarker>();
 
             var ballNumber = go.GetComponent<BallNumber>();
+            if (component.Sprite != null)
+            {
+                var spriteRenderer = go.GetComponentInChildren<SpriteRenderer>();
+                if (spriteRenderer != null) spriteRenderer.sprite = component.Sprite;
+            }
+            if (component.HasSavedSides)
+                BallSides.EnsureOn(ballNumber)?.SetSavedSides(
+                    component.Top, component.Right, component.Bottom, component.Left);
             if (ballNumber != null) ballNumber.RefreshDisplay();
 
             if (component.HasFacing)
@@ -105,6 +123,10 @@ public static class MultiBallMonsterFactory
                 var dop = go.GetComponent<DirectionalOperator>();
                 if (dop != null)
                     dop.SetFacing(component.Facing);
+            }
+            else if (Mathf.Abs(component.RotationZ) > 0.001f)
+            {
+                go.transform.rotation = Quaternion.Euler(0f, 0f, component.RotationZ);
             }
 
             spawned.Add(go);
