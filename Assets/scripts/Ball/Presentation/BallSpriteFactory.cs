@@ -82,6 +82,31 @@ public class BallSpriteFactory : MonoBehaviour
         return null;
     }
 
+    public Sprite ResolveSprite(string content, BallShape shape, bool isBlank, bool isMonster)
+    {
+        if (isMonster && Monster != null) return Monster;
+        BallTypeDefinition definition = FindDefinition(content);
+        if (definition != null && definition.Sprite != null) return definition.Sprite;
+
+        switch (shape)
+        {
+            case BallShape.DirectionalOperatorTurn:
+            case BallShape.DirectionalOperatorStraight: return DirectionalOperator;
+            case BallShape.Function: return Function;
+            case BallShape.NonDirectionalOperator: return NonDirectionalOperator;
+            case BallShape.FunctionalOperator:
+            case BallShape.Text: return EmptyText;
+            default: return isBlank ? EmptyText : Number;
+        }
+    }
+
+    public global::DirectionalOperator.Facing GetDefaultOrientation(
+        string content, global::DirectionalOperator.Facing fallback)
+    {
+        BallTypeDefinition definition = FindDefinition(content);
+        return definition != null ? definition.DefaultOrientation : fallback;
+    }
+
     private void OnDestroy()
     {
         if (Instance == this)

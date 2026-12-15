@@ -192,30 +192,8 @@
                 ? BallShapes.ShapeOf(content)
                 : _displayShape;
 
-            // One shared sprite per operator family. Directional straight/turn
-            // tokens use the same artwork; the configured baseline direction
-            // handles the artwork's authored orientation.
-            Sprite target;
-            switch (displayShape)
-            {
-                case BallShape.DirectionalOperatorTurn:
-                case BallShape.DirectionalOperatorStraight:
-                    target = factory.DirectionalOperator;
-                    break;
-                case BallShape.Function:
-                    target = factory.Function;
-                    break;
-                case BallShape.NonDirectionalOperator:
-                    target = factory.NonDirectionalOperator;
-                    break;
-                case BallShape.FunctionalOperator:
-                case BallShape.Text:
-                    target = factory.EmptyText;
-                    break;
-                default:
-                    target = isBlank ? factory.EmptyText : factory.Number;
-                    break;
-            }
+            Sprite target = factory.ResolveSprite(content, displayShape, isBlank,
+                GetComponent<MonsterBall>() != null);
 
             // Text balls inherit their visual shape from TextBallPrefab.
             // If no text override was loaded, keep the sprite already assigned
@@ -301,14 +279,14 @@
             case BallShape.DirectionalOperatorTurn:
             {
                 var direction = factory != null
-                    ? factory.DirectionalOperatorDefaultDirection
+                    ? factory.GetDefaultOrientation(ball.GetMathContent(), factory.DirectionalOperatorDefaultDirection)
                     : Facing.West;
                 return FacingToZRotation(direction);
             }
             case BallShape.Function:
             {
                 var direction = factory != null
-                    ? factory.FunctionOperatorDefaultDirection
+                    ? factory.GetDefaultOrientation(ball.GetMathContent(), factory.FunctionOperatorDefaultDirection)
                     : Facing.South;
                 return FacingToZRotation(direction);
             }

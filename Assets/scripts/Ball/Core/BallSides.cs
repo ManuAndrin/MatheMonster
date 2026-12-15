@@ -56,6 +56,11 @@ public sealed class BallSides : MonoBehaviour
             return BallSideKind.Flat;
 
         string content = _ball != null ? _ball.GetMathContent() : string.Empty;
+        var factory = BallSpriteFactory.Instance;
+        BallTypeDefinition definition = factory != null ? factory.FindDefinition(content) : null;
+        if (definition != null && definition.UseCustomSides)
+            return definition.GetSide(delta);
+
         BallClassification interpretation = _ball != null
             ? _ball.Interpretation
             : new BallClassification(BallCategory.Unknown, BallSubcategory.None);
