@@ -156,6 +156,117 @@ MonoBehaviour:
   DirectionalOperatorSprite: {fileID: -8166966530815011495, guid: 37397638a8968504e9b69cea384d675d, type: 3}
   FunctionSprite: {fileID: -488248382649040768, guid: 37397638a8968504e9b69cea384d675d, type: 3}
   NonDirectionalOperatorSprite: {fileID: 7086606104257924489, guid: 37397638a8968504e9b69cea384d675d, type: 3}
+  DefaultBallTypes:
+  - TypeName: Number
+    MonsterKey: '*'
+    OverrideDefaults: 1
+    ContentTokens: 
+    Sprite: {fileID: 6492134395980667066, guid: e407e17cf62a6214a9c1726e2c3bb37e, type: 3}
+    DefaultOrientation: 0
+    MatchByShape: 1
+    MatchingShape: 0
+    UseCustomSides: 0
+    Top: 1
+    Right: 1
+    Bottom: 1
+    Left: 1
+    Footprint:
+    - {x: 0, y: 0}
+  - TypeName: Empty / Text
+    MonsterKey: '*'
+    OverrideDefaults: 1
+    ContentTokens: 
+    Sprite: {fileID: -6717645960703810342, guid: e407e17cf62a6214a9c1726e2c3bb37e, type: 3}
+    DefaultOrientation: 0
+    MatchByShape: 1
+    MatchingShape: 7
+    UseCustomSides: 0
+    Top: 0
+    Right: 0
+    Bottom: 0
+    Left: 0
+    Footprint:
+    - {x: 0, y: 0}
+  - TypeName: Directional Operator
+    MonsterKey: '*'
+    OverrideDefaults: 1
+    ContentTokens: 
+    Sprite: {fileID: -6195452421594490730, guid: e407e17cf62a6214a9c1726e2c3bb37e, type: 3}
+    DefaultOrientation: 2
+    MatchByShape: 1
+    MatchingShape: 1
+    UseCustomSides: 0
+    Top: 3
+    Right: 0
+    Bottom: 4
+    Left: 0
+    Footprint:
+    - {x: 0, y: 0}
+  - TypeName: Function
+    MonsterKey: '*'
+    OverrideDefaults: 1
+    ContentTokens: 
+    Sprite: {fileID: 6644867278019632719, guid: e407e17cf62a6214a9c1726e2c3bb37e, type: 3}
+    DefaultOrientation: 2
+    MatchByShape: 1
+    MatchingShape: 3
+    UseCustomSides: 0
+    Top: 1
+    Right: 1
+    Bottom: 2
+    Left: 1
+    Footprint:
+    - {x: 0, y: 0}
+  - TypeName: Non-directional Operator
+    MonsterKey: '*'
+    OverrideDefaults: 1
+    ContentTokens: 
+    Sprite: {fileID: -3176664807516848412, guid: e407e17cf62a6214a9c1726e2c3bb37e, type: 3}
+    DefaultOrientation: 0
+    MatchByShape: 1
+    MatchingShape: 4
+    UseCustomSides: 0
+    Top: 2
+    Right: 2
+    Bottom: 2
+    Left: 2
+    Footprint:
+    - {x: 0, y: 0}
+  MonsterBallTypes:
+  - TypeName: Monster 1
+    MonsterKey: 42
+    OverrideDefaults: 1
+    ContentTokens: 
+    Sprite: {fileID: 2359800577239236362, guid: e407e17cf62a6214a9c1726e2c3bb37e, type: 3}
+    DefaultOrientation: 0
+    MatchByShape: 0
+    MatchingShape: 0
+    UseCustomSides: 1
+    Top: 1
+    Right: 0
+    Bottom: 0
+    Left: 0
+    Footprint:
+    - {x: 0, y: 0}
+  MultiBallMonsterTypes:
+  - TypeName: New Multi Ball Monster
+    MonsterKey: 
+    Components:
+    - Content: 1
+      Offset: {x: 0, y: 0}
+      Facing: 0
+      HasFacing: 0
+      Sprite: {fileID: 0}
+      HasSavedSides: 0
+      Top: 0
+      Right: 0
+      Bottom: 0
+      Left: 0
+      RotationZ: 0
+  MonsterSprite: {fileID: 0}
+  BallTypes: []
+  BallTypesInitialized: 0
+  NewBallListsInitialized: 1
   DirectionalOperatorDefaultDirection: 2
   FunctionOperatorDefaultDirection: 2
 --- !u!4 &63721848
