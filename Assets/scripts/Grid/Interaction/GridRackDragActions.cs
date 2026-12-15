@@ -8,9 +8,6 @@ internal sealed class GridRackDragActions
     private GameObject draggingTile;
     private int originalIndex = -1;
     private GridBoardManager sourceBoard;
-    private Camera sourceCamera;
-    private int sourceLayer;
-    private Vector2Int multiBallStartCell;
     private bool isMultiBallDrag;
     private string multiBallKey;
     private bool multiBallIsBagBall;
@@ -43,8 +40,6 @@ internal sealed class GridRackDragActions
         if (host == null) return;
 
         sourceBoard = host.Board;
-        sourceCamera = host.Camera;
-        sourceLayer = host.LayerIndex;
         GridDragController.HistoryFor(sourceBoard)?.BeginAction();
         isDragging = true;
         draggingTile = tile;
@@ -80,7 +75,6 @@ internal sealed class GridRackDragActions
             isMultiBallDrag = true;
             multiBallKey = content;
             multiBallIsBagBall = isBagBall;
-            multiBallStartCell = cell;
             multiBallParts.Clear();
 
             foreach (var partGo in spawnedParts)
@@ -182,7 +176,8 @@ internal sealed class GridRackDragActions
             bool allBagBalls = multiBallParts.TrueForAll(p => p.gb.GetComponent<BagBallMarker>() != null);
             if (overMonster && allBagBalls && multiBallIsBagBall)
             {
-                BagManager.Instance.RequestReturnToBag(BagKind.Monster, multiBallKey);
+                if (BagManager.Instance != null)
+                    BagManager.Instance.RequestReturnToBag(BagKind.Monster, multiBallKey);
                 rack?.RemoveTileByReference(draggingTile);
             }
             DestroyMultiBallGhosts();
@@ -501,7 +496,6 @@ internal sealed class GridRackDragActions
         draggingTile = null;
         originalIndex = -1;
         sourceBoard = null;
-        sourceCamera = null;
         isMultiBallDrag = false;
         multiBallKey = null;
         multiBallIsBagBall = false;
