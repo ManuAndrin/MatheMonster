@@ -71,6 +71,40 @@ public class GameSceneSetup : MonoBehaviour
             DefaultBallTypes.Add(BallTypeDefinition.Builtin("Non-directional Operator", "", NonDirectionalOperatorSprite, DirectionalOperator.Facing.North, BallShape.NonDirectionalOperator));
         }
 
+        // Built-in ball families are classified by code/shape, not token lists.
+        foreach (BallTypeDefinition definition in DefaultBallTypes)
+        {
+            if (definition == null) continue;
+            switch (definition.TypeName)
+            {
+                case "Number":
+                    definition.ContentTokens = "";
+                    definition.MatchByShape = true;
+                    definition.MatchingShape = BallShape.Number;
+                    break;
+                case "Empty / Text":
+                    definition.ContentTokens = "";
+                    definition.MatchByShape = true;
+                    definition.MatchingShape = BallShape.Text;
+                    break;
+                case "Directional Operator":
+                    definition.ContentTokens = "";
+                    definition.MatchByShape = true;
+                    definition.MatchingShape = BallShape.DirectionalOperatorStraight;
+                    break;
+                case "Function":
+                    definition.ContentTokens = "";
+                    definition.MatchByShape = true;
+                    definition.MatchingShape = BallShape.Function;
+                    break;
+                case "Non-directional Operator":
+                    definition.ContentTokens = "";
+                    definition.MatchByShape = true;
+                    definition.MatchingShape = BallShape.NonDirectionalOperator;
+                    break;
+            }
+        }
+
         if (MonsterBallTypes.Count == 0 && MonsterSprite != null)
         {
             MonsterBallTypes.Add(new BallTypeDefinition
