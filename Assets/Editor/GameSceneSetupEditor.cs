@@ -126,7 +126,6 @@ public class GameSceneSetupEditor : Editor
                     EditorGUILayout.PropertyField(item.FindPropertyRelative("Left"));
                     EditorGUILayout.EndHorizontal();
                 }
-                DrawFootprint(item.FindPropertyRelative("Footprint"));
             }
             EditorGUILayout.EndVertical();
         }
@@ -154,52 +153,4 @@ public class GameSceneSetupEditor : Editor
         }
     }
 
-    private void DrawFootprint(SerializedProperty footprint)
-    {
-        EditorGUILayout.Space(4);
-        EditorGUILayout.LabelField("Footprint (anchor is the centre cell)", EditorStyles.miniBoldLabel);
-        const int radius = 3;
-        for (int y = radius; y >= -radius; y--)
-        {
-            EditorGUILayout.BeginHorizontal();
-            GUILayout.FlexibleSpace();
-            for (int x = -radius; x <= radius; x++)
-            {
-                Vector2Int cell = new Vector2Int(x, y);
-                bool selected = Contains(footprint, cell);
-                bool anchor = cell == Vector2Int.zero;
-                GUI.enabled = !anchor;
-                Color old = GUI.backgroundColor;
-                if (selected) GUI.backgroundColor = new Color(0.45f, 0.75f, 1f);
-                string label = anchor ? "●" : (selected ? "■" : "·");
-                if (GUILayout.Button(label, GUILayout.Width(25), GUILayout.Height(23)))
-                    SetCell(footprint, cell, !selected);
-                GUI.backgroundColor = old;
-                GUI.enabled = true;
-            }
-            GUILayout.FlexibleSpace();
-            EditorGUILayout.EndHorizontal();
-        }
-        EditorGUILayout.LabelField("Selected cells: " + footprint.arraySize, EditorStyles.miniLabel);
-    }
-
-    private static bool Contains(SerializedProperty list, Vector2Int value)
-    {
-        for (int i = 0; i < list.arraySize; i++)
-            if (list.GetArrayElementAtIndex(i).vector2IntValue == value) return true;
-        return false;
-    }
-
-    private static void SetCell(SerializedProperty list, Vector2Int value, bool enabled)
-    {
-        for (int i = list.arraySize - 1; i >= 0; i--)
-            if (list.GetArrayElementAtIndex(i).vector2IntValue == value)
-                list.DeleteArrayElementAtIndex(i);
-        if (enabled)
-        {
-            int index = list.arraySize;
-            list.InsertArrayElementAtIndex(index);
-            list.GetArrayElementAtIndex(index).vector2IntValue = value;
-        }
-    }
 }
