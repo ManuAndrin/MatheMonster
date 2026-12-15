@@ -1,5 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 
 /// <summary>
 /// Runtime test menu drawn with Unity IMGUI. Right-click+Shift on a board
@@ -32,6 +35,11 @@ public class DevMenuUI : BaseMenuUI
     private int _confirmCollisions;
     private System.Action _confirmOnReplace;
 
+    // ---- Save construction modal ----
+    private bool _saveMonsterOpen;
+    private string _newMonsterName = "New Monster";
+    private string _saveMonsterError = string.Empty;
+
     private void Awake()
     {
         if (testSpawner == null) testSpawner = GetComponent<TestSpawner>();
@@ -39,7 +47,7 @@ public class DevMenuUI : BaseMenuUI
             Debug.LogError("DevMenuUI needs a TestSpawner component on the same GameObject.", this);
     }
 
-    protected override bool HasModalDialog => _confirmOpen;
+    protected override bool HasModalDialog => _confirmOpen || _saveMonsterOpen;
 
     // ============================================================
     // Styles
@@ -106,7 +114,8 @@ public class DevMenuUI : BaseMenuUI
         GUILayout.BeginArea(new Rect(rect.x + 12, rect.y + 8, rect.width - 24, rect.height - 16));
         DrawHeader();
         if (_confirmOpen) DrawConfirmation();
-        else               DrawMain();
+        else if (_saveMonsterOpen) DrawSaveMonsterPrompt();
+        else DrawMain();
         GUILayout.EndArea();
     }
 
@@ -129,6 +138,14 @@ public class DevMenuUI : BaseMenuUI
                 all,
                 () => testSpawner.SpawnAllTests(board, originCell));
             return;
+        }
+
+        if (GUILayout.Button("SAVE AS MULTI-BALL MONSTER", actionButtonStyle, GUILayout.MinHeight(42)))
+        {
+            _newMonsterName = "New Monster";
+            _saveMonsterError = string.Empty;
+            _saveMonsterOpen = true;
+            ShouldBlockSpawnerInput = true;
         }
 
         if (GUILayout.Button("COPY", actionButtonStyle, GUILayout.MinHeight(36)))
@@ -210,6 +227,140 @@ public class DevMenuUI : BaseMenuUI
         GUILayout.EndVertical();
 
         GUILayout.EndHorizontal();
+    }
+
+    private void DrawSaveMonsterPrompt()
+    {
+        GUILayout.Space(20);
+        GUILayout.Label("SAVE MULTI-BALL MONSTER", titleStyle);
+        GUILayout.Space(8);
+        GUILayout.Label("Name this construction. It will be saved as a permanent Unity asset.");
+        _newMonsterName = GUILayout.TextField(_newMonsterName ?? string.Empty, 32, GUILayout.Height(30));
+        if (!string.IsNullOrEmpty(_saveMonsterError))
+            GUILayout.Label(_saveMonsterError, warnStyle);
+        GUILayout.Space(14);
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("Save", GUILayout.Height(34)))
+            SaveSelectedConstruction();
+        if (GUILayout.Button("Cancel", GUILayout.Height(34)))
+        {
+            _saveMonsterOpen = false;
+            _saveMonsterError = string.Empty;
+        }
+        GUILayout.EndHorizontal();
+    }
+
+    private void SaveSelectedConstruction()
+    {
+#if UNITY_EDITOR
+        string displayName = (_newMonsterName ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(displayName))
+        {
+            _saveMonsterError = "Please enter a name.";
+            return;
+        }
+        if (board == null)
+        {
+            _saveMonsterError = "No board is active.";
+            return;
+        }
+
+        var selected = LassoSelection.GetSelectedCells(board);
+        var cells = new List<Vector2Int>();
+        if (selected != null)
+            foreach (var cell in selected)
+                if (board.GetOrNull(cell) != null && !cells.Contains(cell)) cells.Add(cell);
+
+        if (cells.Count == 0)
+        {
+            _saveMonsterError = "Select the construction with the lasso first.";
+            return;
+        }
+
+        cells.Sort((a, b) =>
+        {
+            if (a.y != b.y) return a.y.CompareTo(b.y);
+            return a.x.CompareTo(b.x);
+        });
+        Vector2Int anchor = cells[0];
+
+        string key = System.Text.RegularExpressions.Regex
+            .Replace(displayName.ToLowerInvariant(), @"[^a-z0-9]+", "-").Trim('-');
+        if (string.IsNullOrEmpty(key))
+        {
+            _saveMonsterError = "The name must contain at least one letter or number.";
+            return;
+        }
+
+        var definition = new MultiBallMonsterDefinition
+        {
+            TypeName = displayName,
+            MonsterKey = key,
+            Components = new List<MultiBallComponentDefinition>()
+        };
+
+        foreach (var cell in cells)
+        {
+            BallNumber ball = board.GetOrNull(cell);
+            if (ball == null) continue;
+
+            var component = new MultiBallComponentDefinition
+            {
+                Content = ball.GetMathContent() ?? string.Empty,
+                Offset = cell - anchor,
+                RotationZ = ball.transform.eulerAngles.z
+            };
+
+            var dop = ball.GetComponent<DirectionalOperator>();
+            if (dop != null && BallSides.CanRotate(ball))
+            {
+                component.HasFacing = true;
+                component.Facing = dop.FacingDirection;
+            }
+
+            var renderer = ball.GetComponentInChildren<SpriteRenderer>();
+            if (renderer != null) component.Sprite = renderer.sprite;
+
+            var sides = BallSides.EnsureOn(ball);
+            if (sides != null)
+            {
+                component.HasSavedSides = true;
+                component.Top = sides.GetSide(Vector2Int.up);
+                component.Right = sides.GetSide(Vector2Int.right);
+                component.Bottom = sides.GetSide(Vector2Int.down);
+                component.Left = sides.GetSide(Vector2Int.left);
+            }
+
+            definition.Components.Add(component);
+        }
+
+        if (!definition.IsValid)
+        {
+            _saveMonsterError = "The selected construction could not be saved.";
+            return;
+        }
+
+        const string folder = "Assets/Resources/MultiBallMonsters";
+        if (!AssetDatabase.IsValidFolder("Assets/Resources"))
+            AssetDatabase.CreateFolder("Assets", "Resources");
+        if (!AssetDatabase.IsValidFolder(folder))
+            AssetDatabase.CreateFolder("Assets/Resources", "MultiBallMonsters");
+
+        string assetPath = AssetDatabase.GenerateUniqueAssetPath(
+            folder + "/" + displayName.Replace("/", "-") + ".asset");
+        var asset = ScriptableObject.CreateInstance<MultiBallMonsterAsset>();
+        asset.Definition = definition;
+        AssetDatabase.CreateAsset(asset, assetPath);
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+
+        Debug.Log($"[DevMenuUI] Saved multi-ball monster '{displayName}' ({cells.Count} components) to {assetPath}.");
+        _saveMonsterOpen = false;
+        _saveMonsterError = string.Empty;
+        Close();
+#else
+        _saveMonsterError = "Saving multi-ball assets is available in the Unity Editor.";
+#endif
     }
 
     private void DrawConfirmation()
