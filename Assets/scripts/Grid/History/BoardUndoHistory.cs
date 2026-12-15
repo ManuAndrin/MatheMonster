@@ -146,7 +146,7 @@ public class BoardUndoHistory : MonoBehaviour
                 content = ball.GetSolverOutputContent();
 
             var dop = ball.GetComponent<DirectionalOperator>();
-            bool hasFacing = dop != null && dop.IsActive;
+            bool hasFacing = dop != null && BallSides.CanRotate(ball);
             var bagMarker = ball.GetComponent<BagBallMarker>();
             var monsterMarker = ball.GetComponent<MonsterBall>();
             var multiPart = ball.GetComponent<MultiBallMonsterPart>();
@@ -250,7 +250,7 @@ public class BoardUndoHistory : MonoBehaviour
                 if (cs.hasFacing)
                 {
                     var dop = go.GetComponent<DirectionalOperator>();
-                    if (dop != null && dop.IsActive) dop.SetFacing(cs.facing);
+                    if (dop != null) dop.SetFacing(cs.facing);
                 }
 
                 if (cs.bracketLevel > 0)
