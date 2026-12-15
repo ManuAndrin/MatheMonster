@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 public class BallSpriteFactory : MonoBehaviour
 {
@@ -10,6 +11,8 @@ public class BallSpriteFactory : MonoBehaviour
     public Sprite DirectionalOperator;
     public Sprite Function;
     public Sprite NonDirectionalOperator;
+    public Sprite Monster;
+    public List<BallTypeDefinition> BallTypes = new List<BallTypeDefinition>();
 
     // Backwards-compatible aliases used by TileRackUI and other existing callers.
     public Sprite Empty => EmptyText;
@@ -42,7 +45,9 @@ public class BallSpriteFactory : MonoBehaviour
         Sprite function,
         Sprite nonDirectionalOperator,
         global::DirectionalOperator.Facing directionalDefaultDirection,
-        global::DirectionalOperator.Facing functionDefaultDirection)
+        global::DirectionalOperator.Facing functionDefaultDirection,
+        List<BallTypeDefinition> ballTypes = null,
+        Sprite monster = null)
     {
         Number = number;
         EmptyText = emptyText;
@@ -51,6 +56,8 @@ public class BallSpriteFactory : MonoBehaviour
         NonDirectionalOperator = nonDirectionalOperator;
         DirectionalOperatorDefaultDirection = directionalDefaultDirection;
         FunctionOperatorDefaultDirection = functionDefaultDirection;
+        BallTypes = ballTypes ?? new List<BallTypeDefinition>();
+        Monster = monster;
 
         // Default visual fallbacks.
         if (EmptyText == null)
@@ -64,6 +71,15 @@ public class BallSpriteFactory : MonoBehaviour
 
         if (NonDirectionalOperator == null)
             NonDirectionalOperator = Number;
+    }
+
+    public BallTypeDefinition FindDefinition(string content)
+    {
+        if (BallTypes == null) return null;
+        foreach (var definition in BallTypes)
+            if (definition != null && definition.Matches(content))
+                return definition;
+        return null;
     }
 
     private void OnDestroy()

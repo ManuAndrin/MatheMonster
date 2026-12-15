@@ -1,7 +1,5 @@
 using UnityEngine;
 
-public enum BallSideKind { Flat, In, Out }
-
 /// <summary>
 /// Centralizes per-shape side profiles and the In/Out/Flat connection rule.
 ///
