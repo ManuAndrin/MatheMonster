@@ -63,6 +63,7 @@ public class GridDragController : MonoBehaviour
     private Vector2Int _groupGrabCell;
     private Vector2Int _groupAnchorCell;
     private List<(GridBall gb, BallNumber bn, Vector2Int cell)> _groupBalls = new();
+    private bool _rigidMultiBallDrag;
     private GridBoardManager _groupOriginBoard;
     private int _groupOriginalLayer;
     private GridEditingActions editingActions;
@@ -203,7 +204,8 @@ public class GridDragController : MonoBehaviour
 
         _pendingClickBall = FindBallUnderCursor(out _);
         if (_pendingClickBall != null && _pendingClickBall.IsPlaced &&
-            LassoSelection.IsCellSelected(_pendingClickBall.Board, _pendingClickBall.Cell))
+            (LassoSelection.IsCellSelected(_pendingClickBall.Board, _pendingClickBall.Cell) ||
+             _pendingClickBall.GetComponent<MultiBallMonsterPart>() != null))
         {
             _groupDragPending = true;
         }
@@ -239,16 +241,50 @@ public class GridDragController : MonoBehaviour
         _groupOriginalLayer = clicked.gameObject.layer;
         _groupBalls.Clear();
 
-        var cells = LassoSelection.GetSelectedCells(_groupBoard);
-        foreach (var cell in cells)
+        var clickedPart = clicked.GetComponent<MultiBallMonsterPart>();
+        _rigidMultiBallDrag = clickedPart != null;
+        var includedCells = new HashSet<Vector2Int>();
+
+        if (_rigidMultiBallDrag)
         {
-            var ball = _groupBoard.GetOrNull(cell);
-            if (ball == null) continue;
-            var gb = ball.GetComponent<GridBall>();
-            if (gb == null) continue;
-            _groupBalls.Add((gb, ball, cell));
+            foreach (var kv in _groupBoard.Board.AllCells)
+            {
+                var part = kv.Value != null ? kv.Value.GetComponent<MultiBallMonsterPart>() : null;
+                if (part == null || part.GroupId != clickedPart.GroupId) continue;
+                var gb = kv.Value.GetComponent<GridBall>();
+                if (gb == null) continue;
+                _groupBalls.Add((gb, kv.Value, kv.Key));
+                includedCells.Add(kv.Key);
+            }
         }
-        if (_groupBalls.Count == 0) return;
+        else
+        {
+            var cells = LassoSelection.GetSelectedCells(_groupBoard);
+            var groupIds = new HashSet<string>();
+            foreach (var cell in cells)
+            {
+                var ball = _groupBoard.GetOrNull(cell);
+                if (ball == null) continue;
+                var part = ball.GetComponent<MultiBallMonsterPart>();
+                if (part != null) groupIds.Add(part.GroupId);
+                else
+                {
+                    var gb = ball.GetComponent<GridBall>();
+                    if (gb != null && includedCells.Add(cell))
+                        _groupBalls.Add((gb, ball, cell));
+                }
+            }
+
+            foreach (var kv in _groupBoard.Board.AllCells)
+            {
+                var part = kv.Value != null ? kv.Value.GetComponent<MultiBallMonsterPart>() : null;
+                if (part == null || !groupIds.Contains(part.GroupId)) continue;
+                var gb = kv.Value.GetComponent<GridBall>();
+                if (gb != null && includedCells.Add(kv.Key))
+                    _groupBalls.Add((gb, kv.Value, kv.Key));
+            }
+        }
+        if (_groupBalls.Count == 0) { _rigidMultiBallDrag = false; return; }
 
         _isDragging = true;
         FindFirstObjectByType<BoardCameraController>()?.CancelPan();
@@ -604,6 +640,13 @@ public class GridDragController : MonoBehaviour
         BoardContext targetCtx = null;
         bool hasBoard = FindBoardAtScreenPos(Input.mousePosition, out targetCtx);
 
+        // Multi-ball monsters are rigid structures and cannot be split across boards.
+        if (_rigidMultiBallDrag && (!hasBoard || targetCtx.Board != _groupBoard))
+        {
+            CancelGroupDrag();
+            return;
+        }
+
         // ---- MODE: validate every ball against the target board ----
         if (hasBoard && targetCtx.Board != null && _groupBalls.Count > 0)
         {
@@ -665,6 +708,7 @@ public class GridDragController : MonoBehaviour
                     System.Linq.Enumerable.Select(_groupBalls, x => x.cell)));
 
                 _groupBalls.Clear();
+                _rigidMultiBallDrag = false;
                 _isDragging = false;
                 _pendingClickBall = null;
                 _groupDragPending = false;
@@ -754,6 +798,7 @@ public class GridDragController : MonoBehaviour
         LassoSelection.SelectCells(_groupBoard, newSelection);
 
         _groupBalls.Clear();
+        _rigidMultiBallDrag = false;
         _isDragging = false;
         _pendingClickBall = null;
         _groupDragPending = false;
@@ -869,6 +914,7 @@ public class GridDragController : MonoBehaviour
         if (Highlighter != null) Highlighter.Hide();
 
         _groupBalls.Clear();
+        _rigidMultiBallDrag = false;
         _isDragging = false;
         _pendingClickBall = null;
         _groupDragPending = false;
