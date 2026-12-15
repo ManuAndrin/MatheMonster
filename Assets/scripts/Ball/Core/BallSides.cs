@@ -20,6 +20,14 @@ public sealed class BallSides : MonoBehaviour
 {
     private BallNumber _ball;
     private DirectionalOperator _dop;
+    private bool _hasSavedSides;
+    private BallSideKind _savedTop, _savedRight, _savedBottom, _savedLeft;
+
+    public void SetSavedSides(BallSideKind top, BallSideKind right, BallSideKind bottom, BallSideKind left)
+    {
+        _savedTop = top; _savedRight = right; _savedBottom = bottom; _savedLeft = left;
+        _hasSavedSides = true;
+    }
 
     private void Awake()
     {
@@ -51,6 +59,13 @@ public sealed class BallSides : MonoBehaviour
     /// </summary>
     public BallSideKind GetSide(Vector2Int delta)
     {
+        if (_hasSavedSides)
+        {
+            if (delta == Vector2Int.up) return _savedTop;
+            if (delta == Vector2Int.right) return _savedRight;
+            if (delta == Vector2Int.down) return _savedBottom;
+            if (delta == Vector2Int.left) return _savedLeft;
+        }
         if (_ball == null) _ball = GetComponent<BallNumber>();
         if (_ball != null && (!_ball.IsModeContentValid || _ball.IsTextBall))
             return BallSideKind.Flat;
