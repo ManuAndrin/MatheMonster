@@ -110,7 +110,8 @@ public class TileRackUI : MonoBehaviour
     private GameObject BuildTile(string content, bool isBagBall, bool isMonster, bool isMultiBall, int slotIndex)
     {
         var multiDefinition = isMultiBall ? MultiBallMonsterFactory.FindDefinition(content) : null;
-        string displayContent = multiDefinition != null && multiDefinition.Components.Count > 0
+        string displayContent = multiDefinition != null &&
+            multiDefinition.Components != null && multiDefinition.Components.Count > 0
             ? multiDefinition.Components[0].Content : content;
         var tileGo = new GameObject($"Tile_{content}");
         tileGo.transform.SetParent(_contentRect, false);
