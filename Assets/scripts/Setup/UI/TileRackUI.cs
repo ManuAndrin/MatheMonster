@@ -152,7 +152,7 @@ public class TileRackUI : MonoBehaviour
         }
 
         img.color = isBagBall
-            ? (MonsterRegistry.IsMonster(content)
+            ? (isMonster
                 ? new Color(0xE5 / 255f, 0xBE / 255f, 0x3E / 255f, 1f)
                 : new Color(0x0B / 255f, 0x54 / 255f, 0x72 / 255f, 1f))
             : Color.white;
