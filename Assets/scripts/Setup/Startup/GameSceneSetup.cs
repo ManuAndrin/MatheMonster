@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using System.Collections;
+using System.Collections.Generic;
 
 public class GameSceneSetup : MonoBehaviour
 {
@@ -27,6 +28,10 @@ public class GameSceneSetup : MonoBehaviour
     public Sprite FunctionSprite;
     public Sprite NonDirectionalOperatorSprite;
 
+    [Header("Ball Type Editor")]
+    public Sprite MonsterSprite;
+    public List<BallTypeDefinition> BallTypes = new List<BallTypeDefinition>();
+
     [Header("Grid Ball Rotation Defaults")]
     [Tooltip("Direction the directional-operator sprite's output tip faces when its Transform rotation is zero.")]
     public DirectionalOperator.Facing DirectionalOperatorDefaultDirection = DirectionalOperator.Facing.West;
@@ -39,9 +44,23 @@ public class GameSceneSetup : MonoBehaviour
     private GameModeHost _modeHost;
     private Scene _activeModeScene;
 
+    private void OnValidate() { EnsureDefaultBallTypes(); }
+
+    private void EnsureDefaultBallTypes()
+    {
+        if (BallTypes == null) BallTypes = new List<BallTypeDefinition>();
+        if (BallTypes.Count != 0) return;
+        BallTypes.Add(BallTypeDefinition.Builtin("Number", "0,1,2,3,4,5,6,7,8,9", NumberSprite));
+        BallTypes.Add(BallTypeDefinition.Builtin("Empty / Text", "", EmptyTextSprite));
+        BallTypes.Add(BallTypeDefinition.Builtin("Directional Operator", "-,/,^", DirectionalOperatorSprite, DirectionalOperatorDefaultDirection));
+        BallTypes.Add(BallTypeDefinition.Builtin("Function", "sin,cos,tan,log,ln,sqrt", FunctionSprite, FunctionOperatorDefaultDirection));
+        BallTypes.Add(BallTypeDefinition.Builtin("Non-directional Operator", "+,=,×,÷,*", NonDirectionalOperatorSprite));
+    }
+
     private void Awake()
     {
         if (!AutoStart) return;
+        EnsureDefaultBallTypes();
         BuildGame();
     }
 
@@ -280,7 +299,9 @@ public class GameSceneSetup : MonoBehaviour
             FunctionSprite,
             NonDirectionalOperatorSprite,
             DirectionalOperatorDefaultDirection,
-            FunctionOperatorDefaultDirection);
+            FunctionOperatorDefaultDirection,
+            BallTypes,
+            MonsterSprite);
 
 
         // ---- Main-board renderers and history ----
