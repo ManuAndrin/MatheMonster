@@ -23,11 +23,11 @@ public class MultiBallMonsterDefinition
             var occupied = new HashSet<Vector2Int>();
             foreach (var component in Components)
             {
-                if (component == null || string.IsNullOrWhiteSpace(component.Content))
+                if (component == null)
                     return false;
                 if (!occupied.Add(component.Offset)) return false;
             }
-            return occupied.Contains(Vector2Int.zero);
+            return true;
         }
     }
 
@@ -45,4 +45,11 @@ public class MultiBallComponentDefinition
     public Vector2Int Offset = Vector2Int.zero;
     public DirectionalOperator.Facing Facing = DirectionalOperator.Facing.North;
     public bool HasFacing;
+    public Sprite Sprite;
+    public bool HasSavedSides;
+    public BallSideKind Top;
+    public BallSideKind Right;
+    public BallSideKind Bottom;
+    public BallSideKind Left;
+    public float RotationZ;
 }
