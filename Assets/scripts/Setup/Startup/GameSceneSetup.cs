@@ -55,10 +55,10 @@ public class GameSceneSetup : MonoBehaviour
 
     private void EnsureDefaultBallTypes()
     {
-        if (NewBallListsInitialized) return;
         if (DefaultBallTypes == null) DefaultBallTypes = new List<BallTypeDefinition>();
         if (MonsterBallTypes == null) MonsterBallTypes = new List<BallTypeDefinition>();
         if (MultiBallMonsterTypes == null) MultiBallMonsterTypes = new List<MultiBallMonsterDefinition>();
+        if (NewBallListsInitialized) return;
 
         // Migrate the first editor version without discarding scene-assigned sprites.
         if (DefaultBallTypes.Count == 0 && BallTypes != null && BallTypes.Count > 0)
