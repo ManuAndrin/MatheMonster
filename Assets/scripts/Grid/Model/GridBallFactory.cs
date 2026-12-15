@@ -63,7 +63,10 @@ public static class GridBallFactory
         BallSides.EnsureOn(bn);
 
         if (!isCopy && MonsterRegistry.IsMonster(content))
-            go.AddComponent<MonsterBall>();
+        {
+            var monster = go.AddComponent<MonsterBall>();
+            monster.SetMonsterKey(content);
+        }
 
         bn.SetInputMode(BallInputMode.DisplayKey);
         SetLayerRecursive(go, layerIndex);

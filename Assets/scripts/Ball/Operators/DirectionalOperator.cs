@@ -127,7 +127,7 @@
             {
                 var factory = BallSpriteFactory.Instance;
                 BallTypeDefinition definition = factory != null
-                    ? factory.FindDefinition(_ball != null ? _ball.GetMathContent() : content, _displayShape)
+                    ? factory.FindDefinition(_ball, _ball != null ? _ball.GetMathContent() : content, _displayShape)
                     : null;
                 transform.rotation = definition != null
                     ? Quaternion.Euler(0f, 0f, FacingToZRotation(definition.DefaultOrientation))
@@ -200,8 +200,7 @@
                 ? BallShapes.ShapeOf(content)
                 : _displayShape;
 
-            Sprite target = factory.ResolveSprite(content, displayShape, isBlank,
-                GetComponent<MonsterBall>() != null);
+            Sprite target = factory.ResolveSprite(_ball, content, displayShape, isBlank);
 
             // Text balls inherit their visual shape from TextBallPrefab.
             // If no text override was loaded, keep the sprite already assigned
@@ -289,14 +288,14 @@
             case BallShape.DirectionalOperatorTurn:
             {
                 var direction = factory != null
-                    ? factory.GetDefaultOrientation(ball.GetMathContent(), shape, factory.DirectionalOperatorDefaultDirection)
+                    ? factory.GetDefaultOrientation(ball, ball.GetMathContent(), shape, factory.DirectionalOperatorDefaultDirection)
                     : Facing.West;
                 return FacingToZRotation(direction);
             }
             case BallShape.Function:
             {
                 var direction = factory != null
-                    ? factory.GetDefaultOrientation(ball.GetMathContent(), shape, factory.FunctionOperatorDefaultDirection)
+                    ? factory.GetDefaultOrientation(ball, ball.GetMathContent(), shape, factory.FunctionOperatorDefaultDirection)
                     : Facing.South;
                 return FacingToZRotation(direction);
             }

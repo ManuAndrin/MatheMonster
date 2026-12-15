@@ -13,6 +13,7 @@ public class BallSpriteFactory : MonoBehaviour
     public Sprite NonDirectionalOperator;
     public Sprite Monster;
     public List<BallTypeDefinition> BallTypes = new List<BallTypeDefinition>();
+    public List<BallTypeDefinition> MonsterBallTypes = new List<BallTypeDefinition>();
 
     // Backwards-compatible aliases used by TileRackUI and other existing callers.
     public Sprite Empty => EmptyText;
@@ -47,7 +48,7 @@ public class BallSpriteFactory : MonoBehaviour
         global::DirectionalOperator.Facing directionalDefaultDirection,
         global::DirectionalOperator.Facing functionDefaultDirection,
         List<BallTypeDefinition> ballTypes = null,
-        Sprite monster = null)
+        List<BallTypeDefinition> monsterBallTypes = null)
     {
         Number = number;
         EmptyText = emptyText;
@@ -57,7 +58,7 @@ public class BallSpriteFactory : MonoBehaviour
         DirectionalOperatorDefaultDirection = directionalDefaultDirection;
         FunctionOperatorDefaultDirection = functionDefaultDirection;
         BallTypes = ballTypes ?? new List<BallTypeDefinition>();
-        Monster = monster;
+        MonsterBallTypes = monsterBallTypes ?? new List<BallTypeDefinition>();
 
         // Default visual fallbacks.
         if (EmptyText == null)
@@ -71,6 +72,32 @@ public class BallSpriteFactory : MonoBehaviour
 
         if (NonDirectionalOperator == null)
             NonDirectionalOperator = Number;
+    }
+
+    public BallTypeDefinition FindMonsterDefinition(string monsterKey)
+    {
+        if (MonsterBallTypes == null) return null;
+        BallTypeDefinition wildcard = null;
+        foreach (var definition in MonsterBallTypes)
+        {
+            if (definition == null) continue;
+            if (definition.MonsterKey == "*") wildcard = definition;
+            else if (string.Equals(definition.MonsterKey, monsterKey, System.StringComparison.OrdinalIgnoreCase))
+                return definition;
+        }
+        return wildcard;
+    }
+
+    public BallTypeDefinition FindDefinition(BallNumber ball, string content, BallShape shape)
+    {
+        MonsterBall marker = ball != null ? ball.GetComponent<MonsterBall>() : null;
+        if (marker != null)
+        {
+            BallTypeDefinition monsterDefinition = FindMonsterDefinition(marker.MonsterKey);
+            if (monsterDefinition != null && monsterDefinition.OverrideDefaults)
+                return monsterDefinition;
+        }
+        return FindDefinition(content, shape);
     }
 
     public BallTypeDefinition FindDefinition(string content)
@@ -93,11 +120,10 @@ public class BallSpriteFactory : MonoBehaviour
         return null;
     }
 
-    public Sprite ResolveSprite(string content, BallShape shape, bool isBlank, bool isMonster)
+    public Sprite ResolveSprite(BallNumber ball, string content, BallShape shape, bool isBlank)
     {
-        if (isMonster && Monster != null) return Monster;
         if (isBlank) return EmptyText;
-        BallTypeDefinition definition = FindDefinition(content, shape);
+        BallTypeDefinition definition = FindDefinition(ball, content, shape);
         if (definition != null && definition.Sprite != null) return definition.Sprite;
 
         switch (shape)
@@ -115,13 +141,19 @@ public class BallSpriteFactory : MonoBehaviour
     public global::DirectionalOperator.Facing GetDefaultOrientation(
         string content, global::DirectionalOperator.Facing fallback)
     {
-        return GetDefaultOrientation(content, BallShapes.ShapeOf(content), fallback);
+        return GetDefaultOrientation(null, content, BallShapes.ShapeOf(content), fallback);
     }
 
     public global::DirectionalOperator.Facing GetDefaultOrientation(
         string content, BallShape shape, global::DirectionalOperator.Facing fallback)
     {
-        BallTypeDefinition definition = FindDefinition(content, shape);
+        return GetDefaultOrientation(null, content, shape, fallback);
+    }
+
+    public global::DirectionalOperator.Facing GetDefaultOrientation(
+        BallNumber ball, string content, BallShape shape, global::DirectionalOperator.Facing fallback)
+    {
+        BallTypeDefinition definition = FindDefinition(ball, content, shape);
         return definition != null ? definition.DefaultOrientation : fallback;
     }
 
