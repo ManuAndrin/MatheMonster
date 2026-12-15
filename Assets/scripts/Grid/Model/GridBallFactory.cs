@@ -63,7 +63,7 @@ public static class GridBallFactory
         // Common grid-side support.
         BallSides.EnsureOn(bn);
 
-        if (!isCopy && (isMonster || MonsterRegistry.IsMonster(content)))
+        if (!isCopy && isMonster)
         {
             var monster = go.AddComponent<MonsterBall>();
             monster.SetMonsterKey(content);
