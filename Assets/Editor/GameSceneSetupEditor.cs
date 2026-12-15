@@ -6,11 +6,13 @@ public class GameSceneSetupEditor : Editor
 {
     private SerializedProperty defaults;
     private SerializedProperty monsters;
+    private SerializedProperty multiBallMonsters;
 
     private void OnEnable()
     {
         defaults = serializedObject.FindProperty("DefaultBallTypes");
         monsters = serializedObject.FindProperty("MonsterBallTypes");
+        multiBallMonsters = serializedObject.FindProperty("MultiBallMonsterTypes");
     }
 
     public override void OnInspectorGUI()
@@ -21,13 +23,63 @@ public class GameSceneSetupEditor : Editor
             "FunctionSprite", "NonDirectionalOperatorSprite",
             "DirectionalOperatorDefaultDirection", "FunctionOperatorDefaultDirection",
             "MonsterSprite", "BallTypes", "BallTypesInitialized",
-            "NewBallListsInitialized", "DefaultBallTypes", "MonsterBallTypes");
+            "NewBallListsInitialized", "DefaultBallTypes", "MonsterBallTypes", "MultiBallMonsterTypes");
 
         EditorGUILayout.Space(8);
         DrawBallList("Default Balls", defaults, false);
         EditorGUILayout.Space(10);
         DrawBallList("Monster Balls", monsters, true);
+        EditorGUILayout.Space(10);
+        DrawMultiBallMonsterList();
         serializedObject.ApplyModifiedProperties();
+    }
+
+
+    private void DrawMultiBallMonsterList()
+    {
+        EditorGUILayout.LabelField("Multi Ball Monsters", EditorStyles.boldLabel);
+        var setup = (GameSceneSetup)target;
+
+        for (int i = 0; i < multiBallMonsters.arraySize; i++)
+        {
+            SerializedProperty item = multiBallMonsters.GetArrayElementAtIndex(i);
+            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.PropertyField(item.FindPropertyRelative("TypeName"), GUIContent.none, GUILayout.MinWidth(110));
+            if (GUILayout.Button("Open Board Editor", GUILayout.Width(145)))
+            {
+                serializedObject.ApplyModifiedProperties();
+                MultiBallMonsterEditorWindow.Open(setup, i);
+                GUIUtility.ExitGUI();
+            }
+            if (GUILayout.Button("−", GUILayout.Width(24)))
+            {
+                multiBallMonsters.DeleteArrayElementAtIndex(i);
+                break;
+            }
+            EditorGUILayout.EndHorizontal();
+            EditorGUILayout.PropertyField(item.FindPropertyRelative("MonsterKey"), new GUIContent("Monster key (bag token)"));
+            SerializedProperty components = item.FindPropertyRelative("Components");
+            EditorGUILayout.LabelField("Components: " + components.arraySize, EditorStyles.miniLabel);
+            EditorGUILayout.EndVertical();
+        }
+
+        if (GUILayout.Button("+ Add Multi Ball Monster"))
+        {
+            int index = multiBallMonsters.arraySize;
+            multiBallMonsters.InsertArrayElementAtIndex(index);
+            SerializedProperty item = multiBallMonsters.GetArrayElementAtIndex(index);
+            item.FindPropertyRelative("TypeName").stringValue = "New Multi Ball Monster";
+            item.FindPropertyRelative("MonsterKey").stringValue = "";
+            SerializedProperty components = item.FindPropertyRelative("Components");
+            components.ClearArray();
+            components.InsertArrayElementAtIndex(0);
+            var component = components.GetArrayElementAtIndex(0);
+            component.FindPropertyRelative("Content").stringValue = "1";
+            component.FindPropertyRelative("Offset").vector2IntValue = Vector2Int.zero;
+            component.FindPropertyRelative("Facing").enumValueIndex = 0;
+            component.FindPropertyRelative("HasFacing").boolValue = false;
+        }
     }
 
     private void DrawBallList(string title, SerializedProperty list, bool isMonster)
