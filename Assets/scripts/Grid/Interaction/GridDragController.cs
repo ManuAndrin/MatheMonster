@@ -770,6 +770,55 @@ public class GridDragController : MonoBehaviour
             }
         }
 
+        // A rigid multi-ball monster may move between boards as a single unit
+        // when the mode allows a transfer (Play mode's CopyTo path is handled above).
+        if (_rigidMultiBallDrag && hasBoard && targetCtx.Board != _groupBoard)
+        {
+            Vector3 targetWorld = ScreenToWorldOnBoard(targetCtx, Input.mousePosition);
+            Vector2Int targetAnchor = targetCtx.Board.WorldToCell(targetWorld);
+            var destinations = new List<(GridBall gb, BallNumber bn, Vector2Int cell)>();
+
+            foreach (var entry in _groupBalls)
+            {
+                Vector2Int offset = entry.cell - _groupGrabCell;
+                Vector2Int destinationCell = targetAnchor + offset;
+                if (targetCtx.Board.IsOccupied(destinationCell))
+                {
+                    CancelGroupDrag();
+                    return;
+                }
+                destinations.Add((entry.gb, entry.bn, destinationCell));
+            }
+
+            HistoryFor(targetCtx.Board)?.BeginAction();
+            foreach (var entry in _groupBalls)
+                _groupBoard.ClearBracket(entry.cell);
+
+            foreach (var destination in destinations)
+            {
+                targetCtx.Board.Place(destination.cell, destination.bn);
+                destination.gb.SetPlacement(targetCtx.Board, destination.cell);
+                destination.gb.SetGhost(false);
+                ApplyLayerRecursive(destination.gb.gameObject, targetCtx.LayerIndex);
+            }
+
+            _groupBalls.Clear();
+            _rigidMultiBallDrag = false;
+            LassoSelection.Clear();
+            if (Highlighter != null) Highlighter.Hide();
+            HistoryFor(_groupBoard)?.Commit();
+            HistoryFor(targetCtx.Board)?.Commit();
+
+            _isDragging = false;
+            _pendingClickBall = null;
+            _groupDragPending = false;
+            _dragBall = null;
+            _dragBallNumber = null;
+            _originBoard = null;
+            _originCamera = null;
+            return;
+        }
+
         // ---- Allow: original group-drop behavior ----
         Vector2Int deltaAllow;
         if (hasBoard && targetCtx.Board == _groupBoard)
