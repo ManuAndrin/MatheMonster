@@ -86,7 +86,7 @@ public sealed class MultiBallMonsterEditorWindow : EditorWindow
         }
         if (!definition.IsValid)
             EditorGUILayout.HelpBox(
-                "Add at least one ball at the anchor cell (0,0). Every component needs content and a unique cell.",
+                "Set a monster key, add a ball at the anchor cell (0,0), and give every component content in a unique cell.",
                 MessageType.Warning);
     }
 
