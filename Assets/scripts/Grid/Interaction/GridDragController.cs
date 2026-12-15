@@ -889,6 +889,7 @@ public class GridDragController : MonoBehaviour
         }
 
         Transform parent = transform;
+        var copiedGroupIds = new Dictionary<string, string>();
         foreach (var (source, cell) in copies)
         {
             string content = source.GetRawDisplayedKey();
@@ -910,6 +911,18 @@ public class GridDragController : MonoBehaviour
             
             var monster = go.GetComponent<MonsterBall>();
             if (monster != null) UnityEngine.Object.DestroyImmediate(monster);
+
+            var sourcePart = source.GetComponent<MultiBallMonsterPart>();
+            if (sourcePart != null)
+            {
+                if (!copiedGroupIds.TryGetValue(sourcePart.GroupId, out string copiedGroupId))
+                {
+                    copiedGroupId = System.Guid.NewGuid().ToString("N");
+                    copiedGroupIds[sourcePart.GroupId] = copiedGroupId;
+                }
+                var copiedPart = go.AddComponent<MultiBallMonsterPart>();
+                copiedPart.Initialize(copiedGroupId, sourcePart.MonsterKey, sourcePart.RelativeOffset);
+            }
 
             // Refresh display to ensure neutral base color
             var bn = go.GetComponent<BallNumber>();
