@@ -56,8 +56,9 @@ public sealed class BallSides : MonoBehaviour
             return BallSideKind.Flat;
 
         string content = _ball != null ? _ball.GetMathContent() : string.Empty;
+        BallShape shape = BallShapes.ShapeOf(content);
         var factory = BallSpriteFactory.Instance;
-        BallTypeDefinition definition = factory != null ? factory.FindDefinition(content) : null;
+        BallTypeDefinition definition = factory != null ? factory.FindDefinition(content, shape) : null;
         if (definition != null && definition.UseCustomSides)
         {
             Vector3 local = transform.InverseTransformDirection(new Vector3(delta.x, delta.y, 0f));
@@ -72,7 +73,6 @@ public sealed class BallSides : MonoBehaviour
         if (interpretation.Category == BallCategory.Text)
             return BallSideKind.Flat;
 
-        BallShape shape = BallShapes.ShapeOf(content);
         if (interpretation.Category == BallCategory.FunctionalBalls &&
             (interpretation.Subcategory == BallSubcategory.InputOutput ||
              interpretation.Subcategory == BallSubcategory.Copy ||
