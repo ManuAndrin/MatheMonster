@@ -692,11 +692,6 @@ public class GridDragController : MonoBehaviour
                 return;
             }
 
-            if (!hasBoard || targetCtx.Board != _groupBoard)
-            {
-                CancelGroupDrag();
-                return;
-            }
         }
 
         // ---- MODE: validate every ball against the target board ----
@@ -752,7 +747,9 @@ public class GridDragController : MonoBehaviour
                 // Copy target is always the MiniBoard in the only mode that
                 // returns CopyTo (Play). Use the board's registered layer.
                 var copyTarget = targetCtx.Board;
+                HistoryFor(copyTarget)?.BeginAction();
                 SpawnCopyOnBoard(copies, copyTarget, targetCtx.LayerIndex);
+                HistoryFor(copyTarget)?.Commit();
 
                 // Originals stay selected (brief point 7).
                 LassoSelection.Clear();
