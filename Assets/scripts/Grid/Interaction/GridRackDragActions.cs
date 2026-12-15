@@ -174,10 +174,9 @@ internal sealed class GridRackDragActions
         if (overRegular || overMonster)
         {
             bool allBagBalls = multiBallParts.TrueForAll(p => p.gb.GetComponent<BagBallMarker>() != null);
-            if (overMonster && allBagBalls && multiBallIsBagBall)
+            if (overMonster && allBagBalls && multiBallIsBagBall && BagManager.Instance != null)
             {
-                if (BagManager.Instance != null)
-                    BagManager.Instance.RequestReturnToBag(BagKind.Monster, multiBallKey);
+                BagManager.Instance.RequestReturnToBag(BagKind.Monster, multiBallKey);
                 rack?.RemoveTileByReference(draggingTile);
             }
             DestroyMultiBallGhosts();
