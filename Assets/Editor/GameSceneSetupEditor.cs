@@ -38,47 +38,51 @@ public class GameSceneSetupEditor : Editor
     private void DrawMultiBallMonsterList()
     {
         EditorGUILayout.LabelField("Multi Ball Monsters", EditorStyles.boldLabel);
-        var setup = (GameSceneSetup)target;
+        EditorGUILayout.HelpBox(
+            "Construct monsters on the DevMode board, select them with the lasso, then use SAVE AS MULTI-BALL MONSTER in the DevMode menu. Saved assets are permanent project files.",
+            MessageType.Info);
 
-        for (int i = 0; i < multiBallMonsters.arraySize; i++)
+        string[] guids = AssetDatabase.FindAssets(
+            "t:MultiBallMonsterAsset",
+            new[] { "Assets/Resources/MultiBallMonsters" });
+
+        if (guids.Length == 0)
         {
-            SerializedProperty item = multiBallMonsters.GetArrayElementAtIndex(i);
-            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-            EditorGUILayout.BeginHorizontal();
-            EditorGUILayout.PropertyField(item.FindPropertyRelative("TypeName"), GUIContent.none, GUILayout.MinWidth(110));
-            if (GUILayout.Button("Open Board Editor", GUILayout.Width(145)))
-            {
-                serializedObject.ApplyModifiedProperties();
-                MultiBallMonsterEditorWindow.Open(setup, i);
-                GUIUtility.ExitGUI();
-            }
-            if (GUILayout.Button("−", GUILayout.Width(24)))
-            {
-                multiBallMonsters.DeleteArrayElementAtIndex(i);
-                break;
-            }
-            EditorGUILayout.EndHorizontal();
-            EditorGUILayout.PropertyField(item.FindPropertyRelative("MonsterKey"), new GUIContent("Monster key (bag token)"));
-            SerializedProperty components = item.FindPropertyRelative("Components");
-            EditorGUILayout.LabelField("Components: " + components.arraySize, EditorStyles.miniLabel);
-            EditorGUILayout.EndVertical();
+            EditorGUILayout.LabelField("No saved multi-ball monsters yet.", EditorStyles.miniLabel);
+            return;
         }
 
-        if (GUILayout.Button("+ Add Multi Ball Monster"))
+        foreach (string guid in guids)
         {
-            int index = multiBallMonsters.arraySize;
-            multiBallMonsters.InsertArrayElementAtIndex(index);
-            SerializedProperty item = multiBallMonsters.GetArrayElementAtIndex(index);
-            item.FindPropertyRelative("TypeName").stringValue = "New Multi Ball Monster";
-            item.FindPropertyRelative("MonsterKey").stringValue = "";
-            SerializedProperty components = item.FindPropertyRelative("Components");
-            components.ClearArray();
-            components.InsertArrayElementAtIndex(0);
-            var component = components.GetArrayElementAtIndex(0);
-            component.FindPropertyRelative("Content").stringValue = "1";
-            component.FindPropertyRelative("Offset").vector2IntValue = Vector2Int.zero;
-            component.FindPropertyRelative("Facing").enumValueIndex = 0;
-            component.FindPropertyRelative("HasFacing").boolValue = false;
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            var asset = AssetDatabase.LoadAssetAtPath<MultiBallMonsterAsset>(path);
+            if (asset == null) continue;
+
+            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.ObjectField(asset, typeof(MultiBallMonsterAsset), false);
+            if (GUILayout.Button("Select", GUILayout.Width(55)))
+                Selection.activeObject = asset;
+            if (GUILayout.Button("Delete", GUILayout.Width(55)))
+            {
+                if (EditorUtility.DisplayDialog(
+                    "Delete Multi-Ball Monster",
+                    "Permanently delete '" + asset.name + "'?",
+                    "Delete", "Cancel"))
+                    AssetDatabase.DeleteAsset(path);
+                EditorGUILayout.EndHorizontal();
+                EditorGUILayout.EndVertical();
+                GUIUtility.ExitGUI();
+            }
+            EditorGUILayout.EndHorizontal();
+
+            if (asset.Definition != null)
+            {
+                EditorGUILayout.LabelField("Bag key: " + asset.Definition.MonsterKey, EditorStyles.miniLabel);
+                int count = asset.Definition.Components != null ? asset.Definition.Components.Count : 0;
+                EditorGUILayout.LabelField("Components: " + count, EditorStyles.miniLabel);
+            }
+            EditorGUILayout.EndVertical();
         }
     }
 
