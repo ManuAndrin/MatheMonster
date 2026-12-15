@@ -275,7 +275,8 @@ internal sealed class GridRackDragActions
             }
         }
 
-        rack?.RemoveTileByReference(draggingTile);
+        if (dropKind != DropResult.Kind.CopyTo)
+            rack?.RemoveTileByReference(draggingTile);
         GridDragController.HistoryFor(destination)?.Commit();
         CancelSourceHistoryIfDifferent(destination);
         multiBallParts.Clear();
