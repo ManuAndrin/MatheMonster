@@ -149,6 +149,7 @@ public class GridDragController : MonoBehaviour
         if (IsDraggingRack)
         {
             if (Input.GetMouseButtonUp(0)) RackDragActions.EndRackDrag();
+            else if (RackDragActions.IsMultiBallDrag) RackDragActions.UpdateMultiBallDrag();
             else UpdateDrag();
             return;
         }
@@ -964,8 +965,9 @@ public class GridDragController : MonoBehaviour
     // ----------------------------------------------------------------
 
     public void BeginRackDrag(
-        string content, bool isBagBall, bool isMonster, GameObject tileGo, int originalIndex)
-        => RackDragActions.BeginRackDrag(content, isBagBall, isMonster, tileGo, originalIndex);
+        string content, bool isBagBall, bool isMonster, bool isMultiBall,
+        GameObject tileGo, int originalIndex)
+        => RackDragActions.BeginRackDrag(content, isBagBall, isMonster, isMultiBall, tileGo, originalIndex);
 
     // ----------------------------------------------------------------
     // Right-click spawn
