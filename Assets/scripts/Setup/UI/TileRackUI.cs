@@ -18,6 +18,7 @@ public class TileRackUI : MonoBehaviour
     {
         public string Content;
         public bool IsBagBall;
+        public bool IsMonster;
         public GameObject GameObject;
     }
 
@@ -88,7 +89,7 @@ public class TileRackUI : MonoBehaviour
         }
     }
 
-    public bool AddTile(string content, bool isBagBall)
+    public bool AddTile(string content, bool isBagBall, bool isMonster = false)
     {
         if (!CanAcceptTile(isBagBall)) return false;
         
@@ -99,12 +100,12 @@ public class TileRackUI : MonoBehaviour
         }
         if (emptySlot == -1) return false;
 
-        var tileGo = BuildTile(content, isBagBall, emptySlot);
-        _slots[emptySlot] = new RackEntry { Content = content, IsBagBall = isBagBall, GameObject = tileGo };
+        var tileGo = BuildTile(content, isBagBall, isMonster, emptySlot);
+        _slots[emptySlot] = new RackEntry { Content = content, IsBagBall = isBagBall, IsMonster = isMonster, GameObject = tileGo };
         return true;
     }
 
-    private GameObject BuildTile(string content, bool isBagBall, int slotIndex)
+    private GameObject BuildTile(string content, bool isBagBall, bool isMonster, int slotIndex)
     {
         var tileGo = new GameObject($"Tile_{content}");
         tileGo.transform.SetParent(_contentRect, false);
@@ -157,7 +158,7 @@ public class TileRackUI : MonoBehaviour
         text.fontSize = 40;
         text.alignment = TextAnchor.MiddleCenter;
         
-        bool isMonster = MonsterRegistry.IsMonster(content);
+        // Monster identity comes from the source bag, never from the text token.
         text.color = (isBagBall && !isMonster) ? Color.white : Color.black;
 
         var textRect = textGo.GetComponent<RectTransform>();
@@ -174,7 +175,7 @@ public class TileRackUI : MonoBehaviour
             if (controller != null)
             {
                 int slot = FindSlotOfTile(tileGo);
-                controller.BeginRackDrag(content, isBagBall, tileGo, slot);
+                controller.BeginRackDrag(content, isBagBall, isMonster, tileGo, slot);
             }
         });
         trigger.triggers.Add(down);
@@ -278,7 +279,7 @@ public class TileRackUI : MonoBehaviour
                 if (_slots[i] == null) continue;
                 if (!_slots[i].Value.IsBagBall) continue;
                 if (string.IsNullOrEmpty(_slots[i].Value.Content)) continue;
-                BagManager.Instance.RequestReturnToBag(_slots[i].Value.Content);
+                BagManager.Instance.RequestReturnToBag(_slots[i].Value.IsMonster ? BagKind.Monster : BagKind.Regular, _slots[i].Value.Content);
             }
         }
 

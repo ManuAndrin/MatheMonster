@@ -17,7 +17,7 @@ internal sealed class GridRackDragActions
     }
 
     internal void BeginRackDrag(
-        string content, bool isBagBall, GameObject tile, int tileIndex)
+        string content, bool isBagBall, bool isMonster, GameObject tile, int tileIndex)
     {
         if (isDragging || controller.Boards == null ||
             controller.Boards.Length == 0)
@@ -48,7 +48,7 @@ internal sealed class GridRackDragActions
 
         var go = GridBallFactory.SpawnBall(
             host.Board, cell, content, false,
-            controller.transform, host.LayerIndex);
+            controller.transform, host.LayerIndex, isCopy: false, isMonster: isMonster);
         if (go == null)
         {
             Object.FindFirstObjectByType<TileRackUI>()?.ShowTileAfterDrag();
@@ -104,7 +104,7 @@ internal sealed class GridRackDragActions
                 (overMonster && isMonster))
             {
                 string content = controller.DragBallNumber.GetRawDisplayedKey();
-                BagManager.Instance.RequestReturnToBag(content);
+                BagManager.Instance.RequestReturnToBag(isMonster ? BagKind.Monster : BagKind.Regular, content);
 
                 if (rack != null && draggingTile != null)
                     rack.RemoveTileByReference(draggingTile);

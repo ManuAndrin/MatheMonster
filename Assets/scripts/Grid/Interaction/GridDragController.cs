@@ -918,8 +918,8 @@ public class GridDragController : MonoBehaviour
     // ----------------------------------------------------------------
 
     public void BeginRackDrag(
-        string content, bool isBagBall, GameObject tileGo, int originalIndex)
-        => RackDragActions.BeginRackDrag(content, isBagBall, tileGo, originalIndex);
+        string content, bool isBagBall, bool isMonster, GameObject tileGo, int originalIndex)
+        => RackDragActions.BeginRackDrag(content, isBagBall, isMonster, tileGo, originalIndex);
 
     // ----------------------------------------------------------------
     // Right-click spawn
