@@ -951,6 +951,9 @@ public class GridDragController : MonoBehaviour
                 target, cell, content ?? "", false, parent, layerIndex, isCopy: true);
             if (go == null) continue;
 
+            var pendingRotation = go.GetComponent<GridTriangleRotation>();
+            if (pendingRotation != null) pendingRotation.CancelPending();
+
             // Defensive strip (in case anything else added a marker)
             var marker = go.GetComponent<BagBallMarker>();
             if (marker != null) UnityEngine.Object.DestroyImmediate(marker);
