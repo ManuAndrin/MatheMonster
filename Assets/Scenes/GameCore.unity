@@ -156,7 +156,7 @@ MonoBehaviour:
   DirectionalOperatorSprite: {fileID: -8166966530815011495, guid: 37397638a8968504e9b69cea384d675d, type: 3}
   FunctionSprite: {fileID: -488248382649040768, guid: 37397638a8968504e9b69cea384d675d, type: 3}
   NonDirectionalOperatorSprite: {fileID: 7086606104257924489, guid: 37397638a8968504e9b69cea384d675d, type: 3}
-  DirectionalOperatorDefaultDirection: 3
+  DirectionalOperatorDefaultDirection: 2
   FunctionOperatorDefaultDirection: 2
 --- !u!4 &63721848
 Transform:
