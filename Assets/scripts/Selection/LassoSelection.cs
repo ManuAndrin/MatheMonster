@@ -557,7 +557,20 @@ public class LassoSelection : MonoBehaviour
             if (board == null) return;
             if (!_selection.TryGetValue(board, out var set) || set.Count == 0) return;
 
+            var groupIds = new HashSet<string>();
             foreach (var cell in set)
+            {
+                var selectedBall = board.GetOrNull(cell);
+                var part = selectedBall != null ? selectedBall.GetComponent<MultiBallMonsterPart>() : null;
+                if (part != null) groupIds.Add(part.GroupId);
+            }
+
+            var cellsToDelete = new HashSet<Vector2Int>(set);
+            foreach (string groupId in groupIds)
+                foreach (var groupCell in MultiBallMonsterRuntime.GetGroupCells(board, groupId))
+                    cellsToDelete.Add(groupCell);
+
+            foreach (var cell in cellsToDelete)
             {
                 var ball = board.GetOrNull(cell);
                 if (ball == null) continue;
