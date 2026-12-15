@@ -642,10 +642,61 @@ public class GridDragController : MonoBehaviour
         bool hasBoard = FindBoardAtScreenPos(Input.mousePosition, out targetCtx);
 
         // Multi-ball monsters are rigid structures and cannot be split across boards.
-        if (_rigidMultiBallDrag && (!hasBoard || targetCtx.Board != _groupBoard))
+        if (_rigidMultiBallDrag)
         {
-            CancelGroupDrag();
-            return;
+            bool overRegularBag = RegularBagButtonRef != null && RegularBagButtonRef.IsMouseOver();
+            bool overMonsterBag = MonsterBagButtonRef != null && MonsterBagButtonRef.IsMouseOver();
+            var rackTarget = FindFirstObjectByType<TileRackUI>();
+            bool overRack = rackTarget != null && rackTarget.IsMouseOver(Input.mousePosition);
+
+            if (overRegularBag || overMonsterBag || overRack)
+            {
+                bool isBagGroup = _groupBalls.TrueForAll(e => e.gb != null &&
+                    e.gb.GetComponent<BagBallMarker>() != null);
+                var firstPart = _groupBalls.Count > 0
+                    ? _groupBalls[0].gb.GetComponent<MultiBallMonsterPart>() : null;
+                string monsterKey = firstPart != null ? firstPart.MonsterKey : string.Empty;
+
+                if (overMonsterBag && isBagGroup && BagManager.Instance != null)
+                {
+                    BagManager.Instance.RequestReturnToBag(BagKind.Monster, monsterKey);
+                }
+                else if (overRack && rackTarget.AddTile(monsterKey, isBagGroup, true))
+                {
+                    // One rigid structure becomes one rack tile.
+                }
+                else
+                {
+                    CancelGroupDrag();
+                    return;
+                }
+
+                foreach (var entry in _groupBalls)
+                {
+                    _groupBoard.ClearBracket(entry.cell);
+                    _groupBoard.Remove(entry.cell);
+                    if (entry.gb != null) Destroy(entry.gb.gameObject);
+                }
+                _groupBalls.Clear();
+                _rigidMultiBallDrag = false;
+                LassoSelection.Clear();
+                if (Highlighter != null) Highlighter.Hide();
+                HistoryFor(_groupBoard)?.Commit();
+                _isDragging = false;
+                _pendingClickBall = null;
+                _groupDragPending = false;
+                _dragBall = null;
+                _dragBallNumber = null;
+                _originBoard = null;
+                _originCamera = null;
+                return;
+            }
+
+            if (!hasBoard || targetCtx.Board != _groupBoard)
+            {
+                CancelGroupDrag();
+                return;
+            }
         }
 
         // ---- MODE: validate every ball against the target board ----
