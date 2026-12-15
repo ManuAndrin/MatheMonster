@@ -230,6 +230,7 @@ public class BoardUndoHistory : MonoBehaviour
                 if (bn != null)
                 {
                     bn.SetInputMode(cs.inputMode);
+                    bn.RefreshDisplay();
                     if (!string.IsNullOrEmpty(cs.content))
                     {
                         bn.ApplyTextInput(cs.content, false);
