@@ -37,6 +37,10 @@ public class GameSceneSetupEditor : Editor
             if (GUILayout.Button("−", GUILayout.Width(24))) { types.DeleteArrayElementAtIndex(i); break; }
             EditorGUILayout.EndHorizontal();
             EditorGUILayout.PropertyField(item.FindPropertyRelative("ContentTokens"));
+            SerializedProperty matchShape = item.FindPropertyRelative("MatchByShape");
+            EditorGUILayout.PropertyField(matchShape, new GUIContent("Match by shape"));
+            if (matchShape.boolValue)
+                EditorGUILayout.PropertyField(item.FindPropertyRelative("MatchingShape"));
             SerializedProperty custom = item.FindPropertyRelative("UseCustomSides");
             EditorGUILayout.PropertyField(custom, new GUIContent("Configure sides"));
             if (custom.boolValue)

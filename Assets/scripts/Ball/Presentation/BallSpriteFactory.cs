@@ -82,10 +82,21 @@ public class BallSpriteFactory : MonoBehaviour
         return null;
     }
 
+    public BallTypeDefinition FindDefinition(string content, BallShape shape)
+    {
+        BallTypeDefinition exact = FindDefinition(content);
+        if (exact != null) return exact;
+        if (BallTypes == null) return null;
+        foreach (var definition in BallTypes)
+            if (definition != null && definition.MatchByShape && definition.MatchingShape == shape)
+                return definition;
+        return null;
+    }
+
     public Sprite ResolveSprite(string content, BallShape shape, bool isBlank, bool isMonster)
     {
         if (isMonster && Monster != null) return Monster;
-        BallTypeDefinition definition = FindDefinition(content);
+        BallTypeDefinition definition = FindDefinition(content, shape);
         if (definition != null && definition.Sprite != null) return definition.Sprite;
 
         switch (shape)
@@ -103,7 +114,13 @@ public class BallSpriteFactory : MonoBehaviour
     public global::DirectionalOperator.Facing GetDefaultOrientation(
         string content, global::DirectionalOperator.Facing fallback)
     {
-        BallTypeDefinition definition = FindDefinition(content);
+        return GetDefaultOrientation(content, BallShapes.ShapeOf(content), fallback);
+    }
+
+    public global::DirectionalOperator.Facing GetDefaultOrientation(
+        string content, BallShape shape, global::DirectionalOperator.Facing fallback)
+    {
+        BallTypeDefinition definition = FindDefinition(content, shape);
         return definition != null ? definition.DefaultOrientation : fallback;
     }
 

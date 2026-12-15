@@ -127,7 +127,7 @@
             {
                 var factory = BallSpriteFactory.Instance;
                 BallTypeDefinition definition = factory != null
-                    ? factory.FindDefinition(_ball != null ? _ball.GetMathContent() : content)
+                    ? factory.FindDefinition(_ball != null ? _ball.GetMathContent() : content, _displayShape)
                     : null;
                 transform.rotation = definition != null
                     ? Quaternion.Euler(0f, 0f, FacingToZRotation(definition.DefaultOrientation))
@@ -289,14 +289,14 @@
             case BallShape.DirectionalOperatorTurn:
             {
                 var direction = factory != null
-                    ? factory.GetDefaultOrientation(ball.GetMathContent(), factory.DirectionalOperatorDefaultDirection)
+                    ? factory.GetDefaultOrientation(ball.GetMathContent(), shape, factory.DirectionalOperatorDefaultDirection)
                     : Facing.West;
                 return FacingToZRotation(direction);
             }
             case BallShape.Function:
             {
                 var direction = factory != null
-                    ? factory.GetDefaultOrientation(ball.GetMathContent(), factory.FunctionOperatorDefaultDirection)
+                    ? factory.GetDefaultOrientation(ball.GetMathContent(), shape, factory.FunctionOperatorDefaultDirection)
                     : Facing.South;
                 return FacingToZRotation(direction);
             }

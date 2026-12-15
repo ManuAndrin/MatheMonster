@@ -11,6 +11,8 @@ public class BallTypeDefinition
     public string ContentTokens = "";
     public Sprite Sprite;
     public DirectionalOperator.Facing DefaultOrientation = DirectionalOperator.Facing.North;
+    public bool MatchByShape;
+    public BallShape MatchingShape = BallShape.Number;
 
     [Header("Connection sides")]
     public bool UseCustomSides = true;
@@ -38,9 +40,11 @@ public class BallTypeDefinition
     }
 
     public static BallTypeDefinition Builtin(string name, string tokens, Sprite sprite,
-        DirectionalOperator.Facing orientation = DirectionalOperator.Facing.North)
+        DirectionalOperator.Facing orientation = DirectionalOperator.Facing.North,
+        BallShape shape = BallShape.Number)
     {
         return new BallTypeDefinition { TypeName = name, ContentTokens = tokens,
-            Sprite = sprite, DefaultOrientation = orientation, UseCustomSides = false };
+            Sprite = sprite, DefaultOrientation = orientation, UseCustomSides = false,
+            MatchByShape = true, MatchingShape = shape };
     }
 }

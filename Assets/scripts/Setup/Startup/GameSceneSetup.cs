@@ -50,11 +50,11 @@ public class GameSceneSetup : MonoBehaviour
     {
         if (BallTypes == null) BallTypes = new List<BallTypeDefinition>();
         if (BallTypes.Count != 0) return;
-        BallTypes.Add(BallTypeDefinition.Builtin("Number", "0,1,2,3,4,5,6,7,8,9", NumberSprite));
-        BallTypes.Add(BallTypeDefinition.Builtin("Empty / Text", "", EmptyTextSprite));
-        BallTypes.Add(BallTypeDefinition.Builtin("Directional Operator", "-,/,^", DirectionalOperatorSprite, DirectionalOperatorDefaultDirection));
-        BallTypes.Add(BallTypeDefinition.Builtin("Function", "sin,cos,tan,log,ln,sqrt", FunctionSprite, FunctionOperatorDefaultDirection));
-        BallTypes.Add(BallTypeDefinition.Builtin("Non-directional Operator", "+,=,×,÷,*", NonDirectionalOperatorSprite));
+        BallTypes.Add(BallTypeDefinition.Builtin("Number", "", NumberSprite, DirectionalOperator.Facing.North, BallShape.Number));
+        BallTypes.Add(BallTypeDefinition.Builtin("Empty / Text", "", EmptyTextSprite, DirectionalOperator.Facing.North, BallShape.Text));
+        BallTypes.Add(BallTypeDefinition.Builtin("Directional Operator", "-,/,^", DirectionalOperatorSprite, DirectionalOperatorDefaultDirection, BallShape.DirectionalOperatorStraight));
+        BallTypes.Add(BallTypeDefinition.Builtin("Function", "", FunctionSprite, FunctionOperatorDefaultDirection, BallShape.Function));
+        BallTypes.Add(BallTypeDefinition.Builtin("Non-directional Operator", "", NonDirectionalOperatorSprite, DirectionalOperator.Facing.North, BallShape.NonDirectionalOperator));
     }
 
     private void Awake()
