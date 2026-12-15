@@ -18,6 +18,8 @@ public class TileRackUI : MonoBehaviour
     {
         public string Content;
         public bool IsBagBall;
+        public bool IsMonster;
+        public bool IsMultiBall;
         public GameObject GameObject;
     }
 
@@ -88,9 +90,10 @@ public class TileRackUI : MonoBehaviour
         }
     }
 
-    public bool AddTile(string content, bool isBagBall)
+    public bool AddTile(string content, bool isBagBall, bool isMonster = false)
     {
         if (!CanAcceptTile(isBagBall)) return false;
+        bool isMultiBall = isMonster && MultiBallMonsterFactory.FindDefinition(content) != null;
         
         int emptySlot = -1;
         for (int i = 0; i < MaxHandSize; i++)
@@ -99,13 +102,19 @@ public class TileRackUI : MonoBehaviour
         }
         if (emptySlot == -1) return false;
 
-        var tileGo = BuildTile(content, isBagBall, emptySlot);
-        _slots[emptySlot] = new RackEntry { Content = content, IsBagBall = isBagBall, GameObject = tileGo };
+        var tileGo = BuildTile(content, isBagBall, isMonster, isMultiBall, emptySlot);
+        _slots[emptySlot] = new RackEntry { Content = content, IsBagBall = isBagBall, IsMonster = isMonster, IsMultiBall = isMultiBall, GameObject = tileGo };
         return true;
     }
 
-    private GameObject BuildTile(string content, bool isBagBall, int slotIndex)
+    private GameObject BuildTile(string content, bool isBagBall, bool isMonster, bool isMultiBall, int slotIndex)
     {
+        var multiDefinition = isMultiBall ? MultiBallMonsterFactory.FindDefinition(content) : null;
+        var firstMultiComponent = multiDefinition != null &&
+            multiDefinition.Components != null && multiDefinition.Components.Count > 0
+            ? multiDefinition.Components[0] : null;
+        string displayContent = firstMultiComponent != null
+            ? firstMultiComponent.Content : content;
         var tileGo = new GameObject($"Tile_{content}");
         tileGo.transform.SetParent(_contentRect, false);
 
@@ -121,28 +130,37 @@ public class TileRackUI : MonoBehaviour
         img.preserveAspect = true;
         
         BallClassification interpretation = GameModeHost.CurrentMode != null
-            ? GameModeHost.CurrentMode.InterpretContent(content)
-            : BallInterpreter.Interpret(content, null);
+            ? GameModeHost.CurrentMode.InterpretContent(displayContent)
+            : BallInterpreter.Interpret(displayContent, null);
         bool isTextBall = interpretation.Category == BallCategory.Text;
 
         var factory = BallSpriteFactory.Instance;
         if (factory != null)
         {
-            BallShape shape = isTextBall ? BallShape.Text : BallShapes.ShapeOf(content);
-            img.sprite = shape switch
+            BallShape shape = isTextBall ? BallShape.Text : BallShapes.ShapeOf(displayContent);
+            BallTypeDefinition monsterDefinition = isMonster && !isMultiBall ? factory.FindMonsterDefinition(content) : null;
+            if (monsterDefinition != null && monsterDefinition.OverrideDefaults && monsterDefinition.Sprite != null)
+                img.sprite = monsterDefinition.Sprite;
+            else
             {
-                BallShape.DirectionalOperatorTurn     => factory.DirectionalOperatorTurn,
-                BallShape.DirectionalOperatorStraight => factory.DirectionalOperatorStraight,
-                BallShape.Function                    => factory.Function,
-                BallShape.NonDirectionalOperator      => factory.NonDirectionalOperator,
-                BallShape.FunctionalOperator          => factory.FunctionalOperator,
-                BallShape.Text                        => factory.Text,
-                _                                     => string.IsNullOrEmpty(content) ? factory.Empty : factory.Number
-            };
+                BallTypeDefinition defaultDefinition = factory.FindDefinition(displayContent, shape);
+                img.sprite = defaultDefinition != null && defaultDefinition.Sprite != null
+                    ? defaultDefinition.Sprite
+                    : shape switch
+                    {
+                        BallShape.DirectionalOperatorTurn     => factory.DirectionalOperatorTurn,
+                        BallShape.DirectionalOperatorStraight => factory.DirectionalOperatorStraight,
+                        BallShape.Function                    => factory.Function,
+                        BallShape.NonDirectionalOperator      => factory.NonDirectionalOperator,
+                        BallShape.FunctionalOperator          => factory.FunctionalOperator,
+                        BallShape.Text                        => factory.Text,
+                        _                                     => string.IsNullOrEmpty(content) ? factory.Empty : factory.Number
+                    };
+            }
         }
 
         img.color = isBagBall
-            ? (MonsterRegistry.IsMonster(content)
+            ? (isMonster
                 ? new Color(0xE5 / 255f, 0xBE / 255f, 0x3E / 255f, 1f)
                 : new Color(0x0B / 255f, 0x54 / 255f, 0x72 / 255f, 1f))
             : Color.white;
@@ -152,12 +170,14 @@ public class TileRackUI : MonoBehaviour
         textGo.AddComponent<RectTransform>();
         textGo.AddComponent<CanvasRenderer>();
         var text = textGo.AddComponent<Text>();
-        text.text = isTextBall ? content : BallShapes.DisplayGlyph(content);
+        text.text = isMultiBall && multiDefinition != null
+            ? multiDefinition.TypeName
+            : (isTextBall ? displayContent : BallShapes.DisplayGlyph(displayContent));
         text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        text.fontSize = 40;
+        text.fontSize = isMultiBall ? 18 : 40;
         text.alignment = TextAnchor.MiddleCenter;
         
-        bool isMonster = MonsterRegistry.IsMonster(content);
+        // Monster identity comes from the source bag, never from the text token.
         text.color = (isBagBall && !isMonster) ? Color.white : Color.black;
 
         var textRect = textGo.GetComponent<RectTransform>();
@@ -174,7 +194,7 @@ public class TileRackUI : MonoBehaviour
             if (controller != null)
             {
                 int slot = FindSlotOfTile(tileGo);
-                controller.BeginRackDrag(content, isBagBall, tileGo, slot);
+                controller.BeginRackDrag(content, isBagBall, isMonster, isMultiBall, tileGo, slot);
             }
         });
         trigger.triggers.Add(down);
@@ -278,7 +298,7 @@ public class TileRackUI : MonoBehaviour
                 if (_slots[i] == null) continue;
                 if (!_slots[i].Value.IsBagBall) continue;
                 if (string.IsNullOrEmpty(_slots[i].Value.Content)) continue;
-                BagManager.Instance.RequestReturnToBag(_slots[i].Value.Content);
+                BagManager.Instance.RequestReturnToBag(_slots[i].Value.IsMonster ? BagKind.Monster : BagKind.Regular, _slots[i].Value.Content);
             }
         }
 

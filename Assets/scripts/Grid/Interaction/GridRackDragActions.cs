@@ -8,8 +8,13 @@ internal sealed class GridRackDragActions
     private GameObject draggingTile;
     private int originalIndex = -1;
     private GridBoardManager sourceBoard;
+    private bool isMultiBallDrag;
+    private string multiBallKey;
+    private bool multiBallIsBagBall;
+    private readonly List<(GridBall gb, BallNumber bn, Vector2Int offset)> multiBallParts = new();
 
     internal bool IsDragging => isDragging;
+    internal bool IsMultiBallDrag => isDragging && isMultiBallDrag;
 
     internal GridRackDragActions(GridDragController controller)
     {
@@ -17,7 +22,7 @@ internal sealed class GridRackDragActions
     }
 
     internal void BeginRackDrag(
-        string content, bool isBagBall, GameObject tile, int tileIndex)
+        string content, bool isBagBall, bool isMonster, bool isMultiBall, GameObject tile, int tileIndex)
     {
         if (isDragging || controller.Boards == null ||
             controller.Boards.Length == 0)
@@ -46,9 +51,68 @@ internal sealed class GridRackDragActions
         world.z = 0f;
         Vector2Int cell = host.Board.WorldToCell(world);
 
+        if (isMultiBall)
+        {
+            var definition = MultiBallMonsterFactory.FindDefinition(content);
+            if (!MultiBallMonsterFactory.TryFindFreeAnchor(host.Board, cell, definition, out cell))
+            {
+                Object.FindFirstObjectByType<TileRackUI>()?.ShowTileAfterDrag();
+                CancelSourceHistory();
+                ResetRackState();
+                return;
+            }
+
+            var spawnedParts = MultiBallMonsterFactory.Spawn(
+                host.Board, cell, content, controller.transform, host.LayerIndex, isBagBall);
+            if (spawnedParts == null || spawnedParts.Count == 0)
+            {
+                Object.FindFirstObjectByType<TileRackUI>()?.ShowTileAfterDrag();
+                CancelSourceHistory();
+                ResetRackState();
+                return;
+            }
+
+            isMultiBallDrag = true;
+            multiBallKey = content;
+            multiBallIsBagBall = isBagBall;
+            multiBallParts.Clear();
+
+            foreach (var partGo in spawnedParts)
+            {
+                var gb = partGo.GetComponent<GridBall>();
+                var bn = partGo.GetComponent<BallNumber>();
+                var part = partGo.GetComponent<MultiBallMonsterPart>();
+                if (gb == null || bn == null || part == null) continue;
+
+                Vector2Int offset = part.RelativeOffset;
+                host.Board.Remove(gb.Cell);
+                gb.ClearPlacement();
+                gb.SetGhost(true);
+                multiBallParts.Add((gb, bn, offset));
+            }
+
+            if (multiBallParts.Count == 0)
+            {
+                foreach (var partGo in spawnedParts) if (partGo != null) Object.Destroy(partGo);
+                Object.FindFirstObjectByType<TileRackUI>()?.ShowTileAfterDrag();
+                CancelSourceHistory();
+                ResetRackState();
+                return;
+            }
+
+            controller.DragBall = multiBallParts[0].gb;
+            controller.DragBallNumber = multiBallParts[0].bn;
+            controller.DragOriginBoard = null;
+            controller.DragOriginCamera = host.Camera;
+            controller.DragOriginalLayer = host.LayerIndex;
+            controller.DragGrabOffsetScreen = Vector3.zero;
+            return;
+        }
+
+        isMultiBallDrag = false;
         var go = GridBallFactory.SpawnBall(
             host.Board, cell, content, false,
-            controller.transform, host.LayerIndex);
+            controller.transform, host.LayerIndex, isCopy: false, isMonster: isMonster);
         if (go == null)
         {
             Object.FindFirstObjectByType<TileRackUI>()?.ShowTileAfterDrag();
@@ -77,8 +141,170 @@ internal sealed class GridRackDragActions
         controller.DragGrabOffsetScreen = Vector3.zero;
     }
 
+    internal void UpdateMultiBallDrag()
+    {
+        if (!isMultiBallDrag || multiBallParts.Count == 0) return;
+
+        GridDragController.BoardContext context = null;
+        controller.FindBoardAtScreenPos(Input.mousePosition, out context);
+        if (context == null)
+        {
+            foreach (var candidate in controller.Boards)
+                if (candidate.Board == sourceBoard) { context = candidate; break; }
+        }
+        if (context == null || context.Board == null) return;
+
+        Vector3 world = controller.ScreenToWorldOnBoard(context, Input.mousePosition);
+        Vector2Int anchor = context.Board.WorldToCell(world);
+        foreach (var part in multiBallParts)
+        {
+            part.gb.transform.position = context.Board.CellToWorld(anchor + part.offset);
+            GridDragController.ApplyLayerRecursive(part.gb.gameObject, context.LayerIndex);
+        }
+    }
+
+    private void EndMultiBallRackDrag()
+    {
+        var rack = Object.FindFirstObjectByType<TileRackUI>();
+        bool overRegular = controller.RegularBagButtonRef != null &&
+                           controller.RegularBagButtonRef.IsMouseOver();
+        bool overMonster = controller.MonsterBagButtonRef != null &&
+                           controller.MonsterBagButtonRef.IsMouseOver();
+
+        if (overRegular || overMonster)
+        {
+            bool allBagBalls = multiBallParts.TrueForAll(p => p.gb.GetComponent<BagBallMarker>() != null);
+            if (overMonster && allBagBalls && multiBallIsBagBall && BagManager.Instance != null)
+            {
+                BagManager.Instance.RequestReturnToBag(BagKind.Monster, multiBallKey);
+                rack?.RemoveTileByReference(draggingTile);
+            }
+            DestroyMultiBallGhosts();
+            rack?.ShowTileAfterDrag();
+            CancelSourceHistory();
+            FinishRackDrag();
+            return;
+        }
+
+        if (rack != null && rack.IsMouseOver(Input.mousePosition))
+        {
+            rack.DropTileAtScreenPos(draggingTile, originalIndex, Input.mousePosition);
+            DestroyMultiBallGhosts();
+            CancelSourceHistory();
+            FinishRackDrag();
+            return;
+        }
+
+        if (!controller.FindBoardAtScreenPos(Input.mousePosition, out var context))
+        {
+            RejectMultiBallRackDrop(rack);
+            return;
+        }
+
+        var dropKind = DropResult.Kind.Allow;
+        GridBoardManager copyTarget = null;
+        foreach (var part in multiBallParts)
+        {
+            var result = controller.AskModeValidate(part.bn, context.Board);
+            if (result.Result == DropResult.Kind.Reject)
+            {
+                RejectMultiBallRackDrop(rack);
+                return;
+            }
+            if (result.Result == DropResult.Kind.CopyTo)
+            {
+                if (copyTarget != null && copyTarget != result.CopyTargetBoard)
+                {
+                    RejectMultiBallRackDrop(rack);
+                    return;
+                }
+                copyTarget = result.CopyTargetBoard;
+                dropKind = DropResult.Kind.CopyTo;
+            }
+            else if (dropKind == DropResult.Kind.CopyTo)
+            {
+                RejectMultiBallRackDrop(rack);
+                return;
+            }
+        }
+
+        Vector3 targetWorld = controller.ScreenToWorldOnBoard(context, Input.mousePosition);
+        Vector2Int targetAnchor = context.Board.WorldToCell(targetWorld);
+        GridBoardManager destination = dropKind == DropResult.Kind.CopyTo ? copyTarget : context.Board;
+        if (destination == null)
+        {
+            RejectMultiBallRackDrop(rack);
+            return;
+        }
+
+        foreach (var part in multiBallParts)
+        {
+            if (destination.IsOccupied(targetAnchor + part.offset))
+            {
+                RejectMultiBallRackDrop(rack);
+                return;
+            }
+        }
+
+        if (dropKind == DropResult.Kind.CopyTo)
+        {
+            GridDragController.HistoryFor(destination)?.BeginAction();
+            var copies = MultiBallMonsterFactory.Spawn(
+                destination, targetAnchor, multiBallKey, controller.transform, context.LayerIndex,
+                isBagBall: false);
+            if (copies == null)
+            {
+                RejectMultiBallRackDrop(rack);
+                GridDragController.HistoryFor(destination)?.Cancel();
+                return;
+            }
+            GridDragController.HistoryFor(destination)?.Commit();
+            DestroyMultiBallGhosts();
+        }
+        else
+        {
+            GridDragController.HistoryFor(destination)?.BeginAction();
+            foreach (var part in multiBallParts)
+            {
+                Vector2Int cell = targetAnchor + part.offset;
+                destination.Place(cell, part.bn);
+                part.gb.SetPlacement(destination, cell);
+                part.gb.SetGhost(false);
+                GridDragController.ApplyLayerRecursive(part.gb.gameObject, context.LayerIndex);
+            }
+        }
+
+        if (dropKind != DropResult.Kind.CopyTo)
+            rack?.RemoveTileByReference(draggingTile);
+        GridDragController.HistoryFor(destination)?.Commit();
+        CancelSourceHistoryIfDifferent(destination);
+        multiBallParts.Clear();
+        FinishRackDrag();
+    }
+
+    private void RejectMultiBallRackDrop(TileRackUI rack)
+    {
+        rack?.ShowTileAfterDrag();
+        DestroyMultiBallGhosts();
+        CancelSourceHistory();
+        FinishRackDrag();
+    }
+
+    private void DestroyMultiBallGhosts()
+    {
+        foreach (var part in multiBallParts)
+            if (part.gb != null) Object.Destroy(part.gb.gameObject);
+        multiBallParts.Clear();
+    }
+
     internal void EndRackDrag()
     {
+        if (isMultiBallDrag)
+        {
+            EndMultiBallRackDrag();
+            return;
+        }
+
         if (controller.DragBall == null)
         {
             Object.FindFirstObjectByType<TileRackUI>()?.ShowTileAfterDrag();
@@ -104,7 +330,7 @@ internal sealed class GridRackDragActions
                 (overMonster && isMonster))
             {
                 string content = controller.DragBallNumber.GetRawDisplayedKey();
-                BagManager.Instance.RequestReturnToBag(content);
+                BagManager.Instance.RequestReturnToBag(isMonster ? BagKind.Monster : BagKind.Regular, content);
 
                 if (rack != null && draggingTile != null)
                     rack.RemoveTileByReference(draggingTile);
@@ -181,11 +407,13 @@ internal sealed class GridRackDragActions
         var occupant = context.Board.GetOrNull(targetCell);
         string occupantContent = null;
         bool occupantIsBagBall = false;
+        bool occupantIsMonster = false;
         if (occupant != null)
         {
             occupantContent = occupant.GetRawDisplayedKey();
             occupantIsBagBall =
                 occupant.GetComponent<BagBallMarker>() != null;
+            occupantIsMonster = occupant.GetComponent<MonsterBall>() != null;
             if (rack != null && !rack.CanAcceptTile(occupantIsBagBall))
             {
                 rack.ShowTileAfterDrag();
@@ -202,7 +430,7 @@ internal sealed class GridRackDragActions
             context.Board.Remove(targetCell);
             Object.Destroy(occupant.gameObject);
             if (rack != null)
-                rack.AddTile(occupantContent, occupantIsBagBall);
+                rack.AddTile(occupantContent, occupantIsBagBall, occupantIsMonster);
         }
 
         controller.DragBall.SetGhost(false);
@@ -268,5 +496,9 @@ internal sealed class GridRackDragActions
         draggingTile = null;
         originalIndex = -1;
         sourceBoard = null;
+        isMultiBallDrag = false;
+        multiBallKey = null;
+        multiBallIsBagBall = false;
+        multiBallParts.Clear();
     }
 }

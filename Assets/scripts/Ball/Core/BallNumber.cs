@@ -402,7 +402,8 @@ public class BallNumber : MonoBehaviour
         // NEW: bag / monster tint. Runs last so it wins over every other
         // color path in RefreshDisplay.
         bool isBag = GetComponent<BagBallMarker>() != null;
-        bool isMonster = GetComponent<MonsterBall>() != null;
+        bool isMonster = GetComponent<MonsterBall>() != null ||
+                         GetComponent<MultiBallMonsterPart>() != null;
         appearance.SetBagBallAppearance(isBag || isMonster, isMonster);
 
         // Bag, monster, and locked balls must keep their base color

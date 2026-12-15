@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using System.Collections;
+using System.Collections.Generic;
 
 public class GameSceneSetup : MonoBehaviour
 {
@@ -27,6 +28,17 @@ public class GameSceneSetup : MonoBehaviour
     public Sprite FunctionSprite;
     public Sprite NonDirectionalOperatorSprite;
 
+    [Header("Ball Type Editor")]
+    public List<BallTypeDefinition> DefaultBallTypes = new List<BallTypeDefinition>();
+    public List<BallTypeDefinition> MonsterBallTypes = new List<BallTypeDefinition>();
+    public List<MultiBallMonsterDefinition> MultiBallMonsterTypes = new List<MultiBallMonsterDefinition>();
+
+    // Legacy serialized fields retained so existing GameCore scenes migrate safely.
+    [SerializeField, HideInInspector] private Sprite MonsterSprite;
+    [SerializeField, HideInInspector] private List<BallTypeDefinition> BallTypes = new List<BallTypeDefinition>();
+    [SerializeField, HideInInspector] private bool BallTypesInitialized;
+    [SerializeField, HideInInspector] private bool NewBallListsInitialized;
+
     [Header("Grid Ball Rotation Defaults")]
     [Tooltip("Direction the directional-operator sprite's output tip faces when its Transform rotation is zero.")]
     public DirectionalOperator.Facing DirectionalOperatorDefaultDirection = DirectionalOperator.Facing.West;
@@ -39,9 +51,96 @@ public class GameSceneSetup : MonoBehaviour
     private GameModeHost _modeHost;
     private Scene _activeModeScene;
 
+    private void OnValidate() { EnsureDefaultBallTypes(); }
+
+    private void EnsureDefaultBallTypes()
+    {
+        if (DefaultBallTypes == null) DefaultBallTypes = new List<BallTypeDefinition>();
+        if (MonsterBallTypes == null) MonsterBallTypes = new List<BallTypeDefinition>();
+        if (MultiBallMonsterTypes == null) MultiBallMonsterTypes = new List<MultiBallMonsterDefinition>();
+        if (NewBallListsInitialized) return;
+
+        // Migrate the first editor version without discarding scene-assigned sprites.
+        if (DefaultBallTypes.Count == 0 && BallTypes != null && BallTypes.Count > 0)
+            DefaultBallTypes = new List<BallTypeDefinition>(BallTypes);
+
+        if (DefaultBallTypes.Count == 0)
+        {
+            DefaultBallTypes.Add(BallTypeDefinition.Builtin("Number", "", NumberSprite, DirectionalOperator.Facing.North, BallShape.Number));
+            DefaultBallTypes.Add(BallTypeDefinition.Builtin("Empty / Text", "", EmptyTextSprite, DirectionalOperator.Facing.North, BallShape.Text));
+            DefaultBallTypes.Add(BallTypeDefinition.Builtin("Directional Operator", "", DirectionalOperatorSprite, DirectionalOperatorDefaultDirection, BallShape.DirectionalOperatorStraight));
+            DefaultBallTypes.Add(BallTypeDefinition.Builtin("Function", "", FunctionSprite, FunctionOperatorDefaultDirection, BallShape.Function));
+            DefaultBallTypes.Add(BallTypeDefinition.Builtin("Non-directional Operator", "", NonDirectionalOperatorSprite, DirectionalOperator.Facing.North, BallShape.NonDirectionalOperator));
+        }
+
+        // Built-in ball families are classified by code/shape, not token lists.
+        foreach (BallTypeDefinition definition in DefaultBallTypes)
+        {
+            if (definition == null) continue;
+            switch (definition.TypeName)
+            {
+                case "Number":
+                    definition.ContentTokens = "";
+                    definition.MatchByShape = true;
+                    definition.MatchingShape = BallShape.Number;
+                    break;
+                case "Empty / Text":
+                    definition.ContentTokens = "";
+                    definition.MatchByShape = true;
+                    definition.MatchingShape = BallShape.Text;
+                    break;
+                case "Directional Operator":
+                    definition.ContentTokens = "";
+                    definition.MatchByShape = true;
+                    definition.MatchingShape = BallShape.DirectionalOperatorStraight;
+                    break;
+                case "Function":
+                    definition.ContentTokens = "";
+                    definition.MatchByShape = true;
+                    definition.MatchingShape = BallShape.Function;
+                    break;
+                case "Non-directional Operator":
+                    definition.ContentTokens = "";
+                    definition.MatchByShape = true;
+                    definition.MatchingShape = BallShape.NonDirectionalOperator;
+                    break;
+            }
+        }
+
+        if (MonsterBallTypes.Count == 0 && MonsterSprite != null)
+        {
+            MonsterBallTypes.Add(new BallTypeDefinition
+            {
+                TypeName = "All Monsters",
+                MonsterKey = "*",
+                Sprite = MonsterSprite,
+                OverrideDefaults = true,
+                UseCustomSides = false,
+                MatchByShape = false
+            });
+        }
+        EnsureFootprintAnchors(DefaultBallTypes);
+        EnsureFootprintAnchors(MonsterBallTypes);
+        NewBallListsInitialized = true;
+    }
+
+    private static void EnsureFootprintAnchors(List<BallTypeDefinition> definitions)
+    {
+        if (definitions == null) return;
+        foreach (BallTypeDefinition definition in definitions)
+        {
+            if (definition == null) continue;
+            if (definition.Footprint == null)
+                definition.Footprint = new List<Vector2Int>();
+            if (!definition.Footprint.Contains(Vector2Int.zero))
+                definition.Footprint.Insert(0, Vector2Int.zero);
+        }
+    }
+
     private void Awake()
     {
         if (!AutoStart) return;
+        EnsureDefaultBallTypes();
         BuildGame();
     }
 
@@ -280,7 +379,9 @@ public class GameSceneSetup : MonoBehaviour
             FunctionSprite,
             NonDirectionalOperatorSprite,
             DirectionalOperatorDefaultDirection,
-            FunctionOperatorDefaultDirection);
+            FunctionOperatorDefaultDirection,
+            DefaultBallTypes,
+            MonsterBallTypes);
 
 
         // ---- Main-board renderers and history ----

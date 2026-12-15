@@ -1,7 +1,5 @@
 using UnityEngine;
 
-public enum BallSideKind { Flat, In, Out }
-
 /// <summary>
 /// Centralizes per-shape side profiles and the In/Out/Flat connection rule.
 ///
@@ -22,6 +20,14 @@ public sealed class BallSides : MonoBehaviour
 {
     private BallNumber _ball;
     private DirectionalOperator _dop;
+    private bool _hasSavedSides;
+    private BallSideKind _savedTop, _savedRight, _savedBottom, _savedLeft;
+
+    public void SetSavedSides(BallSideKind top, BallSideKind right, BallSideKind bottom, BallSideKind left)
+    {
+        _savedTop = top; _savedRight = right; _savedBottom = bottom; _savedLeft = left;
+        _hasSavedSides = true;
+    }
 
     private void Awake()
     {
@@ -53,18 +59,35 @@ public sealed class BallSides : MonoBehaviour
     /// </summary>
     public BallSideKind GetSide(Vector2Int delta)
     {
+        if (_hasSavedSides)
+        {
+            if (delta == Vector2Int.up) return _savedTop;
+            if (delta == Vector2Int.right) return _savedRight;
+            if (delta == Vector2Int.down) return _savedBottom;
+            if (delta == Vector2Int.left) return _savedLeft;
+        }
         if (_ball == null) _ball = GetComponent<BallNumber>();
         if (_ball != null && (!_ball.IsModeContentValid || _ball.IsTextBall))
             return BallSideKind.Flat;
 
         string content = _ball != null ? _ball.GetMathContent() : string.Empty;
+        BallShape shape = BallShapes.ShapeOf(content);
+        var factory = BallSpriteFactory.Instance;
+        BallTypeDefinition definition = factory != null ? factory.FindDefinition(_ball, content, shape) : null;
+        if (definition != null && definition.UseCustomSides)
+        {
+            Vector3 local = transform.InverseTransformDirection(new Vector3(delta.x, delta.y, 0f));
+            Vector2Int localDirection = new Vector2Int(
+                Mathf.RoundToInt(local.x), Mathf.RoundToInt(local.y));
+            return definition.GetSide(localDirection);
+        }
+
         BallClassification interpretation = _ball != null
             ? _ball.Interpretation
             : new BallClassification(BallCategory.Unknown, BallSubcategory.None);
         if (interpretation.Category == BallCategory.Text)
             return BallSideKind.Flat;
 
-        BallShape shape = BallShapes.ShapeOf(content);
         if (interpretation.Category == BallCategory.FunctionalBalls &&
             (interpretation.Subcategory == BallSubcategory.InputOutput ||
              interpretation.Subcategory == BallSubcategory.Copy ||

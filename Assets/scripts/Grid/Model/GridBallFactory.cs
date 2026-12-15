@@ -15,7 +15,8 @@ public static class GridBallFactory
         bool isTriangle,
         Transform parent,
         int layerIndex = 0,
-        bool isCopy = false)
+        bool isCopy = false,
+        bool isMonster = false)
     {
         if (board == null)
         {
@@ -62,8 +63,11 @@ public static class GridBallFactory
         // Common grid-side support.
         BallSides.EnsureOn(bn);
 
-        if (!isCopy && MonsterRegistry.IsMonster(content))
-            go.AddComponent<MonsterBall>();
+        if (!isCopy && isMonster)
+        {
+            var monster = go.AddComponent<MonsterBall>();
+            monster.SetMonsterKey(content);
+        }
 
         bn.SetInputMode(BallInputMode.DisplayKey);
         SetLayerRecursive(go, layerIndex);

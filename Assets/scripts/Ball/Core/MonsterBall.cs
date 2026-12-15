@@ -1,9 +1,12 @@
 using UnityEngine;
 
-/// <summary>
-/// Pure marker for a monster ball. Coloring is handled by BallAppearance
-/// via SetBagBallAppearance(true, true). No logic.
-/// </summary>
+/// <summary>Marker identifying a ball spawned from the monster collection.</summary>
 public class MonsterBall : MonoBehaviour
 {
+    public string MonsterKey { get; private set; }
+
+    public void SetMonsterKey(string key)
+    {
+        MonsterKey = (key ?? string.Empty).Trim();
+    }
 }

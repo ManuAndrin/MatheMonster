@@ -469,10 +469,11 @@ public class BagManager : NetworkBehaviour
         MonsterRegistry.IsMonster(content) ? BagKind.Monster : BagKind.Regular;
 
     public void RequestReturnToBag(string content)
+        => RequestReturnToBag(KindForContent(content), content);
+
+    public void RequestReturnToBag(BagKind kind, string content)
     {
         if (string.IsNullOrEmpty(content)) return;
-        BagKind kind = KindForContent(content);
-
         if (!IsOnline) { ReturnOffline(kind, content); return; }
         if (IsServer) ReturnServerSide(kind, content);
         else RequestReturnToBagServerRpc(kind, content);

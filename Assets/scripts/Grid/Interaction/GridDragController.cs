@@ -63,6 +63,7 @@ public class GridDragController : MonoBehaviour
     private Vector2Int _groupGrabCell;
     private Vector2Int _groupAnchorCell;
     private List<(GridBall gb, BallNumber bn, Vector2Int cell)> _groupBalls = new();
+    private bool _rigidMultiBallDrag;
     private GridBoardManager _groupOriginBoard;
     private int _groupOriginalLayer;
     private GridEditingActions editingActions;
@@ -148,6 +149,7 @@ public class GridDragController : MonoBehaviour
         if (IsDraggingRack)
         {
             if (Input.GetMouseButtonUp(0)) RackDragActions.EndRackDrag();
+            else if (RackDragActions.IsMultiBallDrag) RackDragActions.UpdateMultiBallDrag();
             else UpdateDrag();
             return;
         }
@@ -203,7 +205,8 @@ public class GridDragController : MonoBehaviour
 
         _pendingClickBall = FindBallUnderCursor(out _);
         if (_pendingClickBall != null && _pendingClickBall.IsPlaced &&
-            LassoSelection.IsCellSelected(_pendingClickBall.Board, _pendingClickBall.Cell))
+            (LassoSelection.IsCellSelected(_pendingClickBall.Board, _pendingClickBall.Cell) ||
+             _pendingClickBall.GetComponent<MultiBallMonsterPart>() != null))
         {
             _groupDragPending = true;
         }
@@ -239,16 +242,50 @@ public class GridDragController : MonoBehaviour
         _groupOriginalLayer = clicked.gameObject.layer;
         _groupBalls.Clear();
 
-        var cells = LassoSelection.GetSelectedCells(_groupBoard);
-        foreach (var cell in cells)
+        var clickedPart = clicked.GetComponent<MultiBallMonsterPart>();
+        _rigidMultiBallDrag = clickedPart != null;
+        var includedCells = new HashSet<Vector2Int>();
+
+        if (_rigidMultiBallDrag)
         {
-            var ball = _groupBoard.GetOrNull(cell);
-            if (ball == null) continue;
-            var gb = ball.GetComponent<GridBall>();
-            if (gb == null) continue;
-            _groupBalls.Add((gb, ball, cell));
+            foreach (var kv in _groupBoard.Board.AllCells)
+            {
+                var part = kv.Value != null ? kv.Value.GetComponent<MultiBallMonsterPart>() : null;
+                if (part == null || part.GroupId != clickedPart.GroupId) continue;
+                var gb = kv.Value.GetComponent<GridBall>();
+                if (gb == null) continue;
+                _groupBalls.Add((gb, kv.Value, kv.Key));
+                includedCells.Add(kv.Key);
+            }
         }
-        if (_groupBalls.Count == 0) return;
+        else
+        {
+            var cells = LassoSelection.GetSelectedCells(_groupBoard);
+            var groupIds = new HashSet<string>();
+            foreach (var cell in cells)
+            {
+                var ball = _groupBoard.GetOrNull(cell);
+                if (ball == null) continue;
+                var part = ball.GetComponent<MultiBallMonsterPart>();
+                if (part != null) groupIds.Add(part.GroupId);
+                else
+                {
+                    var gb = ball.GetComponent<GridBall>();
+                    if (gb != null && includedCells.Add(cell))
+                        _groupBalls.Add((gb, ball, cell));
+                }
+            }
+
+            foreach (var kv in _groupBoard.Board.AllCells)
+            {
+                var part = kv.Value != null ? kv.Value.GetComponent<MultiBallMonsterPart>() : null;
+                if (part == null || !groupIds.Contains(part.GroupId)) continue;
+                var gb = kv.Value.GetComponent<GridBall>();
+                if (gb != null && includedCells.Add(kv.Key))
+                    _groupBalls.Add((gb, kv.Value, kv.Key));
+            }
+        }
+        if (_groupBalls.Count == 0) { _rigidMultiBallDrag = false; return; }
 
         _isDragging = true;
         FindFirstObjectByType<BoardCameraController>()?.CancelPan();
@@ -423,7 +460,7 @@ public class GridDragController : MonoBehaviour
                 if (GhostUIRenderer.Instance != null) GhostUIRenderer.Instance.Hide();
 
                 string content = _dragBallNumber.GetRawDisplayedKey();
-                BagManager.Instance.RequestReturnToBag(content);
+                BagManager.Instance.RequestReturnToBag(isMonster ? BagKind.Monster : BagKind.Regular, content);
                 Destroy(_dragBall.gameObject);
                 HistoryFor(_originBoard)?.Cancel();
 
@@ -452,7 +489,7 @@ public class GridDragController : MonoBehaviour
             // Try to add the tile BEFORE destroying the ball. If the rack
             // rejects it (Play mode + non-bag ball), fall through to normal
             // drop handling instead of destroying the ball on the spot.
-            if (rack.AddTile(content, isBag))
+            if (rack.AddTile(content, isBag, _dragBall.GetComponent<MonsterBall>() != null))
             {
                 if (_originBoard != null)
                     _originBoard.ClearBracket(_originCell);
@@ -604,6 +641,59 @@ public class GridDragController : MonoBehaviour
         BoardContext targetCtx = null;
         bool hasBoard = FindBoardAtScreenPos(Input.mousePosition, out targetCtx);
 
+        // Multi-ball monsters are rigid structures and cannot be split across boards.
+        if (_rigidMultiBallDrag)
+        {
+            bool overRegularBag = RegularBagButtonRef != null && RegularBagButtonRef.IsMouseOver();
+            bool overMonsterBag = MonsterBagButtonRef != null && MonsterBagButtonRef.IsMouseOver();
+            var rackTarget = FindFirstObjectByType<TileRackUI>();
+            bool overRack = rackTarget != null && rackTarget.IsMouseOver(Input.mousePosition);
+
+            if (overRegularBag || overMonsterBag || overRack)
+            {
+                bool isBagGroup = _groupBalls.TrueForAll(e => e.gb != null &&
+                    e.gb.GetComponent<BagBallMarker>() != null);
+                var firstPart = _groupBalls.Count > 0
+                    ? _groupBalls[0].gb.GetComponent<MultiBallMonsterPart>() : null;
+                string monsterKey = firstPart != null ? firstPart.MonsterKey : string.Empty;
+
+                if (overMonsterBag && isBagGroup && BagManager.Instance != null)
+                {
+                    BagManager.Instance.RequestReturnToBag(BagKind.Monster, monsterKey);
+                }
+                else if (overRack && rackTarget.AddTile(monsterKey, isBagGroup, true))
+                {
+                    // One rigid structure becomes one rack tile.
+                }
+                else
+                {
+                    CancelGroupDrag();
+                    return;
+                }
+
+                foreach (var entry in _groupBalls)
+                {
+                    _groupBoard.ClearBracket(entry.cell);
+                    _groupBoard.Remove(entry.cell);
+                    if (entry.gb != null) Destroy(entry.gb.gameObject);
+                }
+                _groupBalls.Clear();
+                _rigidMultiBallDrag = false;
+                LassoSelection.Clear();
+                if (Highlighter != null) Highlighter.Hide();
+                HistoryFor(_groupBoard)?.Cancel();
+                _isDragging = false;
+                _pendingClickBall = null;
+                _groupDragPending = false;
+                _dragBall = null;
+                _dragBallNumber = null;
+                _originBoard = null;
+                _originCamera = null;
+                return;
+            }
+
+        }
+
         // ---- MODE: validate every ball against the target board ----
         if (hasBoard && targetCtx.Board != null && _groupBalls.Count > 0)
         {
@@ -657,7 +747,9 @@ public class GridDragController : MonoBehaviour
                 // Copy target is always the MiniBoard in the only mode that
                 // returns CopyTo (Play). Use the board's registered layer.
                 var copyTarget = targetCtx.Board;
+                HistoryFor(copyTarget)?.BeginAction();
                 SpawnCopyOnBoard(copies, copyTarget, targetCtx.LayerIndex);
+                HistoryFor(copyTarget)?.Commit();
 
                 // Originals stay selected (brief point 7).
                 LassoSelection.Clear();
@@ -665,6 +757,7 @@ public class GridDragController : MonoBehaviour
                     System.Linq.Enumerable.Select(_groupBalls, x => x.cell)));
 
                 _groupBalls.Clear();
+                _rigidMultiBallDrag = false;
                 _isDragging = false;
                 _pendingClickBall = null;
                 _groupDragPending = false;
@@ -675,6 +768,55 @@ public class GridDragController : MonoBehaviour
                 HistoryFor(_groupBoard)?.Commit();
                 return;
             }
+        }
+
+        // A rigid multi-ball monster may move between boards as a single unit
+        // when the mode allows a transfer (Play mode's CopyTo path is handled above).
+        if (_rigidMultiBallDrag && hasBoard && targetCtx.Board != _groupBoard)
+        {
+            Vector3 targetWorld = ScreenToWorldOnBoard(targetCtx, Input.mousePosition);
+            Vector2Int targetAnchor = targetCtx.Board.WorldToCell(targetWorld);
+            var destinations = new List<(GridBall gb, BallNumber bn, Vector2Int cell)>();
+
+            foreach (var entry in _groupBalls)
+            {
+                Vector2Int offset = entry.cell - _groupGrabCell;
+                Vector2Int destinationCell = targetAnchor + offset;
+                if (targetCtx.Board.IsOccupied(destinationCell))
+                {
+                    CancelGroupDrag();
+                    return;
+                }
+                destinations.Add((entry.gb, entry.bn, destinationCell));
+            }
+
+            HistoryFor(targetCtx.Board)?.BeginAction();
+            foreach (var entry in _groupBalls)
+                _groupBoard.ClearBracket(entry.cell);
+
+            foreach (var destination in destinations)
+            {
+                targetCtx.Board.Place(destination.cell, destination.bn);
+                destination.gb.SetPlacement(targetCtx.Board, destination.cell);
+                destination.gb.SetGhost(false);
+                ApplyLayerRecursive(destination.gb.gameObject, targetCtx.LayerIndex);
+            }
+
+            _groupBalls.Clear();
+            _rigidMultiBallDrag = false;
+            LassoSelection.Clear();
+            if (Highlighter != null) Highlighter.Hide();
+            HistoryFor(_groupBoard)?.Commit();
+            HistoryFor(targetCtx.Board)?.Commit();
+
+            _isDragging = false;
+            _pendingClickBall = null;
+            _groupDragPending = false;
+            _dragBall = null;
+            _dragBallNumber = null;
+            _originBoard = null;
+            _originCamera = null;
+            return;
         }
 
         // ---- Allow: original group-drop behavior ----
@@ -754,6 +896,7 @@ public class GridDragController : MonoBehaviour
         LassoSelection.SelectCells(_groupBoard, newSelection);
 
         _groupBalls.Clear();
+        _rigidMultiBallDrag = false;
         _isDragging = false;
         _pendingClickBall = null;
         _groupDragPending = false;
@@ -792,6 +935,7 @@ public class GridDragController : MonoBehaviour
         }
 
         Transform parent = transform;
+        var copiedGroupIds = new Dictionary<string, string>();
         foreach (var (source, cell) in copies)
         {
             string content = source.GetRawDisplayedKey();
@@ -807,12 +951,27 @@ public class GridDragController : MonoBehaviour
                 target, cell, content ?? "", false, parent, layerIndex, isCopy: true);
             if (go == null) continue;
 
+            var pendingRotation = go.GetComponent<GridTriangleRotation>();
+            if (pendingRotation != null) pendingRotation.CancelPending();
+
             // Defensive strip (in case anything else added a marker)
             var marker = go.GetComponent<BagBallMarker>();
             if (marker != null) UnityEngine.Object.DestroyImmediate(marker);
             
             var monster = go.GetComponent<MonsterBall>();
             if (monster != null) UnityEngine.Object.DestroyImmediate(monster);
+
+            var sourcePart = source.GetComponent<MultiBallMonsterPart>();
+            if (sourcePart != null)
+            {
+                if (!copiedGroupIds.TryGetValue(sourcePart.GroupId, out string copiedGroupId))
+                {
+                    copiedGroupId = System.Guid.NewGuid().ToString("N");
+                    copiedGroupIds[sourcePart.GroupId] = copiedGroupId;
+                }
+                var copiedPart = go.AddComponent<MultiBallMonsterPart>();
+                copiedPart.Initialize(copiedGroupId, sourcePart.MonsterKey, sourcePart.RelativeOffset);
+            }
 
             // Refresh display to ensure neutral base color
             var bn = go.GetComponent<BallNumber>();
@@ -821,7 +980,7 @@ public class GridDragController : MonoBehaviour
             // Carry facing across for triangles.
             var srcDop = source.GetComponent<DirectionalOperator>();
             var dstDop = go.GetComponent<DirectionalOperator>();
-            if (srcDop != null && dstDop != null && srcDop.IsActive)
+            if (srcDop != null && dstDop != null && BallSides.CanRotate(source))
                 dstDop.SetFacing(srcDop.FacingDirection);
         }
     }
@@ -869,6 +1028,7 @@ public class GridDragController : MonoBehaviour
         if (Highlighter != null) Highlighter.Hide();
 
         _groupBalls.Clear();
+        _rigidMultiBallDrag = false;
         _isDragging = false;
         _pendingClickBall = null;
         _groupDragPending = false;
@@ -918,8 +1078,9 @@ public class GridDragController : MonoBehaviour
     // ----------------------------------------------------------------
 
     public void BeginRackDrag(
-        string content, bool isBagBall, GameObject tileGo, int originalIndex)
-        => RackDragActions.BeginRackDrag(content, isBagBall, tileGo, originalIndex);
+        string content, bool isBagBall, bool isMonster, bool isMultiBall,
+        GameObject tileGo, int originalIndex)
+        => RackDragActions.BeginRackDrag(content, isBagBall, isMonster, isMultiBall, tileGo, originalIndex);
 
     // ----------------------------------------------------------------
     // Right-click spawn

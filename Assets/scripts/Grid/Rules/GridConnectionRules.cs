@@ -39,8 +39,10 @@ public static class GridConnectionRules
         var aSide = aSides.GetSide(delta);
         var bSide = bSides.GetSide(-delta);
 
-        return (aSide == BallSideKind.Out && bSide == BallSideKind.In)
-            || (aSide == BallSideKind.In  && bSide == BallSideKind.Out);
+        BallSideKind aPhysical = PhysicalSide(aSide);
+        BallSideKind bPhysical = PhysicalSide(bSide);
+        return (aPhysical == BallSideKind.Out && bPhysical == BallSideKind.In)
+            || (aPhysical == BallSideKind.In && bPhysical == BallSideKind.Out);
     }
 
     public static IEnumerable<BallNumber> NeighborsOf(GridBoard board, BallNumber ball)
@@ -106,8 +108,15 @@ public static class GridConnectionRules
         var bSides = b.GetComponent<BallSides>();
         if (aSides == null || bSides == null) return false;
 
-        return aSides.GetSide(delta)  == BallSideKind.Out
-            && bSides.GetSide(-delta) == BallSideKind.Out;
+        return PhysicalSide(aSides.GetSide(delta)) == BallSideKind.Out
+            && PhysicalSide(bSides.GetSide(-delta)) == BallSideKind.Out;
+    }
+
+    private static BallSideKind PhysicalSide(BallSideKind side)
+    {
+        if (side == BallSideKind.DirectionalInput) return BallSideKind.In;
+        if (side == BallSideKind.DirectionalOutput) return BallSideKind.Out;
+        return side;
     }
 
     public static bool IsWall(BallNumber ball)

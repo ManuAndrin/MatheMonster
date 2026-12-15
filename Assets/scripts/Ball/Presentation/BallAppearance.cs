@@ -332,6 +332,6 @@ ApplyBallColor();
         float heightScale = ballSize.y * 0.62f / labelSize.y;
         float fitScale = Mathf.Min(1f, widthScale, heightScale);
         labelTransform.localScale = Vector3.one * fitScale;
-        labelTransform.localRotation = Quaternion.identity;
+        labelTransform.rotation = Quaternion.identity;
     }
 }

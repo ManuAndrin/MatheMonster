@@ -41,6 +41,12 @@ public class BoardUndoHistory : MonoBehaviour
         public bool locked;
         public bool solverOutput;
         public BallInputMode inputMode;
+        public bool bagBall;
+        public bool monsterBall;
+        public string monsterKey;
+        public string multiBallGroupId;
+        public string multiBallMonsterKey;
+        public Vector2Int multiBallOffset;
     }
 
     private void Awake()
@@ -140,7 +146,10 @@ public class BoardUndoHistory : MonoBehaviour
                 content = ball.GetSolverOutputContent();
 
             var dop = ball.GetComponent<DirectionalOperator>();
-            bool hasFacing = dop != null && dop.IsActive;
+            bool hasFacing = dop != null && BallSides.CanRotate(ball);
+            var bagMarker = ball.GetComponent<BagBallMarker>();
+            var monsterMarker = ball.GetComponent<MonsterBall>();
+            var multiPart = ball.GetComponent<MultiBallMonsterPart>();
 
             snap.Cells.Add(new CellState
             {
@@ -152,6 +161,12 @@ public class BoardUndoHistory : MonoBehaviour
                 locked = ball.IsLocked,
                 solverOutput = ball.IsSolverOutput,
                 inputMode = ball.InputMode,
+                bagBall = bagMarker != null,
+                monsterBall = monsterMarker != null,
+                monsterKey = monsterMarker != null ? monsterMarker.MonsterKey : string.Empty,
+                multiBallGroupId = multiPart != null ? multiPart.GroupId : string.Empty,
+                multiBallMonsterKey = multiPart != null ? multiPart.MonsterKey : string.Empty,
+                multiBallOffset = multiPart != null ? multiPart.RelativeOffset : Vector2Int.zero,
             });
         }
         return snap;
@@ -194,10 +209,31 @@ public class BoardUndoHistory : MonoBehaviour
                     _board, cs.cell, cs.content, false, parent, layerIndex);
                 if (go == null) continue;
 
+                var pendingRotation = go.GetComponent<GridTriangleRotation>();
+                if (pendingRotation != null) pendingRotation.CancelPending();
+
+                if (cs.bagBall && go.GetComponent<BagBallMarker>() == null)
+                    go.AddComponent<BagBallMarker>();
+
+                if (cs.monsterBall)
+                {
+                    var monster = go.GetComponent<MonsterBall>();
+                    if (monster == null) monster = go.AddComponent<MonsterBall>();
+                    monster.SetMonsterKey(cs.monsterKey);
+                }
+
+                if (!string.IsNullOrEmpty(cs.multiBallGroupId))
+                {
+                    var part = go.GetComponent<MultiBallMonsterPart>();
+                    if (part == null) part = go.AddComponent<MultiBallMonsterPart>();
+                    part.Initialize(cs.multiBallGroupId, cs.multiBallMonsterKey, cs.multiBallOffset);
+                }
+
                 var bn = go.GetComponent<BallNumber>();
                 if (bn != null)
                 {
                     bn.SetInputMode(cs.inputMode);
+                    bn.RefreshDisplay();
                     if (!string.IsNullOrEmpty(cs.content))
                     {
                         bn.ApplyTextInput(cs.content, false);
@@ -217,7 +253,7 @@ public class BoardUndoHistory : MonoBehaviour
                 if (cs.hasFacing)
                 {
                     var dop = go.GetComponent<DirectionalOperator>();
-                    if (dop != null && dop.IsActive) dop.SetFacing(cs.facing);
+                    if (dop != null) dop.SetFacing(cs.facing);
                 }
 
                 if (cs.bracketLevel > 0)
@@ -244,6 +280,11 @@ public class BoardUndoHistory : MonoBehaviour
             if (other.locked != cs.locked) return false;
             if (other.hasFacing != cs.hasFacing) return false;
             if (cs.hasFacing && other.facing != cs.facing) return false;
+            if (other.bagBall != cs.bagBall || other.monsterBall != cs.monsterBall) return false;
+            if (other.monsterKey != cs.monsterKey) return false;
+            if (other.multiBallGroupId != cs.multiBallGroupId ||
+                other.multiBallMonsterKey != cs.multiBallMonsterKey ||
+                other.multiBallOffset != cs.multiBallOffset) return false;
         }
         return true;
     }

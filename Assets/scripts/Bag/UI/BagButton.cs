@@ -58,7 +58,7 @@ public class BagButton : MonoBehaviour
         {
             if (string.IsNullOrEmpty(content)) return;
 
-            tileRack.AddTile(content, true);
+            tileRack.AddTile(content, true, Kind == BagKind.Monster);
         });
     }
 
