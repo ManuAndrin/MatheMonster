@@ -977,7 +977,7 @@ public class GridDragController : MonoBehaviour
             // Carry facing across for triangles.
             var srcDop = source.GetComponent<DirectionalOperator>();
             var dstDop = go.GetComponent<DirectionalOperator>();
-            if (srcDop != null && dstDop != null && srcDop.IsActive)
+            if (srcDop != null && dstDop != null && BallSides.CanRotate(source))
                 dstDop.SetFacing(srcDop.FacingDirection);
         }
     }
