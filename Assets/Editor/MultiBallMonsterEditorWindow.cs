@@ -10,6 +10,7 @@ public sealed class MultiBallMonsterEditorWindow : EditorWindow
 {
     private GameSceneSetup setup;
     private int definitionIndex;
+    private MultiBallMonsterDefinition workingCopy;
     private Vector2Int selectedCell = Vector2Int.zero;
     private string newComponentContent = "1";
     private DirectionalOperator.Facing newComponentFacing = DirectionalOperator.Facing.North;
@@ -23,6 +24,7 @@ public sealed class MultiBallMonsterEditorWindow : EditorWindow
         var window = GetWindow<MultiBallMonsterEditorWindow>(true, "Multi-Ball Monster Board", true);
         window.setup = target;
         window.definitionIndex = index;
+        window.workingCopy = CloneDefinition(target.MultiBallMonsterTypes[index]);
         window.minSize = new Vector2(520f, 560f);
         window.Show();
     }
@@ -34,7 +36,7 @@ public sealed class MultiBallMonsterEditorWindow : EditorWindow
             if (setup == null || setup.MultiBallMonsterTypes == null ||
                 definitionIndex < 0 || definitionIndex >= setup.MultiBallMonsterTypes.Count)
                 return null;
-            return setup.MultiBallMonsterTypes[definitionIndex];
+            return workingCopy;
         }
     }
 
@@ -77,7 +79,7 @@ public sealed class MultiBallMonsterEditorWindow : EditorWindow
             GUI.enabled = definition.IsValid;
             if (GUILayout.Button("Save", GUILayout.Width(110), GUILayout.Height(30)))
             {
-                MarkChanged();
+                SaveDefinition();
                 Close();
             }
             GUI.enabled = true;
@@ -134,7 +136,6 @@ public sealed class MultiBallMonsterEditorWindow : EditorWindow
 
         if (selected != null)
         {
-            Undo.RecordObject(setup, "Move Multi-Ball Component");
             selected.Offset = cell;
             selectedCell = cell;
             MarkChanged();
@@ -155,7 +156,6 @@ public sealed class MultiBallMonsterEditorWindow : EditorWindow
             return;
         }
 
-        Undo.RecordObject(setup, "Edit Multi-Ball Component");
         EditorGUI.BeginChangeCheck();
         component.Content = EditorGUILayout.TextField("Content", component.Content);
         component.HasFacing = EditorGUILayout.Toggle("Save facing", component.HasFacing);
@@ -168,7 +168,6 @@ public sealed class MultiBallMonsterEditorWindow : EditorWindow
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("Remove selected ball", GUILayout.Width(150)))
             {
-                Undo.RecordObject(setup, "Remove Multi-Ball Component");
                 definition.Components.Remove(component);
                 selectedCell = Vector2Int.zero;
                 MarkChanged();
@@ -187,7 +186,6 @@ public sealed class MultiBallMonsterEditorWindow : EditorWindow
             {
                 if (definition.FindAt(selectedCell) == null && !string.IsNullOrWhiteSpace(newComponentContent))
                 {
-                    Undo.RecordObject(setup, "Add Multi-Ball Component");
                     definition.Components.Add(new MultiBallComponentDefinition
                     {
                         Content = newComponentContent.Trim(),
@@ -201,12 +199,47 @@ public sealed class MultiBallMonsterEditorWindow : EditorWindow
         }
     }
 
-    private void MarkChanged()
+    private void SaveDefinition()
     {
-        if (setup == null) return;
+        if (setup == null || setup.MultiBallMonsterTypes == null ||
+            definitionIndex < 0 || definitionIndex >= setup.MultiBallMonsterTypes.Count)
+            return;
+
+        Undo.RecordObject(setup, "Save Multi-Ball Monster");
+        setup.MultiBallMonsterTypes[definitionIndex] = CloneDefinition(workingCopy);
         EditorUtility.SetDirty(setup);
         if (setup.gameObject.scene.IsValid())
             EditorSceneManager.MarkSceneDirty(setup.gameObject.scene);
+    }
+
+    private static MultiBallMonsterDefinition CloneDefinition(MultiBallMonsterDefinition source)
+    {
+        if (source == null) return new MultiBallMonsterDefinition();
+        var clone = new MultiBallMonsterDefinition
+        {
+            TypeName = source.TypeName,
+            MonsterKey = source.MonsterKey,
+            Components = new System.Collections.Generic.List<MultiBallComponentDefinition>()
+        };
+        if (source.Components != null)
+        {
+            foreach (var component in source.Components)
+            {
+                if (component == null) continue;
+                clone.Components.Add(new MultiBallComponentDefinition
+                {
+                    Content = component.Content,
+                    Offset = component.Offset,
+                    Facing = component.Facing,
+                    HasFacing = component.HasFacing
+                });
+            }
+        }
+        return clone;
+    }
+
+    private void MarkChanged()
+    {
         Repaint();
     }
 }
