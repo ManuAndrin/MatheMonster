@@ -23,6 +23,42 @@ public static class MultiBallMonsterFactory
         return null;
     }
 
+
+    public static bool TryFindFreeAnchor(
+        GridBoardManager board, Vector2Int preferred, MultiBallMonsterDefinition definition,
+        out Vector2Int anchor)
+    {
+        anchor = preferred;
+        if (board == null || definition == null || !definition.IsValid) return false;
+
+        for (int radius = 0; radius <= 12; radius++)
+        {
+            for (int y = -radius; y <= radius; y++)
+            {
+                for (int x = -radius; x <= radius; x++)
+                {
+                    if (Mathf.Max(Mathf.Abs(x), Mathf.Abs(y)) != radius) continue;
+                    var candidate = preferred + new Vector2Int(x, y);
+                    bool free = true;
+                    foreach (var component in definition.Components)
+                    {
+                        if (board.IsOccupied(candidate + component.Offset))
+                        {
+                            free = false;
+                            break;
+                        }
+                    }
+                    if (free)
+                    {
+                        anchor = candidate;
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
     public static List<GameObject> Spawn(
         GridBoardManager board,
         Vector2Int anchor,
