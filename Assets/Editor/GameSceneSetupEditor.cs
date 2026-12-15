@@ -42,9 +42,16 @@ public class GameSceneSetupEditor : Editor
             "Construct monsters on the DevMode board, select them with the lasso, then use SAVE AS MULTI-BALL MONSTER in the DevMode menu. Saved assets are permanent project files.",
             MessageType.Info);
 
+        const string assetFolder = "Assets/Resources/MultiBallMonsters";
+        if (!AssetDatabase.IsValidFolder(assetFolder))
+        {
+            EditorGUILayout.LabelField("No saved multi-ball monsters yet.", EditorStyles.miniLabel);
+            return;
+        }
+
         string[] guids = AssetDatabase.FindAssets(
             "t:MultiBallMonsterAsset",
-            new[] { "Assets/Resources/MultiBallMonsters" });
+            new[] { assetFolder });
 
         if (guids.Length == 0)
         {
