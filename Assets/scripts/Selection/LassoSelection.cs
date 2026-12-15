@@ -52,6 +52,9 @@ public class LassoSelection : MonoBehaviour
             public DirectionalOperator.Facing? facing;
             public int bracketLevel;       // NEW
             public bool locked;            // NEW
+            public string multiBallGroupId;
+            public string multiBallMonsterKey;
+            public Vector2Int multiBallOffset;
         }
 
         private static readonly List<ClipBall> _clipboard = new();
@@ -377,11 +380,22 @@ public class LassoSelection : MonoBehaviour
         if (board == null) return false;
         if (!_selection.TryGetValue(board, out var set) || set.Count == 0) return false;
 
-        // Anchor at the bottom-left corner of the selection's bounding box,
-        // so pasting reproduces the formation above and to the right of the
-        // mouse cursor.
-        Vector2Int anchor = new Vector2Int(int.MaxValue, int.MaxValue);
+        // Expand selected multi-ball pieces to their complete rigid groups.
+        var sourceCells = new HashSet<Vector2Int>(set);
+        var groupIds = new HashSet<string>();
         foreach (var cell in set)
+        {
+            var selectedBall = board.GetOrNull(cell);
+            var part = selectedBall != null ? selectedBall.GetComponent<MultiBallMonsterPart>() : null;
+            if (part != null) groupIds.Add(part.GroupId);
+        }
+        foreach (string groupId in groupIds)
+            foreach (var groupCell in MultiBallMonsterRuntime.GetGroupCells(board, groupId))
+                sourceCells.Add(groupCell);
+
+        // Anchor at the bottom-left corner of the expanded selection.
+        Vector2Int anchor = new Vector2Int(int.MaxValue, int.MaxValue);
+        foreach (var cell in sourceCells)
         {
             if (cell.x < anchor.x) anchor.x = cell.x;
             if (cell.y < anchor.y) anchor.y = cell.y;
@@ -389,7 +403,7 @@ public class LassoSelection : MonoBehaviour
         if (anchor.x == int.MaxValue) return false;
 
         _clipboard.Clear();
-        foreach (var cell in set)
+        foreach (var cell in sourceCells)
         {
             var ball = board.GetOrNull(cell);
             if (ball == null) continue;
@@ -404,13 +418,17 @@ public class LassoSelection : MonoBehaviour
             if (dop != null && dop.IsActive)
                 facing = dop.FacingDirection;
 
+            var multiPart = ball.GetComponent<MultiBallMonsterPart>();
             _clipboard.Add(new ClipBall
             {
-                offset  = cell - anchor,
+                offset = cell - anchor,
                 content = content ?? string.Empty,
-                facing  = facing,
-                    bracketLevel = board.GetBracketLevel(cell),   // NEW
-    locked       = ball.IsLocked,                 // NEW
+                facing = facing,
+                bracketLevel = board.GetBracketLevel(cell),
+                locked = ball.IsLocked,
+                multiBallGroupId = multiPart != null ? multiPart.GroupId : string.Empty,
+                multiBallMonsterKey = multiPart != null ? multiPart.MonsterKey : string.Empty,
+                multiBallOffset = multiPart != null ? multiPart.RelativeOffset : Vector2Int.zero,
             });
         }
 
@@ -489,7 +507,8 @@ public class LassoSelection : MonoBehaviour
                 foreach (var bctx in dc.Boards)
                     if (bctx.Board == board) { layerIndex = bctx.LayerIndex; break; }
 
-            foreach (var cb in _clipboard)
+            var pastedGroupIds = new Dictionary<string, string>();
+    foreach (var cb in _clipboard)
 {
     Vector2Int cell = anchor + cb.offset;
     if (board.IsOccupied(cell)) continue;
@@ -497,6 +516,17 @@ public class LassoSelection : MonoBehaviour
     var go = GridBallFactory.SpawnBall(
         board, cell, cb.content, false, parent, layerIndex);
     if (go == null) continue;
+
+    if (!string.IsNullOrEmpty(cb.multiBallGroupId))
+    {
+        if (!pastedGroupIds.TryGetValue(cb.multiBallGroupId, out string newGroupId))
+        {
+            newGroupId = System.Guid.NewGuid().ToString("N");
+            pastedGroupIds[cb.multiBallGroupId] = newGroupId;
+        }
+        var part = go.AddComponent<MultiBallMonsterPart>();
+        part.Initialize(newGroupId, cb.multiBallMonsterKey, cb.multiBallOffset);
+    }
 
     var bn = go.GetComponent<BallNumber>();
     if (bn != null)
