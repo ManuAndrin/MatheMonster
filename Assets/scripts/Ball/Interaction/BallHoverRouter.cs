@@ -23,6 +23,7 @@ public class BallHoverRouter : MonoBehaviour
         if (BaseMenuUI.ShouldBlockSpawnerInput || PauseMenuDialog.IsOpen || LassoSelection.IsLassoActive)
         {
             ClearMiniHover();
+            BallHoverDisplay.ClearHovered(null);
             return;
         }
 
@@ -30,6 +31,8 @@ public class BallHoverRouter : MonoBehaviour
         if (dc == null || dc.IsDraggingBall || dc.IsDraggingRack)
         {
             ClearMiniHover();
+            if (dc != null)
+                BallHoverDisplay.ClearHovered(null);
             return;
         }
 
