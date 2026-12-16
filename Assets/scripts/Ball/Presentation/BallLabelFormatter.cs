@@ -1,4 +1,4 @@
-using System;
+using System.Text;
 
 public static class BallLabelFormatter
 {
@@ -8,8 +8,8 @@ public static class BallLabelFormatter
     /// <summary>
     /// Keeps the actual ball content untouched while producing a short label.
     /// Decimal points do not count toward the three-symbol display limit.
-    /// If more than three symbols are present, the third visible slot becomes
-    /// a continuation marker: 1234 -> 12›.
+    /// When more than three symbols exist, the third visible slot becomes ›.
+    /// Examples: 1234 -> 12›, 9.98 -> 9.98, 123.45 -> 12›.
     /// </summary>
     public static string ToDisplayString(string fullText)
     {
@@ -17,37 +17,37 @@ public static class BallLabelFormatter
             return string.Empty;
 
         int visibleSymbols = 0;
-        var result = new System.Text.StringBuilder(fullText.Length);
+        foreach (char character in fullText)
+            if (character != '.')
+                visibleSymbols++;
+
+        if (visibleSymbols <= MaxVisibleSymbols)
+            return fullText;
+
+        var result = new StringBuilder(fullText.Length);
+        visibleSymbols = 0;
 
         foreach (char character in fullText)
         {
             if (character == '.')
             {
-                result.Append(character);
+                // Keep a decimal point only when it separates the first
+                // two visible symbols (for example, 1.234 -> 1.2›).
+                if (visibleSymbols < 2)
+                    result.Append(character);
                 continue;
             }
 
             visibleSymbols++;
-            if (visibleSymbols > MaxVisibleSymbols)
+            if (visibleSymbols > 2)
             {
-                // The marker occupies the third visible slot.
                 result.Append(ContinuationMarker);
-                return result.ToString();
-            }
-
-            if (visibleSymbols == MaxVisibleSymbols)
-            {
-                // We only know a continuation is needed when another symbol
-                // follows, so keep this character for now.
-                result.Append(character);
-                continue;
+                break;
             }
 
             result.Append(character);
         }
 
-        // Exactly three symbols fit. More than three were handled above,
-        // but replace the third symbol with the marker if there is a fourth.
         return result.ToString();
     }
 
