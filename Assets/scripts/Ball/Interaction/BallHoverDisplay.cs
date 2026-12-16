@@ -163,7 +163,8 @@ public sealed class BallHoverDisplay : MonoBehaviour
 
         text = textObject.GetComponent<TextMeshProUGUI>();
         TMP_FontAsset gabarito = Resources.Load<TMP_FontAsset>("Fonts/Gabarito-Medium SDF");
-        text.font = gabarito != null ? gabarito : TMP_Settings.defaultFontAsset;
+        if (gabarito != null) text.font = gabarito;
+        else if (TMP_Settings.defaultFontAsset != null) text.font = TMP_Settings.defaultFontAsset;
         text.text = value;
         text.fontSize = fontSize;
         text.fontStyle = FontStyles.Normal;
