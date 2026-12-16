@@ -1,6 +1,7 @@
 using TMPro;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.TextCore.LowLevel;
 using System.IO;
 
 public static class GenerateGabaritoTMPFontAsset
