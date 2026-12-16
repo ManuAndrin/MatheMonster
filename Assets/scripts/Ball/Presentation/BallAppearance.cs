@@ -98,7 +98,7 @@ private static readonly Color MonsterYellowColor = new Color(0xE5 / 255f, 0xBE /
         public void SetContent(string content, bool colorFromContents, bool isSolverOutput,
             bool useDisplayGlyph = true, bool isTextBall = false)
     {
-        if (label == null) return;
+        if (label == null || labelRenderer == null) return;
 
         // `content` here is the RAW word. The label shows the glyph
         // equivalent; classification (color, functional-shape, control)
@@ -304,9 +304,6 @@ ApplyBallColor();
         labelObject.transform.localPosition = new Vector3(0f, 0f, 0.02f);
 
         label = labelObject.AddComponent<TextMeshPro>();
-        TMP_FontAsset gabarito = Resources.Load<TMP_FontAsset>("Fonts/Gabarito-Medium SDF");
-        if (gabarito != null) label.font = gabarito;
-        else if (TMP_Settings.defaultFontAsset != null) label.font = TMP_Settings.defaultFontAsset;
         label.alignment = TextAlignmentOptions.Center;
         label.verticalAlignment = VerticalAlignmentOptions.Middle;
         label.enableWordWrapping = false;
