@@ -50,7 +50,7 @@ private static readonly Color DarkGreenColor =
 
     private TextMeshPro label;
     private MeshRenderer labelRenderer;
-    private const float BaseLabelFontSize = 6f;
+    private const float BaseLabelFontSize = 30.72f; // scaled with the 5.12-unit grid cell
     private SpriteRenderer ballRenderer;
     private Color defaultBallColor;
     private Color baseBallColor;
@@ -304,6 +304,7 @@ ApplyBallColor();
         labelObject.transform.localPosition = new Vector3(0f, 0f, 0.02f);
 
         label = labelObject.AddComponent<TextMeshPro>();
+        label.font = Resources.Load<TMP_FontAsset>("Fonts/Gabarito-Medium SDF") ?? TMP_Settings.defaultFontAsset;
         label.alignment = TextAlignmentOptions.Center;
         label.verticalAlignment = VerticalAlignmentOptions.Middle;
         label.enableWordWrapping = false;
