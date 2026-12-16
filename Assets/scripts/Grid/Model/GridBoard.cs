@@ -8,7 +8,7 @@ using UnityEngine;
 /// </summary>
 public class GridBoard
 {
-    public const int CellSize = 1;   // world units per cell (used by callers)
+    public const float CellSize = 5.12f; // 1024 sprite pixels at 200 pixels per unit
 
     private readonly Dictionary<Vector2Int, BallNumber> _cells =
         new Dictionary<Vector2Int, BallNumber>();
