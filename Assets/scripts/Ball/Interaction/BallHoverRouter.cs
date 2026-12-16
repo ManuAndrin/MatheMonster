@@ -20,13 +20,18 @@ public class BallHoverRouter : MonoBehaviour
 
     private void Update()
     {
-        if (BaseMenuUI.ShouldBlockSpawnerInput) return;
-        if (PauseMenuDialog.IsOpen) return;
-        if (LassoSelection.IsLassoActive) return;
+        if (BaseMenuUI.ShouldBlockSpawnerInput || PauseMenuDialog.IsOpen || LassoSelection.IsLassoActive)
+        {
+            ClearMiniHover();
+            return;
+        }
 
         var dc = GridDragController.InstanceOrNull;
-        if (dc == null) return;
-        if (dc.IsDraggingBall || dc.IsDraggingRack) return;
+        if (dc == null || dc.IsDraggingBall || dc.IsDraggingRack)
+        {
+            ClearMiniHover();
+            return;
+        }
 
         var ball = dc.FindBallUnderCursor(out var ctx);
         bool isMini = ctx != null && ctx.UiRect != null;
@@ -49,9 +54,14 @@ public class BallHoverRouter : MonoBehaviour
             _hoveredMini.HandleHover();
     }
 
-    private void OnDisable()
+    private void ClearMiniHover()
     {
         if (_hoveredMini != null) _hoveredMini.HandleUnhover();
         _hoveredMini = null;
+    }
+
+    private void OnDisable()
+    {
+        ClearMiniHover();
     }
 }
