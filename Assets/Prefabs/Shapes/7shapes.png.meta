@@ -1,22 +1,28 @@
 fileFormatVersion: 2
-guid: 37397638a8968504e9b69cea384d675d
+guid: 973f02aaa52a0ef45b6e93939f10733c
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -7105913188517789750
-    second: shapes_0
+      213: -5604328429604295552
+    second: 7shapes_0
   - first:
-      213: 7086606104257924489
-    second: shapes_1
+      213: -6888368529460142032
+    second: 7shapes_1
   - first:
-      213: -8166966530815011495
-    second: shapes_2
+      213: 4656679026793815575
+    second: 7shapes_2
   - first:
-      213: -488248382649040768
-    second: shapes_3
+      213: 8318672568448985044
+    second: 7shapes_3
   - first:
-      213: 5659205836826695444
-    second: shapes_4
+      213: 4083436430990330937
+    second: 7shapes_4
+  - first:
+      213: -8848968922010984092
+    second: 7shapes_5
+  - first:
+      213: -4464922502034880305
+    second: 7shapes_6
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -63,7 +69,7 @@ TextureImporter:
   spriteMeshType: 1
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 1580
+  spritePixelsToUnits: 200
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
@@ -125,11 +131,33 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: Number
+      name: Inner circle
+      rect:
+        serializedVersion: 2
+        x: 7789
+        y: 13789
+        width: 1222
+        height: 1222
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 08c20dc7cfc6932b0800000000000000
+      internalID: -5604328429604295552
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: 7shapes_1
       rect:
         serializedVersion: 2
         x: 1069
-        y: 6269
+        y: 10269
         width: 1862
         height: 1862
       alignment: 0
@@ -140,18 +168,18 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: acf32a19a99b26d90800000000000000
-      internalID: -7105913188517789750
+      spriteID: 0306c8f81599760a0800000000000000
+      internalID: -6888368529460142032
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Multiply
+      name: 7shapes_2
       rect:
         serializedVersion: 2
         x: 3931
-        y: 5931
+        y: 9931
         width: 2538
         height: 2538
       alignment: 0
@@ -162,18 +190,40 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 98d886394bea85260800000000000000
-      internalID: 7086606104257924489
+      spriteID: 71e9e0917e8df9040800000000000000
+      internalID: 4656679026793815575
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: driectional
+      name: 7shapes_3
+      rect:
+        serializedVersion: 2
+        x: 7389
+        y: 10189
+        width: 2022
+        height: 1942
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4d7203570acd17370800000000000000
+      internalID: 8318672568448985044
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: 7shapes_4
       rect:
         serializedVersion: 2
         x: 1020
-        y: 2731
+        y: 6731
         width: 1960
         height: 2538
       alignment: 0
@@ -184,18 +234,18 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 955544ee53b19ae80800000000000000
-      internalID: -8166966530815011495
+      spriteID: 93c411c8cc74ba830800000000000000
+      internalID: 4083436430990330937
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: functions
+      name: 7shapes_5
       rect:
         serializedVersion: 2
         x: 4269
-        y: 3069
+        y: 7069
         width: 1862
         height: 2200
       alignment: 0
@@ -206,18 +256,18 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 0808b0ecea46939f0800000000000000
-      internalID: -488248382649040768
+      spriteID: 461601736a5223580800000000000000
+      internalID: -8848968922010984092
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: text
+      name: 7shapes_6
       rect:
         serializedVersion: 2
         x: 7389
-        y: 2989
+        y: 6989
         width: 2022
         height: 2022
       alignment: 0
@@ -228,8 +278,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 4175fde89b9898e40800000000000000
-      internalID: 5659205836826695444
+      spriteID: fc8009cf3a86902c0800000000000000
+      internalID: -4464922502034880305
       vertices: []
       indices: 
       edges: []
@@ -238,7 +288,7 @@ TextureImporter:
     customData: 
     physicsShape: []
     bones: []
-    spriteID: d8178ee12e7908344b70361e97baf292
+    spriteID: 8cf13982ed7161046905e9e4f059fd47
     internalID: 0
     vertices: []
     indices: 
@@ -248,11 +298,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      Multiply: 7086606104257924489
-      Number: -7105913188517789750
-      driectional: -8166966530815011495
-      functions: -488248382649040768
-      text: 5659205836826695444
+      Inner circle: -5604328429604295552
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
