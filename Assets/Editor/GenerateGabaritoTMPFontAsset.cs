@@ -9,6 +9,8 @@ public static class GenerateGabaritoTMPFontAsset
     private const string SourceFontPath = "Assets/Prefabs/Fonts/Gabarito-Medium.ttf";
     private const string OutputFolder = "Assets/Resources/Fonts";
     private const string OutputPath = OutputFolder + "/Gabarito-Medium SDF.asset";
+    private const string AtlasPath = OutputFolder + "/Gabarito-Medium SDF Atlas.asset";
+    private const string MaterialPath = OutputFolder + "/Gabarito-Medium SDF Material.mat";
     private const string TmpSettingsPath = "Assets/TextMesh Pro/Resources/TMP Settings.asset";
 
     [MenuItem("MatheMonster/Generate Gabarito TMP Font Asset")]
@@ -23,8 +25,12 @@ public static class GenerateGabaritoTMPFontAsset
 
         Directory.CreateDirectory(OutputFolder);
 
-        // Build the asset as Dynamic from the start. Switching a Static asset
-        // to Dynamic after creation can leave its atlas data in an invalid state.
+        // Keep the atlas and material as independent assets. This avoids
+        // Unity losing TMP's atlas references when importing font sub-assets.
+        AssetDatabase.DeleteAsset(OutputPath);
+        AssetDatabase.DeleteAsset(AtlasPath);
+        AssetDatabase.DeleteAsset(MaterialPath);
+
         TMP_FontAsset fontAsset = TMP_FontAsset.CreateFontAsset(
             sourceFont,
             90,
@@ -41,50 +47,55 @@ public static class GenerateGabaritoTMPFontAsset
             return;
         }
 
-        fontAsset.name = "Gabarito-Medium SDF";
-
-        // Delete the previous generated file even if Unity can no longer deserialize it.
-        if (File.Exists(OutputPath))
-            AssetDatabase.DeleteAsset(OutputPath);
-
-        AssetDatabase.CreateAsset(fontAsset, OutputPath);
-
-        // Add the glyph used to indicate that a ball label continues.
-        if (!fontAsset.TryAddCharacters("›", out string missingCharacters))
-            Debug.LogWarning("Could not add the continuation marker to Gabarito: " + missingCharacters);
-
-        // TMP font assets reference their material and atlas texture as
-        // sub-assets. Persist every generated atlas, not just the font object.
-        if (fontAsset.material != null)
-            AssetDatabase.AddObjectToAsset(fontAsset.material, fontAsset);
-
-        Texture2D[] atlasTextures = fontAsset.atlasTextures;
-        if (atlasTextures != null)
+        Texture2D[] generatedAtlases = fontAsset.atlasTextures;
+        Material generatedMaterial = fontAsset.material;
+        if (generatedAtlases == null || generatedAtlases.Length == 0 ||
+            generatedAtlases[0] == null || generatedMaterial == null)
         {
-            foreach (Texture2D atlasTexture in atlasTextures)
-            {
-                if (atlasTexture != null)
-                    AssetDatabase.AddObjectToAsset(atlasTexture, fontAsset);
-            }
-        }
-
-        EditorUtility.SetDirty(fontAsset);
-        AssetDatabase.SaveAssets();
-        AssetDatabase.ImportAsset(OutputPath, ImportAssetOptions.ForceUpdate);
-
-        // Verify the saved asset after reimport. This catches the missing-atlas
-        // condition that previously caused TMP MissingReferenceExceptions.
-        TMP_FontAsset savedFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(OutputPath);
-        if (savedFont == null || savedFont.material == null ||
-            savedFont.atlasTextures == null || savedFont.atlasTextures.Length == 0 ||
-            savedFont.atlasTextures[0] == null)
-        {
-            Debug.LogError("Gabarito TMP asset was created but its atlas did not survive reimport. Do not use it; check the Console.");
+            Debug.LogError("TextMesh Pro generated Gabarito without a usable atlas or material.");
+            Object.DestroyImmediate(fontAsset);
             return;
         }
 
-        // Make Gabarito Medium the project-wide TMP default as well, so
-        // dynamically-created and default-styled TMP text uses the same face.
+        Texture2D atlas = generatedAtlases[0];
+        atlas.name = "Gabarito-Medium SDF Atlas";
+        atlas.hideFlags = HideFlags.None;
+
+        generatedMaterial.name = "Gabarito-Medium SDF Material";
+        generatedMaterial.hideFlags = HideFlags.None;
+        generatedMaterial.SetTexture(ShaderUtilities.ID_MainTex, atlas);
+
+        fontAsset.name = "Gabarito-Medium SDF";
+        fontAsset.hideFlags = HideFlags.None;
+        fontAsset.atlasTextures = new[] { atlas };
+        fontAsset.material = generatedMaterial;
+
+        // Persist dependencies first, then the font asset that references them.
+        AssetDatabase.CreateAsset(atlas, AtlasPath);
+        AssetDatabase.CreateAsset(generatedMaterial, MaterialPath);
+        AssetDatabase.CreateAsset(fontAsset, OutputPath);
+        AssetDatabase.SaveAssets();
+
+        // Include the continuation marker used by shortened ball labels.
+        if (!fontAsset.TryAddCharacters("›", out string missingCharacters))
+            Debug.LogWarning("Could not add the continuation marker to Gabarito: " + missingCharacters);
+
+        EditorUtility.SetDirty(fontAsset);
+        EditorUtility.SetDirty(atlas);
+        EditorUtility.SetDirty(generatedMaterial);
+        AssetDatabase.SaveAssets();
+        AssetDatabase.ImportAsset(OutputPath, ImportAssetOptions.ForceUpdate);
+
+        TMP_FontAsset savedFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(OutputPath);
+        if (savedFont == null || savedFont.material == null ||
+            savedFont.atlasTextures == null || savedFont.atlasTextures.Length == 0 ||
+            savedFont.atlasTextures[0] == null ||
+            savedFont.material.GetTexture(ShaderUtilities.ID_MainTex) == null)
+        {
+            Debug.LogError("Gabarito TMP asset failed its post-import atlas/material validation. Do not use it.");
+            return;
+        }
+
         TMP_Settings settings = AssetDatabase.LoadAssetAtPath<TMP_Settings>(TmpSettingsPath);
         if (settings != null)
         {
@@ -98,15 +109,15 @@ public static class GenerateGabaritoTMPFontAsset
             }
             else
             {
-                Debug.LogWarning("Could not find m_defaultFontAsset in TMP Settings; Gabarito is still assigned directly to ball and hover text.");
+                Debug.LogWarning("Could not find m_defaultFontAsset in TMP Settings. Gabarito remains assigned directly to ball and hover text.");
             }
         }
         else
         {
-            Debug.LogWarning("Could not find TMP Settings at " + TmpSettingsPath + "; Gabarito is still assigned directly to ball and hover text.");
+            Debug.LogWarning("Could not find TMP Settings at " + TmpSettingsPath + ". Gabarito remains assigned directly to ball and hover text.");
         }
 
         AssetDatabase.SaveAssets();
-        Debug.Log("Gabarito Medium TMP font asset is valid and assigned as the project default: " + OutputPath);
+        Debug.Log("Gabarito Medium TMP font asset generated and validated: " + OutputPath);
     }
 }
