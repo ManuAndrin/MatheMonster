@@ -1,4 +1,5 @@
 using UnityEngine;
+using TMPro;
 
 public class BallAppearance : MonoBehaviour
 {
@@ -47,8 +48,9 @@ private static readonly Color DarkGreenColor =
     new Color(0x08 / 255f, 0x47 / 255f, 0x39); // #084739
 
 
-    private TextMesh label;
+    private TextMeshPro label;
     private MeshRenderer labelRenderer;
+    private const float BaseLabelFontSize = 6f;
     private SpriteRenderer ballRenderer;
     private Color defaultBallColor;
     private Color baseBallColor;
@@ -93,11 +95,6 @@ private static readonly Color MonsterYellowColor = new Color(0xE5 / 255f, 0xBE /
         CreateLabel();
     }
 
-    private void LateUpdate()
-    {
-        if (labelRenderer != null && labelRenderer.enabled) FitLabel();
-    }
-
         public void SetContent(string content, bool colorFromContents, bool isSolverOutput,
             bool useDisplayGlyph = true, bool isTextBall = false)
     {
@@ -106,7 +103,9 @@ private static readonly Color MonsterYellowColor = new Color(0xE5 / 255f, 0xBE /
         // `content` here is the RAW word. The label shows the glyph
         // equivalent; classification (color, functional-shape, control)
         // uses the raw word.
-        label.text = !isTextBall && useDisplayGlyph ? BallShapes.DisplayGlyph(content) : content;
+        string fullLabel = !isTextBall && useDisplayGlyph ? BallShapes.DisplayGlyph(content) : content;
+        label.text = BallLabelFormatter.ToDisplayString(fullLabel);
+        label.fontSize = BaseLabelFontSize * BallLabelFormatter.GetSizeMultiplier(label.text);
         labelRenderer.enabled = !string.IsNullOrEmpty(content);
 
 
@@ -304,34 +303,20 @@ ApplyBallColor();
         labelObject.transform.SetParent(transform, false);
         labelObject.transform.localPosition = new Vector3(0f, 0f, 0.02f);
 
-        label = labelObject.AddComponent<TextMesh>();
-        label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        label.anchor = TextAnchor.MiddleCenter;
-        label.alignment = TextAlignment.Center;
-        label.characterSize = 0.2f;
-        label.fontSize = 64;
-        label.fontStyle = FontStyle.Bold;
+        label = labelObject.AddComponent<TextMeshPro>();
+        TMP_FontAsset gabarito = Resources.Load<TMP_FontAsset>("Fonts/Gabarito-Medium SDF");
+        label.font = gabarito != null ? gabarito : TMP_Settings.defaultFontAsset;
+        label.alignment = TextAlignmentOptions.Center;
+        label.verticalAlignment = VerticalAlignmentOptions.Middle;
+        label.enableWordWrapping = false;
+        label.overflowMode = TextOverflowModes.Overflow;
+        label.enableAutoSizing = false;
+        label.fontSize = BaseLabelFontSize;
+        label.fontStyle = FontStyles.Normal;
         label.color = DefaultLabelColor;
         labelRenderer = labelObject.GetComponent<MeshRenderer>();
         labelRenderer.sortingOrder = ballRenderer != null ? ballRenderer.sortingOrder + 1 : 1;
         labelRenderer.enabled = false;
     }
 
-    private void FitLabel()
-    {
-        if (ballRenderer == null || labelRenderer == null) return;
-
-        Transform labelTransform = label.transform;
-        labelTransform.localScale = Vector3.one;
-
-        Vector3 labelSize = labelRenderer.bounds.size;
-        Vector3 ballSize = ballRenderer.bounds.size;
-        if (labelSize.x <= Mathf.Epsilon || labelSize.y <= Mathf.Epsilon) return;
-
-        float widthScale = ballSize.x * 0.62f / labelSize.x;
-        float heightScale = ballSize.y * 0.62f / labelSize.y;
-        float fitScale = Mathf.Min(1f, widthScale, heightScale);
-        labelTransform.localScale = Vector3.one * fitScale;
-        labelTransform.rotation = Quaternion.identity;
-    }
 }
