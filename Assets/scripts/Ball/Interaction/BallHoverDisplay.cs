@@ -143,7 +143,7 @@ public sealed class BallHoverDisplay : MonoBehaviour
 
         CreateText(panelRect, string.Empty, new Vector2(62f, 0f), new Vector2(-18f, 0f),
             28f, TextColor, TextAlignmentOptions.Left, out contentText);
-        contentText.enableWordWrapping = false;
+        contentText.textWrappingMode = TextWrappingModes.NoWrap;
         contentText.overflowMode = TextOverflowModes.Overflow;
     }
 
