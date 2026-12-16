@@ -304,7 +304,7 @@ ApplyBallColor();
         labelObject.transform.localPosition = new Vector3(0f, 0f, 0.02f);
 
         label = labelObject.AddComponent<TextMeshPro>();
-        label.font = Resources.Load<TMP_FontAsset>("Fonts/Gabarito-Medium SDF") ?? TMP_Settings.defaultFontAsset;
+        label.font = BallFontAssetProvider.Load("Ball Number");
         label.alignment = TextAlignmentOptions.Center;
         label.verticalAlignment = VerticalAlignmentOptions.Middle;
         label.textWrappingMode = TextWrappingModes.NoWrap;
