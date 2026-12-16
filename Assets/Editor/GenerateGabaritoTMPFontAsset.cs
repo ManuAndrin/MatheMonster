@@ -9,6 +9,8 @@ public static class GenerateGabaritoTMPFontAsset
     private const string SourceFontPath = "Assets/Prefabs/Fonts/Gabarito-Medium.ttf";
     private const string OutputFolder = "Assets/Resources/Fonts";
     private const string OutputPath = OutputFolder + "/Gabarito-Medium SDF.asset";
+    private const string LegacyAtlasPath = OutputFolder + "/Gabarito-Medium SDF Atlas.asset";
+    private const string LegacyMaterialPath = OutputFolder + "/Gabarito-Medium SDF Material.mat";
     private const string TmpSettingsPath = "Assets/TextMesh Pro/Resources/TMP Settings.asset";
 
     [MenuItem("MatheMonster/Generate Gabarito TMP Font Asset")]
@@ -23,6 +25,9 @@ public static class GenerateGabaritoTMPFontAsset
 
         Directory.CreateDirectory(OutputFolder);
         AssetDatabase.DeleteAsset(OutputPath);
+        // Remove the loose texture/material files produced by the previous broken generator.
+        AssetDatabase.DeleteAsset(LegacyAtlasPath);
+        AssetDatabase.DeleteAsset(LegacyMaterialPath);
 
         TMP_FontAsset generated = TMP_FontAsset.CreateFontAsset(
             sourceFont, 90, 9, GlyphRenderMode.SDFAA, 1024, 1024,
