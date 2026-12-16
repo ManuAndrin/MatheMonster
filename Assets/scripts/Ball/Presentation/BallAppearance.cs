@@ -50,7 +50,7 @@ private static readonly Color DarkGreenColor =
 
     private TextMeshPro label;
     private MeshRenderer labelRenderer;
-    private const float BaseLabelFontSize = 30.72f; // scaled with the 5.12-unit grid cell
+    private const float BaseLabelFontSize = 51.5f; // scaled with the 8.58-unit full outer-ball grid cell
     private SpriteRenderer ballRenderer;
     private Color defaultBallColor;
     private Color baseBallColor;
