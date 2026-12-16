@@ -305,7 +305,8 @@ ApplyBallColor();
 
         label = labelObject.AddComponent<TextMeshPro>();
         TMP_FontAsset gabarito = Resources.Load<TMP_FontAsset>("Fonts/Gabarito-Medium SDF");
-        label.font = gabarito != null ? gabarito : TMP_Settings.defaultFontAsset;
+        if (gabarito != null) label.font = gabarito;
+        else if (TMP_Settings.defaultFontAsset != null) label.font = TMP_Settings.defaultFontAsset;
         label.alignment = TextAlignmentOptions.Center;
         label.verticalAlignment = VerticalAlignmentOptions.Middle;
         label.enableWordWrapping = false;
