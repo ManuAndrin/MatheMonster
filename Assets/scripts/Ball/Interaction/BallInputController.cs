@@ -45,6 +45,7 @@ public class BallInputController : MonoBehaviour
     public void HandleHover()
     {
         if (ball == null) return;
+        BallHoverDisplay.SetHovered(ball);
         if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
         {
             // Triangles re-enter their "just placed" rotation mode so the
@@ -100,6 +101,7 @@ public class BallInputController : MonoBehaviour
 
     public void HandleUnhover()
     {
+        BallHoverDisplay.ClearHovered(ball);
         if (IsEditing) FinishEditing();
     }
 
