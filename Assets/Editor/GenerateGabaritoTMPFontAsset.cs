@@ -42,7 +42,8 @@ public static class GenerateGabaritoTMPFontAsset
 
         fontAsset.name = "Gabarito-Medium SDF";
 
-        if (AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(OutputPath) != null)
+        // Delete the previous generated file even if Unity can no longer deserialize it.
+        if (File.Exists(OutputPath))
             AssetDatabase.DeleteAsset(OutputPath);
 
         AssetDatabase.CreateAsset(fontAsset, OutputPath);
