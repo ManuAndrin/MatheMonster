@@ -406,6 +406,7 @@ public class GameSceneSetup : MonoBehaviour
         var ballHoverRouterGo = new GameObject("BallHoverRouter");
         ballHoverRouterGo.transform.SetParent(transform, false);
         ballHoverRouterGo.AddComponent<BallHoverRouter>();
+        ballHoverRouterGo.AddComponent<BallHoverDisplay>();
 
         var keyboardSpawnerGo = new GameObject("KeyboardSpawner");
         keyboardSpawnerGo.transform.SetParent(transform, false);
