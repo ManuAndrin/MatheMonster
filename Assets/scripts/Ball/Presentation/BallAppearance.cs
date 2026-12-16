@@ -307,7 +307,7 @@ ApplyBallColor();
         label.font = Resources.Load<TMP_FontAsset>("Fonts/Gabarito-Medium SDF") ?? TMP_Settings.defaultFontAsset;
         label.alignment = TextAlignmentOptions.Center;
         label.verticalAlignment = VerticalAlignmentOptions.Middle;
-        label.enableWordWrapping = false;
+        label.textWrappingMode = TextWrappingModes.NoWrap;
         label.overflowMode = TextOverflowModes.Overflow;
         label.enableAutoSizing = false;
         label.fontSize = BaseLabelFontSize;
