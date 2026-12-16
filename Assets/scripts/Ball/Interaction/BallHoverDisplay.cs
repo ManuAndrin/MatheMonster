@@ -138,7 +138,7 @@ public sealed class BallHoverDisplay : MonoBehaviour
         canvasGroup.interactable = false;
         canvasGroup.blocksRaycasts = false;
 
-        CreateText(panelRect, "fx", new Vector2(16f, 0f), new Vector2(42f, 0f),
+        CreateText(panelRect, "fx", new Vector2(16f, 0f), new Vector2(-458f, 0f),
             25f, AccentColor, TextAlignmentOptions.Center, out _);
 
         CreateText(panelRect, string.Empty, new Vector2(62f, 0f), new Vector2(-18f, 0f),
