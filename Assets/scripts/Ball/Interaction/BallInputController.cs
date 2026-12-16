@@ -42,6 +42,11 @@ public class BallInputController : MonoBehaviour
 
     private void OnMouseOver() => HandleHover();
 
+    private void OnDisable()
+    {
+        BallHoverDisplay.ClearHovered(ball);
+    }
+
     public void HandleHover()
     {
         if (ball == null) return;
