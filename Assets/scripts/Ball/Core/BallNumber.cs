@@ -506,6 +506,9 @@ public class BallNumber : MonoBehaviour
 
     public string GetRawDisplayedKey() => displayedKey;
 
+    /// <summary>Returns the complete underlying content, never the shortened ball label.</summary>
+    public string GetFullContentForHover() => GetContentForAvailability();
+
     public string GetContentForAvailability()
         => inputMode == BallInputMode.DisplayKey ? displayedKey : FormatNumber();
 
