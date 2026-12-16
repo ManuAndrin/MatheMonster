@@ -162,6 +162,7 @@ public sealed class BallHoverDisplay : MonoBehaviour
         rect.offsetMax = new Vector2(rightOffset.x, 0f);
 
         text = textObject.GetComponent<TextMeshProUGUI>();
+        text.font = Resources.Load<TMP_FontAsset>("Fonts/Gabarito-Medium SDF") ?? TMP_Settings.defaultFontAsset;
         text.text = value;
         text.fontSize = fontSize;
         text.fontStyle = FontStyles.Normal;
