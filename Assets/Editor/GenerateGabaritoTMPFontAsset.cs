@@ -20,6 +20,10 @@ public static class GenerateGabaritoTMPFontAsset
         }
 
         Directory.CreateDirectory(OutputFolder);
+
+        // Create a dynamic font asset. Its material and atlas textures must also
+        // be stored as sub-assets; otherwise Unity destroys the transient atlas
+        // when the editor reloads and TMP reports a missing atlas texture.
         TMP_FontAsset fontAsset = TMP_FontAsset.CreateFontAsset(sourceFont);
         if (fontAsset == null)
         {
@@ -29,16 +33,34 @@ public static class GenerateGabaritoTMPFontAsset
 
         fontAsset.name = "Gabarito-Medium SDF";
         fontAsset.atlasPopulationMode = AtlasPopulationMode.Dynamic;
+
+        if (AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(OutputPath) != null)
+            AssetDatabase.DeleteAsset(OutputPath);
+
+        AssetDatabase.CreateAsset(fontAsset, OutputPath);
+
+        if (fontAsset.material != null)
+            AssetDatabase.AddObjectToAsset(fontAsset.material, fontAsset);
+
+        Texture2D[] atlasTextures = fontAsset.atlasTextures;
+        if (atlasTextures != null)
+        {
+            foreach (Texture2D atlasTexture in atlasTextures)
+            {
+                if (atlasTexture != null)
+                    AssetDatabase.AddObjectToAsset(atlasTexture, fontAsset);
+            }
+        }
+
         fontAsset.TryAddCharacters("›", out string missingCharacters);
 
-        AssetDatabase.DeleteAsset(OutputPath);
-        AssetDatabase.CreateAsset(fontAsset, OutputPath);
+        EditorUtility.SetDirty(fontAsset);
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
 
         if (!string.IsNullOrEmpty(missingCharacters))
             Debug.LogWarning("Gabarito font is missing characters: " + missingCharacters);
 
-        Debug.Log("Created Gabarito TMP font asset at " + OutputPath);
+        Debug.Log("Created Gabarito TMP font asset with saved atlas textures at " + OutputPath);
     }
 }
