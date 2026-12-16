@@ -28,6 +28,7 @@ public static class GenerateGabaritoTMPFontAsset
         }
 
         fontAsset.name = "Gabarito-Medium SDF";
+        fontAsset.atlasPopulationMode = AtlasPopulationMode.Dynamic;
         fontAsset.TryAddCharacters("›", out string missingCharacters);
 
         AssetDatabase.DeleteAsset(OutputPath);
