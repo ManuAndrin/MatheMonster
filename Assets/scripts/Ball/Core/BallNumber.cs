@@ -320,7 +320,8 @@ public class BallNumber : MonoBehaviour
         // Sprite selection and assignment are owned by BallVisual.
         if (ballVisual == null)
             ballVisual = GetComponent<BallVisual>() ?? gameObject.AddComponent<BallVisual>();
-        ballVisual.RefreshDisplay(this);
+        string spriteContent = isSolverOutput ? GetSolverOutputDisplayContent() : rawContent;
+        ballVisual.RefreshDisplay(this, spriteContent, isTextBall, isSolverOutput);
         bool isSquareFunctional = !modeInvalid &&
                                   interpretation.Category == BallCategory.FunctionalBalls &&
                                   IsSquareFunctionalSubcategory(interpretation.Subcategory);
