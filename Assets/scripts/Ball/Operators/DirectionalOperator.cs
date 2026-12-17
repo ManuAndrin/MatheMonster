@@ -117,7 +117,9 @@
             bool changed = IsActive != shouldBeActive;
             IsActive = shouldBeActive;
 
-            _displayShape = isTextBall ? BallShape.Text : BallShapes.ShapeOf(content);
+            _displayShape = (isTextBall || string.IsNullOrWhiteSpace(content))
+                ? BallShape.Text
+                : BallShapes.ShapeOf(content);
             ApplySprite();
 
             // Non-triangle content must never show a rotation left over from
