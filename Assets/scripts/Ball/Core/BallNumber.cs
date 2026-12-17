@@ -295,9 +295,11 @@ public class BallNumber : MonoBehaviour
     {
         if (appearance == null) return;
 
-string rawContent = inputMode == BallInputMode.DisplayKey
+        string rawContent = inputMode == BallInputMode.DisplayKey
             ? displayedKey
-            : FormatNu     // ---- Content string for label ----
+            : FormatNumber();
+
+        // ---- Content string for label ----
         string content = rawContent;
 
         if (inputMode == BallInputMode.DisplayKey && !isSolverOutput &&
