@@ -103,7 +103,8 @@ public static class ModeLayerBuilder
         ctx.PlayLayerCanvasRoot = canvasRoot.transform;
 
         miniWindow.Initialize(canvasRoot.transform, ctx.MiniBoardLayerIndex,
-            ctx.MainBoardLayerIndex, asBottomStrip: false);
+            ctx.MainBoardLayerIndex, asBottomStrip: false,
+            cellSize: GridBoard.CellSize, startingZoomCells: ctx.StartingZoomCells);
         ctx.MiniWindow = miniWindow;
         ctx.MiniBoard = miniWindow.BoardManager;
         if (ctx.MiniBoard != null)

@@ -127,8 +127,9 @@ internal sealed class GridRackDragActions
         gridBall.ClearPlacement();
         gridBall.SetGhost(true);
 
-        var spriteRenderer = go.GetComponentInChildren<SpriteRenderer>();
-        if (spriteRenderer != null) spriteRenderer.enabled = false;
+        // Keep the world-space sprite visible during the drag. The rack ghost
+        // is rendered by the spawned ball itself, alongside its TMP label,
+        // so both stay aligned and scale with the board camera.
 
         if (isBagBall && go.GetComponent<BagBallMarker>() == null)
             go.AddComponent<BagBallMarker>();

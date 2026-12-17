@@ -1,9 +1,9 @@
     using UnityEngine;
 
     /// <summary>
-    /// Directional operator behaviour. Attached to every grid ball. When the
-    /// ball's content is -, / or ^, IsActive is true and the sprite is swapped
-    /// to a triangle; otherwise IsActive is false and the sprite is a circle.
+    /// Directional operator behaviour. When the ball's content is -, / or ^,
+    /// IsActive is true and the ball uses directional connection and rotation
+    /// behaviour. Sprite selection is owned separately by BallVisual.
     ///
     /// On a grid the triangle points N/E/S/W:
     ///   - Its flat side (base) faces the INPUT operand.
@@ -21,8 +21,7 @@
         public enum Facing { North = 0, East = 1, South = 2, West = 3 }
 
         private BallNumber _ball;
-        private SpriteRenderer _spriteRenderer;
-        private BallShape _displayShape = BallShape.Number;
+        private BallShape _orientationShape = BallShape.Number;
 
         public bool IsActive { get; private set; }
         public Facing FacingDirection { get; private set; } = Facing.North;
@@ -75,7 +74,6 @@
         private void Awake()
         {
             _ball = GetComponent<BallNumber>();
-            _spriteRenderer = GetComponentInChildren<SpriteRenderer>();
         }
 
         private void Start()
@@ -110,15 +108,14 @@
         /// </summary>
         public bool Refresh(string content, bool isTextBall = false, bool allowBehavior = true)
         {
-            if (_spriteRenderer == null)
-                _spriteRenderer = GetComponentInChildren<SpriteRenderer>();
 
             bool shouldBeActive = !isTextBall && allowBehavior && BallShapes.IsDirectionalContent(content);
             bool changed = IsActive != shouldBeActive;
             IsActive = shouldBeActive;
 
-            _displayShape = isTextBall ? BallShape.Text : BallShapes.ShapeOf(content);
-            ApplySprite();
+            _orientationShape = (isTextBall || string.IsNullOrWhiteSpace(content))
+                ? BallShape.Text
+                : BallShapes.ShapeOf(content);
 
             // Non-triangle content must never show a rotation left over from
             // when the ball was previously a triangle.
@@ -127,7 +124,7 @@
             {
                 var factory = BallSpriteFactory.Instance;
                 BallTypeDefinition definition = factory != null
-                    ? factory.FindDefinition(_ball, _ball != null ? _ball.GetMathContent() : content, _displayShape)
+                    ? factory.FindDefinition(_ball, _ball != null ? _ball.GetMathContent() : content, _orientationShape)
                     : null;
                 transform.rotation = definition != null
                     ? Quaternion.Euler(0f, 0f, FacingToZRotation(definition.DefaultOrientation))
@@ -171,55 +168,6 @@
         }
         return changed;
     }
-
-        private void ApplySprite()
-        {
-            if (_spriteRenderer == null) return;
-
-            var factory = BallSpriteFactory.Instance;
-            if (factory == null) return;
-
-            // Solver-filled blanks deliberately remain empty in GetMathContent()
-            // so their internal identity and solver behaviour do not change.
-            // Their displayed result lives in the solver-output storage, though,
-            // and the sprite must follow what the player can actually see.
-            string content = string.Empty;
-            if (_ball != null)
-            {
-                content = (_ball.IsSolverOutput
-                    ? _ball.GetSolverOutputDisplayContent()
-                    : _ball.GetMathContent()).Trim();
-            }
-
-            bool isBlank = string.IsNullOrEmpty(content);
-
-            // Refresh() normally supplies _displayShape from the ball's real
-            // content. For a solver output, classify the displayed result
-            // instead, without writing it into the ball's internal content.
-            BallShape displayShape = _ball != null && _ball.IsSolverOutput
-                ? BallShapes.ShapeOf(content)
-                : _displayShape;
-
-            Sprite target = factory.ResolveSprite(_ball, content, displayShape, isBlank);
-
-            // Text balls inherit their visual shape from TextBallPrefab.
-            // If no text override was loaded, keep the sprite already assigned
-            // to the prefab instead of replacing it with the number sprite.
-            if (target == null && (displayShape == BallShape.Text ||
-                                   displayShape == BallShape.FunctionalOperator))
-                return;
-
-            // Preserve a safe fallback for missing sprite assignments.
-            if (target == null)
-                target = factory.Number;
-
-            if (target != null && _spriteRenderer.sprite != target)
-                _spriteRenderer.sprite = target;
-
-
-        }
-
-
 
         /// <summary>Set the tip direction. Snaps the sprite rotation to match.</summary>
         public void SetFacing(Facing facing)

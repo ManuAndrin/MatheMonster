@@ -31,6 +31,26 @@ public class BoardCameraController : MonoBehaviour
     private GridDragController _dragController;
     private GridCellHighlighter _highlighter;
 
+    /// <summary>
+    /// Sets the zoom limits and initial view using grid-cell counts.
+    /// Orthographic size is half the visible world-space height.
+    /// </summary>
+    public void ConfigureZoom(float cellSize, float zoomInCells, float startCells, float zoomOutCells)
+    {
+        if (cellSize <= 0f) return;
+
+        float minCells = Mathf.Max(1f, zoomInCells);
+        float maxCells = Mathf.Max(minCells, zoomOutCells);
+        float initialCells = Mathf.Clamp(startCells, minCells, maxCells);
+
+        minZoom = cellSize * minCells * 0.5f;
+        maxZoom = cellSize * maxCells * 0.5f;
+
+        Camera ownCamera = GetComponent<Camera>();
+        if (ownCamera != null)
+            ownCamera.orthographicSize = cellSize * initialCells * 0.5f;
+    }
+
     public void Initialize(CameraContext[] cameras)
     {
         Cameras = cameras;
@@ -42,112 +62,114 @@ public class BoardCameraController : MonoBehaviour
         _highlighter = FindFirstObjectByType<GridCellHighlighter>();
     }
 
-private void Update()
-{
-    // Lazily resolve the drag controller — GameSceneSetup creates the
-    // camera before the GridDragController object exists.
-    if (_dragController == null)
-        _dragController = FindFirstObjectByType<GridDragController>();
+    private void Update()
+    {
+        // Lazily resolve the drag controller — GameSceneSetup creates the
+        // camera before the GridDragController object exists.
+        if (_dragController == null)
+            _dragController = FindFirstObjectByType<GridDragController>();
 
-    if (Cameras == null || Cameras.Length == 0) return;
-            if (PauseMenuDialog.IsOpen) return;
+        if (Cameras == null || Cameras.Length == 0) return;
+        if (PauseMenuDialog.IsOpen) return;
 
-
-     // ---- Zoom under cursor ----
-        if (!BaseMenuUI.BlockWheelForMenu && !PauseMenuDialog.IsOpen)
+        // ---- Zoom under cursor ----
+        if (!BaseMenuUI.BlockWheelForMenu)
         {
             float scroll = Input.mouseScrollDelta.y;
-    if (Mathf.Abs(scroll) > 0.001f)
-    {
-        var zoomCtx = FindCameraAtScreenPos(Input.mousePosition);
-        if (zoomCtx != null && zoomCtx.Camera != null)
-        {
-            float newSize = zoomCtx.Camera.orthographicSize - scroll * zoomSpeed;
-            zoomCtx.Camera.orthographicSize = Mathf.Clamp(newSize, minZoom, maxZoom);
-        }
-    }
-    }
-
-    // ---- Left-drag ----
-    if (Input.GetMouseButtonDown(0))
-    {
-        _mouseDownScreen = Input.mousePosition;
-        _pendingPan = false;
-        _panning = false;
-
-        // Shift+left-click belongs to the lasso, not the camera pan.
-        bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-
-        bool onDraggable = shift || (                     // <-- new: skip during lasso
-            _dragController != null &&
-            _dragController.IsPointerOnDraggableAt(Input.mousePosition));
-
-        if (!onDraggable)
-        {
-            var ctx = FindCameraAtScreenPos(Input.mousePosition);
-            if (ctx != null && ctx.Camera != null)
+            if (Mathf.Abs(scroll) > 0.001f)
             {
-                _panCtx = ctx;
-                _pendingPan = true;
-                _lastMousePos = Input.mousePosition;
+                var zoomCtx = FindCameraAtScreenPos(Input.mousePosition);
+                if (zoomCtx != null && zoomCtx.Camera != null)
+                {
+                    // Multiplicative zoom keeps the scroll feel consistent
+                    // across the much larger new zoom range.
+                    float factor = Mathf.Pow(1.1f, -scroll * zoomSpeed);
+                    float newSize = zoomCtx.Camera.orthographicSize * factor;
+                    zoomCtx.Camera.orthographicSize = Mathf.Clamp(newSize, minZoom, maxZoom);
+                }
             }
         }
+
+        // ---- Left-drag ----
+        if (Input.GetMouseButtonDown(0))
+        {
+            _mouseDownScreen = Input.mousePosition;
+            _pendingPan = false;
+            _panning = false;
+
+            // Shift+left-click belongs to the lasso, not the camera pan.
+            bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            bool onDraggable = shift ||
+                (_dragController != null &&
+                 _dragController.IsPointerOnDraggableAt(Input.mousePosition));
+
+            if (!onDraggable)
+            {
+                var ctx = FindCameraAtScreenPos(Input.mousePosition);
+                if (ctx != null && ctx.Camera != null)
+                {
+                    _panCtx = ctx;
+                    _pendingPan = true;
+                    _lastMousePos = Input.mousePosition;
+                }
+            }
+        }
+
+        // Kill a pending pan if a piece grab takes ownership before the
+        // threshold is crossed. Once panning is live, do not kill it here.
+        if (_pendingPan && !_panning && _dragController != null &&
+            _dragController.IsPointerHeldByPiece)
+        {
+            _pendingPan = false;
+            _panCtx = null;
+        }
+
+        if (_pendingPan && Input.GetMouseButton(0) &&
+            _panCtx != null && _panCtx.Camera != null)
+        {
+            float moved = Vector3.Distance(_mouseDownScreen, Input.mousePosition);
+
+            if (!_panning && moved >= DragThreshold)
+            {
+                bool onDraggableNow = _dragController != null &&
+                    _dragController.IsPointerOnDraggableAt(Input.mousePosition);
+                bool heldByPiece = _dragController != null &&
+                    _dragController.IsPointerHeldByPiece;
+
+                if (!onDraggableNow && !heldByPiece)
+                    _panning = true;
+                else
+                    _pendingPan = false;
+            }
+
+            if (_panning)
+            {
+                Vector3 delta = Input.mousePosition - _lastMousePos;
+                float worldPerPixel =
+                    (_panCtx.Camera.orthographicSize * 2f) / Screen.height;
+                _panCtx.Camera.transform.position -=
+                    new Vector3(delta.x, delta.y, 0f) * worldPerPixel * panSpeed;
+                _lastMousePos = Input.mousePosition;
+
+                if (_highlighter != null) _highlighter.Hide();
+            }
+        }
+
+        if (Input.GetMouseButtonUp(0))
+        {
+            _panning = false;
+            _pendingPan = false;
+            _panCtx = null;
+        }
     }
 
-    // Kill a *pending* pan if a piece grab takes ownership before the
-    // threshold is crossed. Once _panning is live, do not kill it here.
-    if (_pendingPan && !_panning && _dragController != null &&
-        _dragController.IsPointerHeldByPiece)
+    /// <summary>Called by GridDragController when a piece drag begins.</summary>
+    public void CancelPan()
     {
         _pendingPan = false;
-        _panCtx = null;
-    }
-
-    if (_pendingPan && Input.GetMouseButton(0) && _panCtx != null && _panCtx.Camera != null)
-    {
-        float moved = Vector3.Distance(_mouseDownScreen, Input.mousePosition);
-
-        if (!_panning && moved >= DragThreshold)
-        {
-            bool onDraggableNow = _dragController != null &&
-                                  _dragController.IsPointerOnDraggableAt(Input.mousePosition);
-            bool heldByPiece = _dragController != null &&
-                               _dragController.IsPointerHeldByPiece;
-
-            if (!onDraggableNow && !heldByPiece)
-                _panning = true;
-            else
-                _pendingPan = false;   // give up on this press
-        }
-
-        if (_panning)
-        {
-            Vector3 delta = Input.mousePosition - _lastMousePos;
-            float worldPerPixel =
-                (_panCtx.Camera.orthographicSize * 2f) / Screen.height;
-            _panCtx.Camera.transform.position -=
-                new Vector3(delta.x, delta.y, 0f) * worldPerPixel * panSpeed;
-            _lastMousePos = Input.mousePosition;
-
-            if (_highlighter != null) _highlighter.Hide();
-        }
-    }
-
-    if (Input.GetMouseButtonUp(0))
-    {
         _panning = false;
-        _pendingPan = false;
         _panCtx = null;
     }
-}
-
-/// <summary>Called by GridDragController when a piece drag begins.</summary>
-public void CancelPan()
-{
-    _pendingPan = false;
-    _panning = false;
-    _panCtx = null;
-}
 
     private CameraContext FindCameraAtScreenPos(Vector2 screenPos)
     {
@@ -162,14 +184,11 @@ public void CancelPan()
         // World-space cameras.
         foreach (var ctx in Cameras)
         {
-            if (ctx.Camera == null) continue;
-            if (ctx.UiRect != null) continue;
+            if (ctx.Camera == null || ctx.UiRect != null) continue;
             if (ctx.Camera.pixelRect.Contains(screenPos))
                 return ctx;
         }
 
         return null;
     }
-
-
 }

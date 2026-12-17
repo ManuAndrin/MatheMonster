@@ -16,7 +16,7 @@ public class BallNumber : MonoBehaviour
     private BallInputController inputController;
     private DirectionalOperator directionalOperator;
 
-    private SpriteRenderer _spriteRenderer;
+    private BallVisual ballVisual;
 
     private int ballNumber;
     private char ballVariable;
@@ -101,7 +101,8 @@ public class BallNumber : MonoBehaviour
         if (directionalOperator == null)
             directionalOperator = gameObject.AddComponent<DirectionalOperator>();
 
-        _spriteRenderer = GetComponentInChildren<SpriteRenderer>();
+        ballVisual = GetComponent<BallVisual>();
+        if (ballVisual == null) ballVisual = gameObject.AddComponent<BallVisual>();
         RefreshDisplay();
     }
 
@@ -112,8 +113,7 @@ public class BallNumber : MonoBehaviour
 
     private void Start()
     {
-        // Second pass once BallSpriteFactory and DirectionalOperator have
-        // definitely run their Awake (their order vs ours is unspecified).
+        // Second pass once the shared sprite factory has initialized.
         RefreshDisplay();
     }
 
@@ -288,15 +288,12 @@ public class BallNumber : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
-    // The shape sync — this is what actually fixes the bug
+    // Refresh the ball's visual and behaviour state from its current content
     // ------------------------------------------------------------------
 
     public void RefreshDisplay()
     {
         if (appearance == null) return;
-
-        if (_spriteRenderer == null)
-        _spriteRenderer = GetComponentInChildren<SpriteRenderer>();
 
         string rawContent = inputMode == BallInputMode.DisplayKey
             ? displayedKey
@@ -319,6 +316,12 @@ public class BallNumber : MonoBehaviour
         bool modeInvalid = !IsModeContentValid;
         BallClassification interpretation = Interpretation;
         bool isTextBall = interpretation.Category == BallCategory.Text;
+
+        // Sprite selection and assignment are owned by BallVisual.
+        if (ballVisual == null)
+            ballVisual = GetComponent<BallVisual>() ?? gameObject.AddComponent<BallVisual>();
+        string spriteContent = isSolverOutput ? GetSolverOutputDisplayContent() : rawContent;
+        ballVisual.RefreshDisplay(this, spriteContent, isTextBall, isSolverOutput);
         bool isSquareFunctional = !modeInvalid &&
                                   interpretation.Category == BallCategory.FunctionalBalls &&
                                   IsSquareFunctionalSubcategory(interpretation.Subcategory);
@@ -505,6 +508,9 @@ public class BallNumber : MonoBehaviour
     // ------------------------------------------------------------------
 
     public string GetRawDisplayedKey() => displayedKey;
+
+    /// <summary>Returns the complete underlying content, never the shortened ball label.</summary>
+    public string GetFullContentForHover() => GetContentForAvailability();
 
     public string GetContentForAvailability()
         => inputMode == BallInputMode.DisplayKey ? displayedKey : FormatNumber();

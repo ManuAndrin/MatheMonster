@@ -122,9 +122,13 @@ public class BallSpriteFactory : MonoBehaviour
 
     public Sprite ResolveSprite(BallNumber ball, string content, BallShape shape, bool isBlank)
     {
-        if (isBlank) return EmptyText;
+        // Resolve configured ball types before using legacy fallback sprites.
+        // In particular, the Empty / Text definition may point to the current
+        // large text sprite while EmptyText still references an older asset.
         BallTypeDefinition definition = FindDefinition(ball, content, shape);
         if (definition != null && definition.Sprite != null) return definition.Sprite;
+
+        if (isBlank) return EmptyText;
 
         switch (shape)
         {

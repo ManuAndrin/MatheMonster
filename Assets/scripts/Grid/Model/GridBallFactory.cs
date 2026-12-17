@@ -78,10 +78,11 @@ public static class GridBallFactory
         // Apply content after placement so directional rotation can start
         // with the correct board/cell context.
         if (!string.IsNullOrEmpty(content))
-        {
             bn.ApplyTextInput(content, false);
-            bn.RefreshDisplay();
-        }
+
+        // Also refresh blank spawns so they receive the Empty / Text sprite
+        // instead of retaining the sprite stored on the shared prefab.
+        bn.RefreshDisplay();
 
         return go;
     }

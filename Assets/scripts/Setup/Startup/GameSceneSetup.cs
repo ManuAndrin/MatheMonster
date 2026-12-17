@@ -11,7 +11,40 @@ public class GameSceneSetup : MonoBehaviour
              "menu for a special case.")]
     public bool AutoStart = true;
 
-    public float OrthoSize = 6f;
+    [Header("Camera Zoom (Grid Cells)")]
+    [Min(1f)]
+    [Tooltip("Smallest vertical view, measured in grid cells.")]
+    public float ZoomInLimitCells = 5f;
+
+    [Min(1f)]
+    [Tooltip("Initial vertical view, measured in grid cells.")]
+    public float StartingZoomCells = 10f;
+
+    [Min(1f)]
+    [Tooltip("Largest vertical view, measured in grid cells.")]
+    public float ZoomOutLimitCells = 50f;
+
+    [Header("Grid Hover Glow")]
+    [Min(0)]
+    [Tooltip("Number of neighboring grid cells affected by the pointer glow.")]
+    public int GlowRadiusCells = 1;
+
+    [Min(0.01f)]
+    [Tooltip("How long, in seconds, the glow takes to fade out after the pointer leaves a cell.")]
+    public float GlowFadeDurationSeconds = 0.4f;
+
+    [Min(0.1f)]
+    [Tooltip("How far, in grid cells, each glow source fades outward from its center. Independent of Glow Radius.")]
+    public float GlowFadeDistanceCells = 2f;
+
+[Header("Grid Size")]
+    [Min(1f)]
+    [Tooltip("Full diameter of the ball sprite in source-image pixels. The grid cell is sized to match this diameter.")]
+    public float GridCellDiameterPixels = 1862f;
+
+    [Min(1f)]
+    [Tooltip("Pixels Per Unit used by the ball sprites. Must match the sprites' import setting.")]
+    public float SpritePixelsPerUnit = 200f;
     public const int MiniBoardLayerIndex = 22;
     public const int MainBoardLayerIndex = 23;
 
@@ -213,6 +246,7 @@ public class GameSceneSetup : MonoBehaviour
         }
 
         bootstrapper.Initialize(ctx, mode, host);
+        ApplyGridVisualSettings();
         FinalizeCore(ctx);
         _isBuilding = false;
     }
@@ -302,6 +336,7 @@ public class GameSceneSetup : MonoBehaviour
         }
 
         bootstrapper.Initialize(_activeContext, GameModeRegistry.Create(targetMode), _modeHost);
+        ApplyGridVisualSettings();
         FinalizeCore(_activeContext);
         _isBuilding = false;
     }
@@ -336,6 +371,17 @@ public class GameSceneSetup : MonoBehaviour
         return null;
     }
 
+    /// <summary>
+    /// Converts a source-sprite pixel measurement into world units using the
+    /// sprite import Pixels Per Unit setting. This is independent of camera
+    /// resolution and zoom.
+    /// </summary>
+    private float SpritePixelsToWorldUnits(float pixels)
+    {
+        if (SpritePixelsPerUnit <= 0f) return GridBoard.CellSize;
+        return pixels / SpritePixelsPerUnit;
+    }
+
     /// <summary>Creates only objects shared by every mode.</summary>
     private GameModeContext BuildCore()
     {
@@ -344,13 +390,18 @@ public class GameSceneSetup : MonoBehaviour
         camGo.transform.position = new Vector3(0f, 0f, -10f);
         var mainCamera = camGo.AddComponent<Camera>();
         mainCamera.orthographic = true;
-        mainCamera.orthographicSize = OrthoSize;
+        GridBoard.SetCellSize(SpritePixelsToWorldUnits(GridCellDiameterPixels));
         mainCamera.clearFlags = CameraClearFlags.SolidColor;
         mainCamera.backgroundColor = new Color(0x23 / 255f, 0x35 / 255f, 0x52 / 255f, 1f);
         camGo.transform.SetParent(transform, false);
         mainCamera.cullingMask = 1 << MainBoardLayerIndex;
         camGo.tag = "MainCamera";
         var cameraController = camGo.AddComponent<BoardCameraController>();
+        cameraController.ConfigureZoom(
+            GridBoard.CellSize,
+            ZoomInLimitCells,
+            StartingZoomCells,
+            ZoomOutLimitCells);
 
         // ---- Main board and its renderers ----
         var boardGo = new GameObject("MainBoard");
@@ -406,6 +457,7 @@ public class GameSceneSetup : MonoBehaviour
         var ballHoverRouterGo = new GameObject("BallHoverRouter");
         ballHoverRouterGo.transform.SetParent(transform, false);
         ballHoverRouterGo.AddComponent<BallHoverRouter>();
+        ballHoverRouterGo.AddComponent<BallHoverDisplay>();
 
         var keyboardSpawnerGo = new GameObject("KeyboardSpawner");
         keyboardSpawnerGo.transform.SetParent(transform, false);
@@ -431,6 +483,7 @@ public class GameSceneSetup : MonoBehaviour
             MainBoard = mainBoard,
             DragController = dragController,
             MainCamera = mainCamera,
+            StartingZoomCells = StartingZoomCells,
             CameraController = cameraController,
             Highlighter = highlighter,
             WorldRoot = null, // Assigned to the loaded additive mode-scene root.
@@ -444,6 +497,33 @@ public class GameSceneSetup : MonoBehaviour
     /// Called after Apply has created any optional board. The input and camera
     /// systems need the complete board list before the first frame updates.
     /// </summary>
+
+    private void ApplyGridVisualSettings()
+    {
+        GridRenderer[] renderers = FindObjectsByType<GridRenderer>(FindObjectsSortMode.None);
+        Color selectionColor = new Color(0.45f, 0.82f, 1f, 1f);
+
+        float fadeDuration = Mathf.Max(0.01f, GlowFadeDurationSeconds);
+        foreach (GridRenderer renderer in renderers)
+        {
+            if (renderer == null) continue;
+            renderer.GlowRadiusCells = Mathf.Max(0, GlowRadiusCells);
+            renderer.GlowFadeDistanceCells = Mathf.Max(0.1f, GlowFadeDistanceCells);
+            // GridRenderer fades intensity linearly from 1 to 0.
+            renderer.GlowFadeSpeed = 1f / fadeDuration;
+            selectionColor = renderer.GlowColor;
+            selectionColor.a = 1f;
+        }
+
+        LassoSelection lasso = FindFirstObjectByType<LassoSelection>();
+        if (lasso != null)
+        {
+            lasso.SelectionColor = selectionColor;
+            lasso.MarqueeColor = new Color(
+                selectionColor.r, selectionColor.g, selectionColor.b, 0.22f);
+        }
+    }
+
     private static void FinalizeCore(GameModeContext ctx)
     {
         var boardContexts = new System.Collections.Generic.List<GridDragController.BoardContext>

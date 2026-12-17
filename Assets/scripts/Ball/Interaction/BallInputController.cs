@@ -40,11 +40,15 @@ public class BallInputController : MonoBehaviour
         else ProcessNumberInput();
     }
 
-    private void OnMouseOver() => HandleHover();
+    private void OnDisable()
+    {
+        BallHoverDisplay.ClearHovered(ball);
+    }
 
     public void HandleHover()
     {
         if (ball == null) return;
+        BallHoverDisplay.SetHovered(ball);
         if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
         {
             // Triangles re-enter their "just placed" rotation mode so the
@@ -96,10 +100,9 @@ public class BallInputController : MonoBehaviour
         ProcessNumberInput();
     }
 
-    private void OnMouseExit() => HandleUnhover();
-
     public void HandleUnhover()
     {
+        BallHoverDisplay.ClearHovered(ball);
         if (IsEditing) FinishEditing();
     }
 

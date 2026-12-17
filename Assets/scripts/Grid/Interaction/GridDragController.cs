@@ -346,9 +346,9 @@ public class GridDragController : MonoBehaviour
         ball.ClearPlacement();
         ball.SetGhost(true);
 
-        var sr = ball.GetComponentInChildren<SpriteRenderer>();
-        if (sr != null) sr.enabled = false;
-
+        // Keep the real ball renderers visible while dragging. The world-space
+        // sprite and TMP label then share the board camera's scale and position.
+        
         UpdateHighlighter();
     }
 
@@ -357,16 +357,8 @@ public class GridDragController : MonoBehaviour
         if (_isDragging && _groupBalls.Count > 0) { UpdateGroupDrag(); return; }
         if (_dragBall == null) return;
 
-        // 1. Update the UI ghost at the very top so it always follows the mouse,
-        // even when hovering over UI like bag buttons.
-        if (GhostUIRenderer.Instance != null && _dragBall != null)
-        {
-            var sr = _dragBall.GetComponentInChildren<SpriteRenderer>();
-            if (sr != null)
-            {
-                GhostUIRenderer.Instance.Show(sr.sprite, sr.color, Input.mousePosition);
-            }
-        }
+        // The dragged ball itself is the ghost. Keeping its SpriteRenderer and
+        // world-space TMP label together makes both follow the active board zoom.
 
         BoardContext targetCtx = null;
         FindBoardAtScreenPos(Input.mousePosition, out targetCtx);
@@ -1123,6 +1115,8 @@ public class GridDragController : MonoBehaviour
         layerIndex = 0;
 
         if (!FindBoardAtScreenPos(Input.mousePosition, out var ctx)) return false;
+        // Do not spawn into the cell beneath a visually displaced sprite.
+        if (FindBallUnderCursor(out _) != null) return false;
         if (ctx.Board == null) return false;
         if (!IsSpawnAllowedOn(ctx.Board)) return false;
 
@@ -1226,6 +1220,9 @@ public class GridDragController : MonoBehaviour
     public GridBall FindBallUnderCursor(out BoardContext context)
         => PointerQueries.FindBallUnderCursor(out context);
 
+    public GridBall FindEditableBallUnderCursor(out BoardContext context)
+        => PointerQueries.FindEditableBallUnderCursor(out context);
+
     public bool IsPointerOnDraggableAt(Vector2 screenPos)
     {
         if (_isDragging || IsDraggingRack) return true;
@@ -1234,33 +1231,9 @@ public class GridDragController : MonoBehaviour
         if (rack != null && rack.IsMouseOver(screenPos))
             return true;
 
-        foreach (var ctx in Boards)
-        {
-            if (ctx.UiRect != null)
-            {
-                if (!RectTransformUtility.RectangleContainsScreenPoint(ctx.UiRect, screenPos, null))
-                    continue;
-            }
-            else
-            {
-                if (ctx.Camera == null || !ctx.Camera.pixelRect.Contains(screenPos))
-                    continue;
-            }
-
-            Vector3 world = ScreenToWorldOnBoard(ctx, screenPos);
-            int mask = 1 << ctx.LayerIndex;
-            var hits = Physics2D.OverlapPointAll(world, mask);
-
-            foreach (var h in hits)
-            {
-                var gb = h.GetComponentInParent<GridBall>();
-                if (gb == null) continue;
-                if (gb == _dragBall) return true;
-                if (gb.IsPlaced && gb.Board == ctx.Board) return true;
-            }
-        }
-
-        return false;
+        // Use the same visible-sprite hit test as piece dragging, so the
+        // camera doesn't treat the transparent collider area as empty space.
+        return PointerQueries.FindBallUnderCursorAt(screenPos, out _) != null;
     }
 
     internal static BoardUndoHistory HistoryFor(GridBoardManager board)

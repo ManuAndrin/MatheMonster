@@ -34,7 +34,9 @@ public class MiniBoardWindow : MonoBehaviour
         Transform canvasTransform,
         int miniLayerIndex,
         int mainLayerIndex,
-        bool asBottomStrip = false)
+        bool asBottomStrip = false,
+        float cellSize = 1f,
+        float startingZoomCells = 10f)
     {
         // 1. RenderTexture — dimensions depend on layout.
         //    - Square panel: 512×512 gives cameraAspect = 1, matching a 400×400
@@ -54,11 +56,11 @@ public class MiniBoardWindow : MonoBehaviour
         var camGo = new GameObject("MiniBoardCamera");
         MiniCamera = camGo.AddComponent<Camera>();
         MiniCamera.orthographic = true;
-        // Vertical world span: 2 * orthoSize. 5f in the square panel shows
-        // 10 world units tall. 2.5f in the bottom strip shows 5 units
-        // tall, which at 1 cell per unit is ~5 rows — matching the brief's
-        // "~5 rows tall" with square cells.
-        MiniCamera.orthographicSize = asBottomStrip ? 2.5f : 5f;
+        // Match the main board's starting zoom in grid-cell units.
+        // Orthographic size is half the visible vertical world-space span.
+        float safeCellSize = Mathf.Max(0.0001f, cellSize);
+        MiniCamera.orthographicSize =
+            safeCellSize * Mathf.Max(1f, startingZoomCells) * 0.5f;
         MiniCamera.clearFlags = CameraClearFlags.SolidColor;
         MiniCamera.backgroundColor = new Color(0x3C / 255f, 0x31 / 255f, 0x45 / 255f, 1f); // #3C3145
         MiniCamera.targetTexture = rt;

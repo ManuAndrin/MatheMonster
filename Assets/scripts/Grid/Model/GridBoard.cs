@@ -8,7 +8,15 @@ using UnityEngine;
 /// </summary>
 public class GridBoard
 {
-    public const int CellSize = 1;   // world units per cell (used by callers)
+    // Shared world-space cell size. GameSceneSetup converts its pixel setting
+    // using the active camera's orthographic size and pixel height.
+    public static float CellSize { get; private set; } = 8.58f;
+
+    public static void SetCellSize(float worldUnits)
+    {
+        if (worldUnits > 0f && !float.IsNaN(worldUnits) && !float.IsInfinity(worldUnits))
+            CellSize = worldUnits;
+    }
 
     private readonly Dictionary<Vector2Int, BallNumber> _cells =
         new Dictionary<Vector2Int, BallNumber>();
