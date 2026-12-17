@@ -21,7 +21,7 @@
         public enum Facing { North = 0, East = 1, South = 2, West = 3 }
 
         private BallNumber _ball;
-        private BallShape _displayShape = BallShape.Number;
+        private BallShape _orientationShape = BallShape.Number;
 
         public bool IsActive { get; private set; }
         public Facing FacingDirection { get; private set; } = Facing.North;
