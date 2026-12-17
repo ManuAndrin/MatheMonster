@@ -118,12 +118,17 @@ public static class GridBallFactory
         string transformInfo = target == null
             ? "target=NULL"
             : "localScale=" + target.transform.localScale + "; lossyScale=" + target.transform.lossyScale;
-        string boundsInfo = renderer == null ? "SpriteRenderer=NULL" : "rendererBounds=" + renderer.bounds.size;
+        string rendererTransformInfo = renderer == null
+            ? "SpriteRenderer=NULL"
+            : "rendererLocalScale=" + renderer.transform.localScale +
+              "; rendererLossyScale=" + renderer.transform.lossyScale;
+        string boundsInfo = renderer == null ? "rendererBounds=NULL" : "rendererBounds=" + renderer.bounds.size;
         Debug.Log(
             "[BlankBallDiagnostics] " + stage + " source=" + spawnSource +
             "; prefab=" + (prefab != null ? prefab.name : "NULL") +
             "; instance=" + (instance != null ? instance.name : "not instantiated") +
-            "; sprite=" + spriteInfo + "; " + transformInfo + "; " + boundsInfo + "; " + factoryInfo,
+            "; sprite=" + spriteInfo + "; " + transformInfo + "; " + rendererTransformInfo +
+            "; " + boundsInfo + "; " + factoryInfo,
             target);
     }
 
