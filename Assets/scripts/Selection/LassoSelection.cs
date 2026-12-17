@@ -311,11 +311,10 @@ public class LassoSelection : MonoBehaviour
         {
             var go = new GameObject("Lasso Cell Outline");
             go.transform.SetParent(transform, false);
-            go.transform.position = board.CellToWorld(cell);
             go.layer = board.gameObject.layer;
 
             var lr = go.AddComponent<LineRenderer>();
-            lr.useWorldSpace = false;
+            lr.useWorldSpace = true;
             lr.loop = true;
             lr.positionCount = 4;
             lr.startWidth = OutlineWidth;
@@ -326,11 +325,15 @@ public class LassoSelection : MonoBehaviour
             lr.sortingOrder = 26;
             lr.numCapVertices = 2;
 
-            const float h = 0.5f;
-            lr.SetPosition(0, new Vector3(-h, -h, -0.05f));
-            lr.SetPosition(1, new Vector3(-h,  h, -0.05f));
-            lr.SetPosition(2, new Vector3( h,  h, -0.05f));
-            lr.SetPosition(3, new Vector3( h, -h, -0.05f));
+            // The selection is a logical grid-cell highlight, not a prefab
+            // outline. Use the same world-space cell dimensions as the grid.
+            Vector3 center = board.CellToWorld(cell);
+            float halfCell = GridBoard.CellSize * 0.5f;
+            float z = center.z - 0.05f;
+            lr.SetPosition(0, new Vector3(center.x - halfCell, center.y - halfCell, z));
+            lr.SetPosition(1, new Vector3(center.x - halfCell, center.y + halfCell, z));
+            lr.SetPosition(2, new Vector3(center.x + halfCell, center.y + halfCell, z));
+            lr.SetPosition(3, new Vector3(center.x + halfCell, center.y - halfCell, z));
 
             _outlines[cell] = lr;
         }
