@@ -475,7 +475,7 @@ public class BallNumber : MonoBehaviour
             "; inputMode=" + inputMode +
             "; displayedKey='" + (displayedKey ?? "<NULL>") + "'" +
             "; rawContent='" + (rawContent ?? "<NULL>") + "'" +
-            "; formattedContent='" + GetContentForAvailability() + "'" +
+            "; contentForAvailability='" + GetContentForAvailability() + "'" +
             "; isSolverOutput=" + isSolverOutput +
             "; sprite=" + currentSprite +
             (string.IsNullOrEmpty(extra) ? "" : "; " + extra),
