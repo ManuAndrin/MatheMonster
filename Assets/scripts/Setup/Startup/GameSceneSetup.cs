@@ -12,6 +12,11 @@ public class GameSceneSetup : MonoBehaviour
     public bool AutoStart = true;
 
     public float OrthoSize = 6f;
+
+    [Header("Grid Size")]
+    [Min(1f)]
+    [Tooltip("Full diameter of one grid cell / ball in screen pixels. Converted to world units using the main camera.")]
+    public float GridDiameterPixels = 931f;
     public const int MiniBoardLayerIndex = 22;
     public const int MainBoardLayerIndex = 23;
 
@@ -336,6 +341,17 @@ public class GameSceneSetup : MonoBehaviour
         return null;
     }
 
+    /// <summary>
+    /// Converts a screen-pixel measurement into world units for an orthographic camera.
+    /// Uses the camera's pixel height so the configured grid diameter matches its
+    /// on-screen size at the current resolution.
+    /// </summary>
+    private static float PixelsToWorldUnits(float pixels, Camera camera)
+    {
+        if (camera == null || camera.pixelHeight <= 0) return GridBoard.CellSize;
+        return pixels * (camera.orthographicSize * 2f / camera.pixelHeight);
+    }
+
     /// <summary>Creates only objects shared by every mode.</summary>
     private GameModeContext BuildCore()
     {
@@ -345,6 +361,7 @@ public class GameSceneSetup : MonoBehaviour
         var mainCamera = camGo.AddComponent<Camera>();
         mainCamera.orthographic = true;
         mainCamera.orthographicSize = OrthoSize;
+        GridBoard.SetCellSize(PixelsToWorldUnits(GridDiameterPixels, mainCamera));
         mainCamera.clearFlags = CameraClearFlags.SolidColor;
         mainCamera.backgroundColor = new Color(0x23 / 255f, 0x35 / 255f, 0x52 / 255f, 1f);
         camGo.transform.SetParent(transform, false);
