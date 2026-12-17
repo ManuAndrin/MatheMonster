@@ -33,6 +33,14 @@ public class GameSceneSetup : MonoBehaviour
     [Tooltip("How long, in seconds, the glow takes to fade out after the pointer leaves a cell.")]
     public float GlowFadeDurationSeconds = 0.4f;
 
+    [Min(0.1f)]
+    [Tooltip("How far, in grid cells, each glow source fades outward from its center. Independent of Glow Radius.")]
+    public float GlowFadeDistanceCells = 2f;
+
+    [Header("Temporary Diagnostics")]
+    [Tooltip("Logs blank-ball spawning, prefab sprite/scale, and sprite resolution details to the Console.")]
+    public bool EnableBallSpawnDiagnostics = true;
+
     [Header("Grid Size")]
     [Min(1f)]
     [Tooltip("Full diameter of the ball sprite in source-image pixels. The grid cell is sized to match this diameter.")]
@@ -381,6 +389,8 @@ public class GameSceneSetup : MonoBehaviour
     /// <summary>Creates only objects shared by every mode.</summary>
     private GameModeContext BuildCore()
     {
+        GridBallFactory.DiagnosticsEnabled = EnableBallSpawnDiagnostics;
+
         // ---- Main camera ----
         var camGo = new GameObject("MainCamera");
         camGo.transform.position = new Vector3(0f, 0f, -10f);
@@ -503,6 +513,7 @@ public class GameSceneSetup : MonoBehaviour
         {
             if (renderer == null) continue;
             renderer.GlowRadiusCells = Mathf.Max(0, GlowRadiusCells);
+            renderer.GlowFadeDistanceCells = Mathf.Max(0.1f, GlowFadeDistanceCells);
             // GridRenderer fades intensity linearly from 1 to 0.
             renderer.GlowFadeSpeed = 1f / fadeDuration;
             selectionColor = renderer.GlowColor;
