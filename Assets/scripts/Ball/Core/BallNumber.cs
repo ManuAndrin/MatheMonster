@@ -16,8 +16,7 @@ public class BallNumber : MonoBehaviour
     private BallInputController inputController;
     private DirectionalOperator directionalOperator;
 
-    private SpriteRenderer _spriteRenderer;
-    private int _lastBlankDiagnosticSpriteId = int.MinValue;
+    private BallVisual ballVisual;
 
     private int ballNumber;
     private char ballVariable;
@@ -102,7 +101,8 @@ public class BallNumber : MonoBehaviour
         if (directionalOperator == null)
             directionalOperator = gameObject.AddComponent<DirectionalOperator>();
 
-        _spriteRenderer = GetComponentInChildren<SpriteRenderer>();
+        ballVisual = GetComponent<BallVisual>();
+        if (ballVisual == null) ballVisual = gameObject.AddComponent<BallVisual>();
         RefreshDisplay();
     }
 
@@ -113,8 +113,7 @@ public class BallNumber : MonoBehaviour
 
     private void Start()
     {
-        // Second pass once BallSpriteFactory and DirectionalOperator have
-        // definitely run their Awake (their order vs ours is unspecified).
+        // Second pass once the shared sprite factory has initialized.
         RefreshDisplay();
     }
 
@@ -296,60 +295,9 @@ public class BallNumber : MonoBehaviour
     {
         if (appearance == null) return;
 
-        if (_spriteRenderer == null)
-        _spriteRenderer = GetComponentInChildren<SpriteRenderer>();
-
-        string rawContent = inputMode == BallInputMode.DisplayKey
+string rawContent = inputMode == BallInputMode.DisplayKey
             ? displayedKey
-            : FormatNumber();
-
-        bool logDisplayDiagnostics = GridBallFactory.DiagnosticsEnabled &&
-                                     GetComponent<GridBall>() != null;
-        if (logDisplayDiagnostics)
-            LogDisplayDiagnostic("START", rawContent);
-
-        // Resolve the sprite from the current content every time the display
-        // refreshes. This includes empty balls created from the grid and balls
-        // whose text has just been cleared.
-        if (_spriteRenderer != null && BallSpriteFactory.Instance != null)
-        {
-            bool isBlank = string.IsNullOrWhiteSpace(rawContent);
-            BallShape shape = isBlank ? BallShape.Text : BallShapes.ShapeOf(rawContent);
-            Sprite previousSprite = _spriteRenderer.sprite;
-            Sprite resolvedSprite = BallSpriteFactory.Instance.ResolveSprite(
-                this, rawContent, shape, isBlank);
-
-            if (logDisplayDiagnostics)
-                LogDisplayDiagnostic("BEFORE SPRITE ASSIGNMENT", rawContent,
-                    "resolved=" + (resolvedSprite != null ? resolvedSprite.name : "NULL"));
-
-            if (resolvedSprite != null)
-                _spriteRenderer.sprite = resolvedSprite;
-
-            if (logDisplayDiagnostics)
-                LogDisplayDiagnostic("AFTER SPRITE ASSIGNMENT", rawContent,
-                    "resolved=" + (resolvedSprite != null ? resolvedSprite.name : "NULL"));
-
-            if (isBlank && GridBallFactory.DiagnosticsEnabled && _spriteRenderer != null)
-            {
-                int resolvedId = resolvedSprite != null ? resolvedSprite.GetInstanceID() : 0;
-                if (_lastBlankDiagnosticSpriteId != resolvedId || previousSprite != resolvedSprite)
-                {
-                    Debug.Log(
-                        "[BlankBallDiagnostics] BallNumber.RefreshDisplay on '" + name +
-                        "' id=" + GetInstanceID() +
-                        "; previous=" + (previousSprite != null ? previousSprite.name : "NULL") +
-                        "; resolved=" + (resolvedSprite != null ? resolvedSprite.name : "NULL") +
-                        "; rendererNow=" + (_spriteRenderer.sprite != null ? _spriteRenderer.sprite.name : "NULL") +
-                        "; localScale=" + transform.localScale + "; lossyScale=" + transform.lossyScale +
-                        "; bounds=" + _spriteRenderer.bounds.size,
-                        this);
-                    _lastBlankDiagnosticSpriteId = resolvedId;
-                }
-            }
-        }
-
-        // ---- Content string for label ----
+            : FormatNu     // ---- Content string for label ----
         string content = rawContent;
 
         if (inputMode == BallInputMode.DisplayKey && !isSolverOutput &&
@@ -366,6 +314,11 @@ public class BallNumber : MonoBehaviour
         bool modeInvalid = !IsModeContentValid;
         BallClassification interpretation = Interpretation;
         bool isTextBall = interpretation.Category == BallCategory.Text;
+
+        // Sprite selection and assignment are owned by BallVisual.
+        if (ballVisual == null)
+            ballVisual = GetComponent<BallVisual>() ?? gameObject.AddComponent<BallVisual>();
+        ballVisual.RefreshDisplay(this);
         bool isSquareFunctional = !modeInvalid &&
                                   interpretation.Category == BallCategory.FunctionalBalls &&
                                   IsSquareFunctionalSubcategory(interpretation.Subcategory);
@@ -458,29 +411,7 @@ public class BallNumber : MonoBehaviour
         appearance.SetColorLocked(isLocked || isBag || isMonster);
         RefreshModeValidity();
 
-        if (logDisplayDiagnostics)
-            LogDisplayDiagnostic("END", rawContent);
-    }
-
-    private void LogDisplayDiagnostic(string phase, string rawContent, string extra = "")
-    {
-        Sprite current = _spriteRenderer != null ? _spriteRenderer.sprite : null;
-        string currentSprite = current == null
-            ? "NULL"
-            : current.name + " rect=" + current.rect.width.ToString("0.#") + "x" +
-              current.rect.height.ToString("0.#") + " PPU=" + current.pixelsPerUnit.ToString("0.#");
-        Debug.Log(
-            "[BallDisplayDiagnostics] phase=" + phase +
-            "; ball=" + name + " id=" + GetInstanceID() +
-            "; inputMode=" + inputMode +
-            "; displayedKey='" + (displayedKey ?? "<NULL>") + "'" +
-            "; rawContent='" + (rawContent ?? "<NULL>") + "'" +
-            "; contentForAvailability='" + GetContentForAvailability() + "'" +
-            "; isSolverOutput=" + isSolverOutput +
-            "; sprite=" + currentSprite +
-            (string.IsNullOrEmpty(extra) ? "" : "; " + extra),
-            this);
-    }
+}
 
     public void FinishEditing()
     {
