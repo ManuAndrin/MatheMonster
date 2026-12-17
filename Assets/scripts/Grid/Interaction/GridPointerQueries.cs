@@ -59,37 +59,70 @@ internal sealed class GridPointerQueries
         out GridDragController.BoardContext context, bool includeOccupiedCellFallback)
     {
         context = null;
-        if (!FindBoardAtScreenPos(Input.mousePosition, out var boardContext))
+        if (!FindBoardAtScreenPos(Input.mousePosition, out var boardContext) ||
+            boardContext.Board == null)
             return null;
 
         Vector3 world = controller.ScreenToWorldOnBoard(
             boardContext, Input.mousePosition);
-        int mask = 1 << boardContext.LayerIndex;
-        var hits = Physics2D.OverlapPointAll(world, mask);
 
-        // A ball sprite is the highest-priority target, even when it has
-        // visually drifted away from the cell it occupies.
-        foreach (var hit in hits)
+        // Pick against the visible SpriteRenderer bounds rather than the
+        // prefab's collider. This keeps grabbing consistent with what the
+        // player can actually see, even when the collider is much smaller.
+        GridBall bestBall = null;
+        int bestSortingOrder = int.MinValue;
+        float bestDistance = float.PositiveInfinity;
+
+        foreach (var entry in boardContext.Board.Board.AllCells)
         {
-            var gridBall = hit.GetComponentInParent<GridBall>();
-            if (gridBall != null && gridBall.IsPlaced &&
-                gridBall.Board == boardContext.Board)
+            BallNumber occupant = entry.Value;
+            if (occupant == null) continue;
+
+            var gridBall = occupant.GetComponent<GridBall>();
+            if (gridBall == null || !gridBall.IsPlaced ||
+                gridBall.Board != boardContext.Board)
+                continue;
+
+            var renderers = occupant.GetComponentsInChildren<SpriteRenderer>();
+            foreach (var spriteRenderer in renderers)
             {
-                context = boardContext;
-                return gridBall;
+                if (spriteRenderer == null || !spriteRenderer.enabled ||
+                    spriteRenderer.sprite == null)
+                    continue;
+
+                Bounds bounds = spriteRenderer.bounds;
+                Vector3 point = new Vector3(world.x, world.y, bounds.center.z);
+                if (!bounds.Contains(point))
+                    continue;
+
+                int sortingOrder = spriteRenderer.sortingOrder;
+                float distance = ((Vector2)bounds.center - (Vector2)world).sqrMagnitude;
+                if (sortingOrder > bestSortingOrder ||
+                    (sortingOrder == bestSortingOrder && distance < bestDistance))
+                {
+                    bestBall = gridBall;
+                    bestSortingOrder = sortingOrder;
+                    bestDistance = distance;
+                }
             }
+        }
+
+        if (bestBall != null)
+        {
+            context = boardContext;
+            return bestBall;
         }
 
         if (!includeOccupiedCellFallback)
             return null;
 
-        // Editing can fall back to the ball registered in the occupied cell.
-        // Dragging keeps using sprite hits only.
+        // Editing can still fall back to the ball registered in the logical
+        // cell. Dragging intentionally requires a hit on the visible sprite.
         Vector2Int cell = boardContext.Board.WorldToCell(world);
-        BallNumber occupant = boardContext.Board.GetOrNull(cell);
-        if (occupant != null)
+        BallNumber cellOccupant = boardContext.Board.GetOrNull(cell);
+        if (cellOccupant != null)
         {
-            var gridBall = occupant.GetComponent<GridBall>();
+            var gridBall = cellOccupant.GetComponent<GridBall>();
             if (gridBall != null && gridBall.IsPlaced &&
                 gridBall.Board == boardContext.Board)
             {
@@ -97,6 +130,6 @@ internal sealed class GridPointerQueries
                 return gridBall;
             }
         }
+
         return null;
-    }
-}
+    }}
