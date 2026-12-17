@@ -483,6 +483,7 @@ public class GameSceneSetup : MonoBehaviour
             MainBoard = mainBoard,
             DragController = dragController,
             MainCamera = mainCamera,
+            StartingZoomCells = StartingZoomCells,
             CameraController = cameraController,
             Highlighter = highlighter,
             WorldRoot = null, // Assigned to the loaded additive mode-scene root.
