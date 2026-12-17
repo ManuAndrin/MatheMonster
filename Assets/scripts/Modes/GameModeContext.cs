@@ -11,6 +11,7 @@ public sealed class GameModeContext
     public GridBoardManager MainBoard;
     public GridDragController DragController;
     public Camera MainCamera;
+    public float StartingZoomCells;
     public BoardCameraController CameraController;
     public GridCellHighlighter Highlighter;
     // Mode-scene roots (owned by the currently loaded additive mode scene).
