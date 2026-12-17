@@ -59,9 +59,26 @@ internal sealed class GridPointerQueries
         int mask = 1 << boardContext.LayerIndex;
         var hits = Physics2D.OverlapPointAll(world, mask);
 
+        // A ball sprite is the highest-priority target, even when it has
+        // visually drifted away from the cell it occupies.
         foreach (var hit in hits)
         {
             var gridBall = hit.GetComponentInParent<GridBall>();
+            if (gridBall != null && gridBall.IsPlaced &&
+                gridBall.Board == boardContext.Board)
+            {
+                context = boardContext;
+                return gridBall;
+            }
+        }
+
+        // If the pointer is not over a collider, fall back to the ball
+        // registered in the grid cell beneath the pointer.
+        Vector2Int cell = boardContext.Board.WorldToCell(world);
+        BallNumber occupant = boardContext.Board.GetOrNull(cell);
+        if (occupant != null)
+        {
+            var gridBall = occupant.GetComponent<GridBall>();
             if (gridBall != null && gridBall.IsPlaced &&
                 gridBall.Board == boardContext.Board)
             {
