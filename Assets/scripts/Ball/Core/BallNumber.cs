@@ -464,9 +464,11 @@ public class BallNumber : MonoBehaviour
 
     private void LogDisplayDiagnostic(string phase, string rawContent, string extra = "")
     {
-        string currentSprite = _spriteRenderer != null && _spriteRenderer.sprite != null
-            ? _spriteRenderer.sprite.name
-            : "NULL";
+        Sprite current = _spriteRenderer != null ? _spriteRenderer.sprite : null;
+        string currentSprite = current == null
+            ? "NULL"
+            : current.name + " rect=" + current.rect.width.ToString("0.#") + "x" +
+              current.rect.height.ToString("0.#") + " PPU=" + current.pixelsPerUnit.ToString("0.#");
         Debug.Log(
             "[BallDisplayDiagnostics] phase=" + phase +
             "; ball=" + name + " id=" + GetInstanceID() +
