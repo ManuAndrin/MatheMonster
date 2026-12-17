@@ -1,9 +1,9 @@
     using UnityEngine;
 
     /// <summary>
-    /// Directional operator behaviour. Attached to every grid ball. When the
-    /// ball's content is -, / or ^, IsActive is true and the sprite is swapped
-    /// to a triangle; otherwise IsActive is false and the sprite is a circle.
+    /// Directional operator behaviour. When the ball's content is -, / or ^,
+    /// IsActive is true and the ball uses directional connection and rotation
+    /// behaviour. Sprite selection is owned separately by BallVisual.
     ///
     /// On a grid the triangle points N/E/S/W:
     ///   - Its flat side (base) faces the INPUT operand.
