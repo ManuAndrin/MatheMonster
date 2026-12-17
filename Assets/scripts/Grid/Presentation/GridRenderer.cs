@@ -22,12 +22,17 @@ public class GridRenderer : MonoBehaviour
     [Header("Range")]
     [Tooltip("Padding in cells beyond the visible area.")]
     public int ExtraCellsAroundView = 2;
+    [Tooltip("Minimum visible thickness of normal grid lines, in screen pixels.")]
+    [Min(0.1f)] public float MinimumLineWidthPixels = 1.25f;
 
     [Header("Hover Glow")]
     [Tooltip("Color of the grid edges illuminated by the pointer.")]
     public Color GlowColor = new Color(0.45f, 0.82f, 1f, 0.9f);
     [Min(0.01f)] public float GlowLineWidth = 0.075f;
-    [Min(1)] public int GlowRadiusCells = 3;
+    [Tooltip("Minimum visible thickness of hover glow lines, in screen pixels.")]
+    [Min(0.1f)] public float MinimumGlowLineWidthPixels = 2f;
+    [Tooltip("How many cells around the pointer receive glow. Set to 0 to illuminate only the hovered cell.")]
+    [Min(0)] public int GlowRadiusCells = 1;
     [Tooltip("How quickly previous hover positions fade away.")]
     [Min(0.01f)] public float GlowFadeSpeed = 0.75f;
 
@@ -93,6 +98,7 @@ public class GridRenderer : MonoBehaviour
             Rebuild(minX, maxX, minY, maxY);
         }
 
+        UpdateLineWidths();
         UpdateHoverGlow();
     }
 
@@ -149,7 +155,7 @@ public class GridRenderer : MonoBehaviour
         // Add a soft radial falloff around the cell currently under the pointer.
         if (TryGetPointerCell(out Vector2Int hoveredCell))
         {
-            int radius = Mathf.Max(1, GlowRadiusCells);
+            int radius = Mathf.Max(0, GlowRadiusCells);
             for (int y = -radius; y <= radius; y++)
             {
                 for (int x = -radius; x <= radius; x++)
@@ -217,6 +223,7 @@ public class GridRenderer : MonoBehaviour
 
         int used = 0;
         float cellSize = GridBoard.CellSize;
+        float glowWidth = GetMinimumWorldWidth(GlowLineWidth, MinimumGlowLineWidthPixels);
 
         foreach (var entry in _edgeIntensities)
         {
@@ -246,8 +253,8 @@ public class GridRenderer : MonoBehaviour
             color.a *= entry.Value;
             line.startColor = color;
             line.endColor = color;
-            line.startWidth = GlowLineWidth;
-            line.endWidth = GlowLineWidth;
+            line.startWidth = glowWidth;
+            line.endWidth = glowWidth;
         }
 
         for (int i = used; i < _glowPool.Count; i++)
@@ -258,6 +265,27 @@ public class GridRenderer : MonoBehaviour
     {
         if (!_edgeIntensities.TryGetValue(edge, out float current) || intensity > current)
             _edgeIntensities[edge] = intensity;
+    }
+
+    private void UpdateLineWidths()
+    {
+        float baseWidth = GetMinimumWorldWidth(LineWidth, MinimumLineWidthPixels);
+        foreach (var line in _pool)
+        {
+            if (line == null) continue;
+            line.startWidth = baseWidth;
+            line.endWidth = baseWidth;
+        }
+    }
+
+    private float GetMinimumWorldWidth(float requestedWidth, float minimumPixels)
+    {
+        int pixelHeight = TargetCamera.targetTexture != null
+            ? TargetCamera.targetTexture.height
+            : TargetCamera.pixelHeight;
+        if (pixelHeight <= 0) pixelHeight = Screen.height;
+        float worldUnitsPerPixel = (TargetCamera.orthographicSize * 2f) / Mathf.Max(1, pixelHeight);
+        return Mathf.Max(requestedWidth, worldUnitsPerPixel * minimumPixels);
     }
 
     private LineRenderer GetOrCreateBaseLine(int index, string label)
