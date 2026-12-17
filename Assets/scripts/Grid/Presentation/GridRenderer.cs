@@ -33,6 +33,8 @@ public class GridRenderer : MonoBehaviour
     [Min(0.1f)] public float MinimumGlowLineWidthPixels = 2f;
     [Tooltip("How many cells around the pointer receive glow. Set to 0 to illuminate only the hovered cell.")]
     [Min(0)] public int GlowRadiusCells = 1;
+    [Tooltip("Distance in grid cells over which each glow source fades outward. Independent of the active glow radius.")]
+    [Min(0.1f)] public float GlowFadeDistanceCells = 2f;
     [Tooltip("How quickly the glow turns off after the pointer leaves. Higher values fade faster (intensity per second).")]
     [Min(0.01f)] public float GlowFadeSpeed = 2.5f;
     [Tooltip("Number of short pieces used to create a smooth brightness gradient along each grid edge.")]
@@ -212,11 +214,10 @@ public class GridRenderer : MonoBehaviour
 
         float cellSize = GridBoard.CellSize;
         int segments = Mathf.Clamp(GlowSegmentsPerEdge, 4, 24);
-        int radius = Mathf.Max(0, GlowRadiusCells);
-        // Include the hovered cell's own edges, then let the brightness
-        // smoothly fall across the neighboring cell(s).
-        float falloffDistance = radius + 1f;
-        int extent = radius + 1;
+        float falloffDistance = Mathf.Max(0.1f, GlowFadeDistanceCells);
+        // Include every cell whose edge segments can fall within the configured
+        // fade distance. This is independent of how many glow sources are active.
+        int extent = Mathf.CeilToInt(falloffDistance + 0.5f);
 
         // Each source is a hovered cell position that is still fading out.
         // Evaluate brightness at many points along nearby grid edges instead
