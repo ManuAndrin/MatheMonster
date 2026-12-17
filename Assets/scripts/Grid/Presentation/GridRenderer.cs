@@ -247,8 +247,8 @@ public class GridRenderer : MonoBehaviour
                         float edgeBottom = (cellY - 0.5f) * cellSize;
                         float edgeTop = (cellY + 0.5f) * cellSize;
                         float rightY = Mathf.Lerp(edgeBottom, edgeTop, tm);
-                        float rightDistance = Vector2.Distance(
-                            sourceCenter, new Vector2(rightX, rightY)) / cellSize;
+                        float rightDistance = DistanceToNearestCellCorner(
+                            new Vector2(rightX, rightY), sourceCenter, cellSize) / cellSize;
                         float rightStrength = GetGlowFalloff(rightDistance, falloffDistance) * source.Value;
                         if (rightStrength > 0.005f)
                         {
@@ -259,8 +259,8 @@ public class GridRenderer : MonoBehaviour
                         float edgeLeft = (cellX - 0.5f) * cellSize;
                         float edgeRight = (cellX + 0.5f) * cellSize;
                         float topX = Mathf.Lerp(edgeLeft, edgeRight, tm);
-                        float topDistance = Vector2.Distance(
-                            sourceCenter, new Vector2(topX, topY)) / cellSize;
+                        float topDistance = DistanceToNearestCellCorner(
+                            new Vector2(topX, topY), sourceCenter, cellSize) / cellSize;
                         float topStrength = GetGlowFalloff(topDistance, falloffDistance) * source.Value;
                         if (topStrength > 0.005f)
                         {
@@ -313,6 +313,28 @@ public class GridRenderer : MonoBehaviour
 
         for (int i = used; i < _glowPool.Count; i++)
             if (_glowPool[i] != null) _glowPool[i].enabled = false;
+    }
+
+    // Measure from the four corners of the source cell, not its center.
+    // This makes the glow strongest where grid edges meet the hovered cell's
+    // corners instead of creating an unwanted brightness peak at each edge's midpoint.
+    private static float DistanceToNearestCellCorner(Vector2 point, Vector2 cellCenter, float cellSize)
+    {
+        float halfCell = cellSize * 0.5f;
+        float nearestSquared = float.MaxValue;
+
+        for (int x = -1; x <= 1; x += 2)
+        {
+            for (int y = -1; y <= 1; y += 2)
+            {
+                Vector2 corner = cellCenter + new Vector2(x * halfCell, y * halfCell);
+                float distanceSquared = (point - corner).sqrMagnitude;
+                if (distanceSquared < nearestSquared)
+                    nearestSquared = distanceSquared;
+            }
+        }
+
+        return Mathf.Sqrt(nearestSquared);
     }
 
     private static float GetGlowFalloff(float distanceInCells, float falloffDistance)
