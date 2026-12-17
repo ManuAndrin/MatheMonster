@@ -1,7 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
-using UnityEngine.Serialization;
 using System.Collections;
 using System.Collections.Generic;
 
@@ -16,7 +15,6 @@ public class GameSceneSetup : MonoBehaviour
 
     [Header("Grid Size")]
     [Min(1f)]
-    [FormerlySerializedAs("GridDiameterPixels")]
     [Tooltip("Full diameter of the ball sprite in source-image pixels. The grid cell is sized to match this diameter.")]
     public float GridCellDiameterPixels = 1862f;
 
