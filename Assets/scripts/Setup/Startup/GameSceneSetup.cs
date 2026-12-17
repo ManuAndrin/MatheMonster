@@ -35,13 +35,9 @@ public class GameSceneSetup : MonoBehaviour
 
     [Min(0.1f)]
     [Tooltip("How far, in grid cells, each glow source fades outward from its center. Independent of Glow Radius.")]
-    public float GlowFadeDistanceCells = 2f;
+    public float GlowFadeDistanceCells = 1.5f;
 
-    [Header("Temporary Diagnostics")]
-    [Tooltip("Logs blank-ball spawning, prefab sprite/scale, and sprite resolution details to the Console.")]
-    public bool EnableBallSpawnDiagnostics = true;
-
-    [Header("Grid Size")]
+[Header("Grid Size")]
     [Min(1f)]
     [Tooltip("Full diameter of the ball sprite in source-image pixels. The grid cell is sized to match this diameter.")]
     public float GridCellDiameterPixels = 1862f;
@@ -389,8 +385,6 @@ public class GameSceneSetup : MonoBehaviour
     /// <summary>Creates only objects shared by every mode.</summary>
     private GameModeContext BuildCore()
     {
-        GridBallFactory.DiagnosticsEnabled = EnableBallSpawnDiagnostics;
-
         // ---- Main camera ----
         var camGo = new GameObject("MainCamera");
         camGo.transform.position = new Vector3(0f, 0f, -10f);
