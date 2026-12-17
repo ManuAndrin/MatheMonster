@@ -1239,33 +1239,9 @@ public class GridDragController : MonoBehaviour
         if (rack != null && rack.IsMouseOver(screenPos))
             return true;
 
-        foreach (var ctx in Boards)
-        {
-            if (ctx.UiRect != null)
-            {
-                if (!RectTransformUtility.RectangleContainsScreenPoint(ctx.UiRect, screenPos, null))
-                    continue;
-            }
-            else
-            {
-                if (ctx.Camera == null || !ctx.Camera.pixelRect.Contains(screenPos))
-                    continue;
-            }
-
-            Vector3 world = ScreenToWorldOnBoard(ctx, screenPos);
-            int mask = 1 << ctx.LayerIndex;
-            var hits = Physics2D.OverlapPointAll(world, mask);
-
-            foreach (var h in hits)
-            {
-                var gb = h.GetComponentInParent<GridBall>();
-                if (gb == null) continue;
-                if (gb == _dragBall) return true;
-                if (gb.IsPlaced && gb.Board == ctx.Board) return true;
-            }
-        }
-
-        return false;
+        // Use the same visible-sprite hit test as piece dragging, so the
+        // camera doesn't treat the transparent collider area as empty space.
+        return PointerQueries.FindBallUnderCursorAt(screenPos, out _) != null;
     }
 
     internal static BoardUndoHistory HistoryFor(GridBoardManager board)
