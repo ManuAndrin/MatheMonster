@@ -302,6 +302,19 @@ public class BallNumber : MonoBehaviour
             ? displayedKey
             : FormatNumber();
 
+        // Resolve the sprite from the current content every time the display
+        // refreshes. This includes empty balls created from the grid and balls
+        // whose text has just been cleared.
+        if (_spriteRenderer != null && BallSpriteFactory.Instance != null)
+        {
+            bool isBlank = string.IsNullOrWhiteSpace(rawContent);
+            BallShape shape = isBlank ? BallShape.Text : BallShapes.ShapeOf(rawContent);
+            Sprite resolvedSprite = BallSpriteFactory.Instance.ResolveSprite(
+                this, rawContent, shape, isBlank);
+            if (resolvedSprite != null)
+                _spriteRenderer.sprite = resolvedSprite;
+        }
+
         // ---- Content string for label ----
         string content = rawContent;
 
