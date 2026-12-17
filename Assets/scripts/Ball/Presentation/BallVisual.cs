@@ -22,7 +22,11 @@ public sealed class BallVisual : MonoBehaviour
     /// Solver output is classified from its displayed result without changing
     /// the ball's internal math content.
     /// </summary>
-    public void RefreshDisplay(BallNumber owner = null)
+    public void RefreshDisplay(
+        BallNumber owner,
+        string displayedContent,
+        bool isTextBall,
+        bool isSolverOutput)
     {
         if (owner != null)
             ball = owner;
@@ -38,15 +42,11 @@ public sealed class BallVisual : MonoBehaviour
         if (factory == null)
             return;
 
-        string content = ball.IsSolverOutput
-            ? ball.GetSolverOutputDisplayContent()
-            : ball.GetMathContent();
-        content = (content ?? string.Empty).Trim();
-
+        string content = (displayedContent ?? string.Empty).Trim();
         bool isBlank = string.IsNullOrWhiteSpace(content);
-        BallShape shape = ball.IsSolverOutput
+        BallShape shape = isSolverOutput
             ? BallShapes.ShapeOf(content)
-            : (isBlank || ball.IsTextBall
+            : (isBlank || isTextBall
                 ? BallShape.Text
                 : BallShapes.ShapeOf(content));
 
