@@ -40,8 +40,6 @@ public class BallInputController : MonoBehaviour
         else ProcessNumberInput();
     }
 
-    private void OnMouseOver() => HandleHover();
-
     private void OnDisable()
     {
         BallHoverDisplay.ClearHovered(ball);
@@ -101,8 +99,6 @@ public class BallInputController : MonoBehaviour
         BeginEditing();
         ProcessNumberInput();
     }
-
-    private void OnMouseExit() => HandleUnhover();
 
     public void HandleUnhover()
     {
