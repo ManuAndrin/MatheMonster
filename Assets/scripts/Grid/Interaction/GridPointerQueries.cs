@@ -49,22 +49,27 @@ internal sealed class GridPointerQueries
 
     internal GridBall FindBallUnderCursor(
         out GridDragController.BoardContext context)
-        => FindBallUnderCursorInternal(out context, false);
+        => FindBallUnderCursorAt(Input.mousePosition, out context);
+
+    internal GridBall FindBallUnderCursorAt(
+        Vector2 screenPos, out GridDragController.BoardContext context)
+        => FindBallUnderCursorInternal(screenPos, out context, false);
 
     internal GridBall FindEditableBallUnderCursor(
         out GridDragController.BoardContext context)
-        => FindBallUnderCursorInternal(out context, true);
+        => FindBallUnderCursorInternal(Input.mousePosition, out context, true);
 
     private GridBall FindBallUnderCursorInternal(
-        out GridDragController.BoardContext context, bool includeOccupiedCellFallback)
+        Vector2 screenPos, out GridDragController.BoardContext context,
+        bool includeOccupiedCellFallback)
     {
         context = null;
-        if (!FindBoardAtScreenPos(Input.mousePosition, out var boardContext) ||
+        if (!FindBoardAtScreenPos(screenPos, out var boardContext) ||
             boardContext.Board == null)
             return null;
 
         Vector3 world = controller.ScreenToWorldOnBoard(
-            boardContext, Input.mousePosition);
+            boardContext, screenPos);
 
         // Pick against the visible SpriteRenderer bounds rather than the
         // prefab's collider. This keeps grabbing consistent with what the
@@ -132,4 +137,5 @@ internal sealed class GridPointerQueries
         }
 
         return null;
-    }}
+    }
+}
