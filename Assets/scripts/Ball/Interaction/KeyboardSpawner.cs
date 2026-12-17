@@ -40,7 +40,7 @@ public class KeyboardSpawner : MonoBehaviour
             var h = spaceBoard.GetComponent<BoardUndoHistory>();
             h?.BeginAction();
             GridBallFactory.SpawnBall(spaceBoard, spaceCell, "", false,
-                _dragController.transform, spaceLayer);
+                _dragController.transform, spaceLayer, spawnSource: "Space key");
             h?.Commit();
             return;
         }
@@ -63,7 +63,8 @@ public class KeyboardSpawner : MonoBehaviour
     var go = GridBallFactory.SpawnBall(
         board, cell, "", false,
         _dragController.transform,
-        layerIndex);
+        layerIndex,
+        spawnSource: "typed key");
     if (go == null) return;
 
     var bn = go.GetComponent<BallNumber>();
