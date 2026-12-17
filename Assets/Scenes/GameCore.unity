@@ -149,7 +149,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   AutoStart: 1
-  OrthoSize: 6
+  ZoomInLimitCells: 5
+  StartingZoomCells: 10
+  ZoomOutLimitCells: 50
+  GlowRadiusCells: 0
+  GlowFadeDurationSeconds: 0.4
+  GlowFadeDistanceCells: 1
+  GridCellDiameterPixels: 1862
+  SpritePixelsPerUnit: 200
   BallPrefab: {fileID: 6005341120026019417, guid: e17b6b458e13e244a8d5a4917e04947e, type: 3}
   NumberSprite: {fileID: -7105913188517789750, guid: 37397638a8968504e9b69cea384d675d, type: 3}
   EmptyTextSprite: {fileID: -6717645960703810342, guid: e407e17cf62a6214a9c1726e2c3bb37e, type: 3}
