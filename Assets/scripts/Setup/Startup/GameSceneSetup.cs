@@ -11,7 +11,18 @@ public class GameSceneSetup : MonoBehaviour
              "menu for a special case.")]
     public bool AutoStart = true;
 
-    public float OrthoSize = 6f;
+    [Header("Camera Zoom (Grid Cells)")]
+    [Min(1f)]
+    [Tooltip("Smallest vertical view, measured in grid cells.")]
+    public float ZoomInLimitCells = 5f;
+
+    [Min(1f)]
+    [Tooltip("Initial vertical view, measured in grid cells.")]
+    public float StartingZoomCells = 10f;
+
+    [Min(1f)]
+    [Tooltip("Largest vertical view, measured in grid cells.")]
+    public float ZoomOutLimitCells = 50f;
 
     [Header("Grid Size")]
     [Min(1f)]
@@ -364,7 +375,6 @@ public class GameSceneSetup : MonoBehaviour
         camGo.transform.position = new Vector3(0f, 0f, -10f);
         var mainCamera = camGo.AddComponent<Camera>();
         mainCamera.orthographic = true;
-        mainCamera.orthographicSize = OrthoSize;
         GridBoard.SetCellSize(SpritePixelsToWorldUnits(GridCellDiameterPixels));
         mainCamera.clearFlags = CameraClearFlags.SolidColor;
         mainCamera.backgroundColor = new Color(0x23 / 255f, 0x35 / 255f, 0x52 / 255f, 1f);
@@ -372,6 +382,11 @@ public class GameSceneSetup : MonoBehaviour
         mainCamera.cullingMask = 1 << MainBoardLayerIndex;
         camGo.tag = "MainCamera";
         var cameraController = camGo.AddComponent<BoardCameraController>();
+        cameraController.ConfigureZoom(
+            GridBoard.CellSize,
+            ZoomInLimitCells,
+            StartingZoomCells,
+            ZoomOutLimitCells);
 
         // ---- Main board and its renderers ----
         var boardGo = new GameObject("MainBoard");

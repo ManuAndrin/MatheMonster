@@ -2,9 +2,9 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Draws a subtle grid of lines for a board. Infinite: only draws cells
-/// visible to the target camera, so the cost is bounded by screen area.
-/// Attach to the same GameObject as GridBoardManager or anywhere convenient.
+/// Draws the grid plus a soft, fading hover glow around the cell under the
+/// pointer. The glow is made from short edge segments so it can fall off
+/// across nearby cells and linger briefly behind a moving pointer.
 /// </summary>
 [RequireComponent(typeof(GridBoardManager))]
 public class GridRenderer : MonoBehaviour
@@ -16,25 +16,42 @@ public class GridRenderer : MonoBehaviour
     [Header("Appearance")]
     public Color LineColor = new Color(0.28f, 0.32f, 0.38f, 0.35f);
     public float LineWidth = 0.02f;
-    public int SortingOrder = -100;   // behind everything else
+    public int SortingOrder = -100;
     public string SortingLayer = "Default";
 
     [Header("Range")]
-    [Tooltip("Padding in cells beyond the visible area. Small number keeps the pool small.")]
+    [Tooltip("Padding in cells beyond the visible area.")]
     public int ExtraCellsAroundView = 2;
+
+    [Header("Hover Glow")]
+    [Tooltip("Color of the grid edges illuminated by the pointer.")]
+    public Color GlowColor = new Color(0.45f, 0.82f, 1f, 0.9f);
+    [Min(0.01f)] public float GlowLineWidth = 0.075f;
+    [Min(1)] public int GlowRadiusCells = 3;
+    [Tooltip("How quickly previous hover positions fade away.")]
+    [Min(0.01f)] public float GlowFadeSpeed = 0.75f;
 
     private GridBoardManager _board;
     private readonly List<LineRenderer> _pool = new List<LineRenderer>();
+    private readonly List<LineRenderer> _glowPool = new List<LineRenderer>();
+    private readonly Dictionary<Vector2Int, float> _hoverGlow =
+        new Dictionary<Vector2Int, float>();
+    private readonly List<Vector2Int> _glowCellsToRemove = new List<Vector2Int>();
+    private readonly Dictionary<Vector3Int, float> _edgeIntensities =
+        new Dictionary<Vector3Int, float>();
+
     private Material _lineMaterial;
-    private Vector4 _lastViewRect;   // (minX, minY, maxX, maxY) in cells
+    private Vector4 _lastViewRect;
     private bool _lastRangeValid;
     public int OverrideLayerIndex = -1;
 
+    private MiniBoardWindow _miniWindow;
 
     private void Awake()
     {
         _board = GetComponent<GridBoardManager>();
         if (TargetCamera == null) TargetCamera = Camera.main;
+        _miniWindow = GetComponentInParent<MiniBoardWindow>();
 
         var shader = Shader.Find("Sprites/Default");
         if (shader == null)
@@ -43,6 +60,7 @@ public class GridRenderer : MonoBehaviour
             enabled = false;
             return;
         }
+
         _lineMaterial = new Material(shader);
     }
 
@@ -53,89 +71,249 @@ public class GridRenderer : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (TargetCamera == null) return;
+        if (TargetCamera == null || _board == null) return;
 
-        // Compute the visible cell rectangle in cell coordinates.
+        // Rebuild the continuous background grid only when the visible range changes.
         float halfH = TargetCamera.orthographicSize;
         float halfW = halfH * TargetCamera.aspect;
-        Vector3 c = TargetCamera.transform.position;
+        Vector3 cameraPosition = TargetCamera.transform.position;
 
-        int minX = Mathf.FloorToInt((c.x - halfW) / GridBoard.CellSize) - ExtraCellsAroundView;
-        int maxX = Mathf.CeilToInt((c.x + halfW) / GridBoard.CellSize) + ExtraCellsAroundView;
-        int minY = Mathf.FloorToInt((c.y - halfH) / GridBoard.CellSize) - ExtraCellsAroundView;
-        int maxY = Mathf.CeilToInt((c.y + halfH) / GridBoard.CellSize) + ExtraCellsAroundView;
+        int minX = Mathf.FloorToInt((cameraPosition.x - halfW) / GridBoard.CellSize) - ExtraCellsAroundView;
+        int maxX = Mathf.CeilToInt((cameraPosition.x + halfW) / GridBoard.CellSize) + ExtraCellsAroundView;
+        int minY = Mathf.FloorToInt((cameraPosition.y - halfH) / GridBoard.CellSize) - ExtraCellsAroundView;
+        int maxY = Mathf.CeilToInt((cameraPosition.y + halfH) / GridBoard.CellSize) + ExtraCellsAroundView;
 
         var rect = new Vector4(minX, minY, maxX, maxY);
-        if (_lastRangeValid && rect == _lastViewRect) return;   // nothing changed
-        _lastViewRect = rect;
-        _lastRangeValid = true;
+        if (!_lastRangeValid || rect != _lastViewRect)
+        {
+            _lastViewRect = rect;
+            _lastRangeValid = true;
+            Rebuild(minX, maxX, minY, maxY);
+        }
 
-        Rebuild(minX, maxX, minY, maxY);
+        UpdateHoverGlow();
     }
 
-        private void Rebuild(int minX, int maxX, int minY, int maxY)
+    private void Rebuild(int minX, int maxX, int minY, int maxY)
     {
         int used = 0;
 
-        // Cell (x, y) is centered at world (x, y), so its boundaries are at
-        // x±0.5 and y±0.5. Draw lines at those boundaries.
-        float left   = (minX - 0.5f) * GridBoard.CellSize;
-        float right  = (maxX + 0.5f) * GridBoard.CellSize;
+        float left = (minX - 0.5f) * GridBoard.CellSize;
+        float right = (maxX + 0.5f) * GridBoard.CellSize;
         float bottom = (minY - 0.5f) * GridBoard.CellSize;
-        float top    = (maxY + 0.5f) * GridBoard.CellSize;
+        float top = (maxY + 0.5f) * GridBoard.CellSize;
 
-        // Vertical lines
         for (int x = minX; x <= maxX + 1; x++)
         {
-            float wx = (x - 0.5f) * GridBoard.CellSize;
-            var lr = GetOrCreateLine(used++, "Grid V");
-            SetLine(lr, new Vector3(wx, bottom, 0f), new Vector3(wx, top, 0f));
+            float worldX = (x - 0.5f) * GridBoard.CellSize;
+            var line = GetOrCreateBaseLine(used++, "Grid V");
+            SetLine(line, new Vector3(worldX, bottom, 0f), new Vector3(worldX, top, 0f));
         }
 
-        // Horizontal lines
         for (int y = minY; y <= maxY + 1; y++)
         {
-            float wy = (y - 0.5f) * GridBoard.CellSize;
-            var lr = GetOrCreateLine(used++, "Grid H");
-            SetLine(lr, new Vector3(left, wy, 0f), new Vector3(right, wy, 0f));
+            float worldY = (y - 0.5f) * GridBoard.CellSize;
+            var line = GetOrCreateBaseLine(used++, "Grid H");
+            SetLine(line, new Vector3(left, worldY, 0f), new Vector3(right, worldY, 0f));
         }
 
-        // Disable any pooled lines we didn't use this frame.
         for (int i = used; i < _pool.Count; i++)
             if (_pool[i] != null) _pool[i].enabled = false;
     }
 
-    private LineRenderer GetOrCreateLine(int index, string label)
+    private void UpdateHoverGlow()
     {
-        if (index < _pool.Count)
+        float deltaTime = Time.unscaledDeltaTime;
+
+        // Fade old hover positions. Entries are removed once effectively invisible.
+        _glowCellsToRemove.Clear();
+        foreach (var entry in _hoverGlow)
         {
-            var existing = _pool[index];
-            if (existing != null) { existing.enabled = true; return existing; }
+            float faded = Mathf.MoveTowards(entry.Value, 0f, GlowFadeSpeed * deltaTime);
+            if (faded <= 0.005f)
+                _glowCellsToRemove.Add(entry.Key);
+            else
+                _hoverGlow[entry.Key] = faded;
         }
+
+        foreach (var cell in _glowCellsToRemove)
+            _hoverGlow.Remove(cell);
+
+        // Add a soft radial falloff around the cell currently under the pointer.
+        if (TryGetPointerCell(out Vector2Int hoveredCell))
+        {
+            int radius = Mathf.Max(1, GlowRadiusCells);
+            for (int y = -radius; y <= radius; y++)
+            {
+                for (int x = -radius; x <= radius; x++)
+                {
+                    float distance = Mathf.Sqrt(x * x + y * y);
+                    if (distance > radius) continue;
+
+                    float falloff = 1f - distance / (radius + 1f);
+                    float strength = falloff * falloff;
+                    if (strength <= 0.005f) continue;
+
+                    Vector2Int cell = hoveredCell + new Vector2Int(x, y);
+                    if (!_hoverGlow.TryGetValue(cell, out float current) || strength > current)
+                        _hoverGlow[cell] = strength;
+                }
+            }
+        }
+
+        BuildGlowEdges();
+    }
+
+    private bool TryGetPointerCell(out Vector2Int cell)
+    {
+        cell = default;
+        Vector3 world;
+
+        if (TargetCamera.targetTexture != null)
+        {
+            // RenderTexture cameras (the mini board) map through their UI panel.
+            if (_miniWindow == null || _miniWindow.UiRect == null ||
+                !RectTransformUtility.RectangleContainsScreenPoint(
+                    _miniWindow.UiRect, Input.mousePosition, null))
+                return false;
+
+            world = _miniWindow.ScreenToWorldPoint(Input.mousePosition);
+        }
+        else
+        {
+            if (!TargetCamera.pixelRect.Contains(Input.mousePosition))
+                return false;
+
+            world = TargetCamera.ScreenToWorldPoint(Input.mousePosition);
+        }
+
+        cell = _board.WorldToCell(world);
+        return true;
+    }
+
+    private void BuildGlowEdges()
+    {
+        _edgeIntensities.Clear();
+
+        foreach (var entry in _hoverGlow)
+        {
+            Vector2Int cell = entry.Key;
+            float intensity = entry.Value;
+
+            // Edge key: (boundary/segment x, boundary/segment y, orientation).
+            // Orientation 0 = vertical, 1 = horizontal.
+            AddEdge(new Vector3Int(cell.x, cell.y, 0), intensity);
+            AddEdge(new Vector3Int(cell.x + 1, cell.y, 0), intensity);
+            AddEdge(new Vector3Int(cell.x, cell.y, 1), intensity);
+            AddEdge(new Vector3Int(cell.x, cell.y + 1, 1), intensity);
+        }
+
+        int used = 0;
+        float cellSize = GridBoard.CellSize;
+
+        foreach (var entry in _edgeIntensities)
+        {
+            Vector3Int edge = entry.Key;
+            Vector3 a;
+            Vector3 b;
+
+            if (edge.z == 0)
+            {
+                float x = (edge.x - 0.5f) * cellSize;
+                float centerY = edge.y * cellSize;
+                a = new Vector3(x, centerY - cellSize * 0.5f, 0f);
+                b = new Vector3(x, centerY + cellSize * 0.5f, 0f);
+            }
+            else
+            {
+                float y = (edge.y - 0.5f) * cellSize;
+                float centerX = edge.x * cellSize;
+                a = new Vector3(centerX - cellSize * 0.5f, y, 0f);
+                b = new Vector3(centerX + cellSize * 0.5f, y, 0f);
+            }
+
+            LineRenderer line = GetOrCreateGlowLine(used++);
+            SetLine(line, a, b);
+
+            Color color = GlowColor;
+            color.a *= entry.Value;
+            line.startColor = color;
+            line.endColor = color;
+            line.startWidth = GlowLineWidth;
+            line.endWidth = GlowLineWidth;
+        }
+
+        for (int i = used; i < _glowPool.Count; i++)
+            if (_glowPool[i] != null) _glowPool[i].enabled = false;
+    }
+
+    private void AddEdge(Vector3Int edge, float intensity)
+    {
+        if (!_edgeIntensities.TryGetValue(edge, out float current) || intensity > current)
+            _edgeIntensities[edge] = intensity;
+    }
+
+    private LineRenderer GetOrCreateBaseLine(int index, string label)
+    {
+        if (index < _pool.Count && _pool[index] != null)
+        {
+            _pool[index].enabled = true;
+            return _pool[index];
+        }
+
         while (_pool.Count <= index) _pool.Add(null);
 
         var go = new GameObject(label);
         go.transform.SetParent(transform, false);
-                go.layer = OverrideLayerIndex >= 0 ? OverrideLayerIndex : gameObject.layer;
+        go.layer = OverrideLayerIndex >= 0 ? OverrideLayerIndex : gameObject.layer;
 
-        var lr = go.AddComponent<LineRenderer>();
-        lr.useWorldSpace = true;
-        lr.positionCount = 2;
-        lr.numCapVertices = 0;
-        lr.sharedMaterial = _lineMaterial;
-        lr.startWidth = LineWidth;
-        lr.endWidth = LineWidth;
-        lr.startColor = LineColor;
-        lr.endColor = LineColor;
-        lr.sortingLayerName = SortingLayer;
-        lr.sortingOrder = SortingOrder;
-        _pool[index] = lr;
-        return lr;
+        var line = go.AddComponent<LineRenderer>();
+        line.useWorldSpace = true;
+        line.positionCount = 2;
+        line.numCapVertices = 0;
+        line.sharedMaterial = _lineMaterial;
+        line.startWidth = LineWidth;
+        line.endWidth = LineWidth;
+        line.startColor = LineColor;
+        line.endColor = LineColor;
+        line.sortingLayerName = SortingLayer;
+        line.sortingOrder = SortingOrder;
+        _pool[index] = line;
+        return line;
     }
 
-    private void SetLine(LineRenderer lr, Vector3 a, Vector3 b)
+    private LineRenderer GetOrCreateGlowLine(int index)
     {
-        lr.SetPosition(0, a);
-        lr.SetPosition(1, b);
+        if (index < _glowPool.Count && _glowPool[index] != null)
+        {
+            _glowPool[index].enabled = true;
+            return _glowPool[index];
+        }
+
+        while (_glowPool.Count <= index) _glowPool.Add(null);
+
+        var go = new GameObject("Grid Hover Glow");
+        go.transform.SetParent(transform, false);
+        go.layer = OverrideLayerIndex >= 0 ? OverrideLayerIndex : gameObject.layer;
+
+        var line = go.AddComponent<LineRenderer>();
+        line.useWorldSpace = true;
+        line.positionCount = 2;
+        line.numCapVertices = 0;
+        line.sharedMaterial = _lineMaterial;
+        line.startWidth = GlowLineWidth;
+        line.endWidth = GlowLineWidth;
+        line.startColor = GlowColor;
+        line.endColor = GlowColor;
+        line.sortingLayerName = SortingLayer;
+        line.sortingOrder = SortingOrder + 1;
+        _glowPool[index] = line;
+        return line;
+    }
+
+    private static void SetLine(LineRenderer line, Vector3 a, Vector3 b)
+    {
+        line.SetPosition(0, a);
+        line.SetPosition(1, b);
     }
 }
