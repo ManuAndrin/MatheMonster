@@ -24,6 +24,15 @@ public class GameSceneSetup : MonoBehaviour
     [Tooltip("Largest vertical view, measured in grid cells.")]
     public float ZoomOutLimitCells = 50f;
 
+    [Header("Grid Hover Glow")]
+    [Min(0)]
+    [Tooltip("Number of neighboring grid cells affected by the pointer glow.")]
+    public int GlowRadiusCells = 1;
+
+    [Min(0.01f)]
+    [Tooltip("How long, in seconds, the glow takes to fade out after the pointer leaves a cell.")]
+    public float GlowFadeDurationSeconds = 0.4f;
+
     [Header("Grid Size")]
     [Min(1f)]
     [Tooltip("Full diameter of the ball sprite in source-image pixels. The grid cell is sized to match this diameter.")]
@@ -233,6 +242,7 @@ public class GameSceneSetup : MonoBehaviour
         }
 
         bootstrapper.Initialize(ctx, mode, host);
+        ApplyGridVisualSettings();
         FinalizeCore(ctx);
         _isBuilding = false;
     }
@@ -322,6 +332,7 @@ public class GameSceneSetup : MonoBehaviour
         }
 
         bootstrapper.Initialize(_activeContext, GameModeRegistry.Create(targetMode), _modeHost);
+        ApplyGridVisualSettings();
         FinalizeCore(_activeContext);
         _isBuilding = false;
     }
@@ -481,6 +492,32 @@ public class GameSceneSetup : MonoBehaviour
     /// Called after Apply has created any optional board. The input and camera
     /// systems need the complete board list before the first frame updates.
     /// </summary>
+
+    private void ApplyGridVisualSettings()
+    {
+        GridRenderer[] renderers = FindObjectsByType<GridRenderer>(FindObjectsSortMode.None);
+        Color selectionColor = new Color(0.45f, 0.82f, 1f, 1f);
+
+        float fadeDuration = Mathf.Max(0.01f, GlowFadeDurationSeconds);
+        foreach (GridRenderer renderer in renderers)
+        {
+            if (renderer == null) continue;
+            renderer.GlowRadiusCells = Mathf.Max(0, GlowRadiusCells);
+            // GridRenderer fades intensity linearly from 1 to 0.
+            renderer.GlowFadeSpeed = 1f / fadeDuration;
+            selectionColor = renderer.GlowColor;
+            selectionColor.a = 1f;
+        }
+
+        LassoSelection lasso = FindFirstObjectByType<LassoSelection>();
+        if (lasso != null)
+        {
+            lasso.SelectionColor = selectionColor;
+            lasso.MarqueeColor = new Color(
+                selectionColor.r, selectionColor.g, selectionColor.b, 0.22f);
+        }
+    }
+
     private static void FinalizeCore(GameModeContext ctx)
     {
         var boardContexts = new System.Collections.Generic.List<GridDragController.BoardContext>
