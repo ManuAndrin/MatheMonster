@@ -49,6 +49,14 @@ internal sealed class GridPointerQueries
 
     internal GridBall FindBallUnderCursor(
         out GridDragController.BoardContext context)
+        => FindBallUnderCursorInternal(out context, false);
+
+    internal GridBall FindEditableBallUnderCursor(
+        out GridDragController.BoardContext context)
+        => FindBallUnderCursorInternal(out context, true);
+
+    private GridBall FindBallUnderCursorInternal(
+        out GridDragController.BoardContext context, bool includeOccupiedCellFallback)
     {
         context = null;
         if (!FindBoardAtScreenPos(Input.mousePosition, out var boardContext))
@@ -72,8 +80,11 @@ internal sealed class GridPointerQueries
             }
         }
 
-        // If the pointer is not over a collider, fall back to the ball
-        // registered in the grid cell beneath the pointer.
+        if (!includeOccupiedCellFallback)
+            return null;
+
+        // Editing can fall back to the ball registered in the occupied cell.
+        // Dragging keeps using sprite hits only.
         Vector2Int cell = boardContext.Board.WorldToCell(world);
         BallNumber occupant = boardContext.Board.GetOrNull(cell);
         if (occupant != null)
