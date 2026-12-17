@@ -1123,6 +1123,8 @@ public class GridDragController : MonoBehaviour
         layerIndex = 0;
 
         if (!FindBoardAtScreenPos(Input.mousePosition, out var ctx)) return false;
+        // Do not spawn into the cell beneath a visually displaced sprite.
+        if (FindBallUnderCursor(out _) != null) return false;
         if (ctx.Board == null) return false;
         if (!IsSpawnAllowedOn(ctx.Board)) return false;
 
@@ -1225,6 +1227,9 @@ public class GridDragController : MonoBehaviour
 
     public GridBall FindBallUnderCursor(out BoardContext context)
         => PointerQueries.FindBallUnderCursor(out context);
+
+    public GridBall FindEditableBallUnderCursor(out BoardContext context)
+        => PointerQueries.FindEditableBallUnderCursor(out context);
 
     public bool IsPointerOnDraggableAt(Vector2 screenPos)
     {
