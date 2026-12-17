@@ -346,9 +346,9 @@ public class GridDragController : MonoBehaviour
         ball.ClearPlacement();
         ball.SetGhost(true);
 
-        var sr = ball.GetComponentInChildren<SpriteRenderer>();
-        if (sr != null) sr.enabled = false;
-
+        // Keep the real ball renderers visible while dragging. The world-space
+        // sprite and TMP label then share the board camera's scale and position.
+        
         UpdateHighlighter();
     }
 
@@ -357,16 +357,8 @@ public class GridDragController : MonoBehaviour
         if (_isDragging && _groupBalls.Count > 0) { UpdateGroupDrag(); return; }
         if (_dragBall == null) return;
 
-        // 1. Update the UI ghost at the very top so it always follows the mouse,
-        // even when hovering over UI like bag buttons.
-        if (GhostUIRenderer.Instance != null && _dragBall != null)
-        {
-            var sr = _dragBall.GetComponentInChildren<SpriteRenderer>();
-            if (sr != null)
-            {
-                GhostUIRenderer.Instance.Show(sr.sprite, sr.color, Input.mousePosition);
-            }
-        }
+        // The dragged ball itself is the ghost. Keeping its SpriteRenderer and
+        // world-space TMP label together makes both follow the active board zoom.
 
         BoardContext targetCtx = null;
         FindBoardAtScreenPos(Input.mousePosition, out targetCtx);
