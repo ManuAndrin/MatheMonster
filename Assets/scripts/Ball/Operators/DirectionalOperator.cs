@@ -113,7 +113,7 @@
             bool changed = IsActive != shouldBeActive;
             IsActive = shouldBeActive;
 
-            _displayShape = (isTextBall || string.IsNullOrWhiteSpace(content))
+            _orientationShape = (isTextBall || string.IsNullOrWhiteSpace(content))
                 ? BallShape.Text
                 : BallShapes.ShapeOf(content);
 
@@ -124,7 +124,7 @@
             {
                 var factory = BallSpriteFactory.Instance;
                 BallTypeDefinition definition = factory != null
-                    ? factory.FindDefinition(_ball, _ball != null ? _ball.GetMathContent() : content, _displayShape)
+                    ? factory.FindDefinition(_ball, _ball != null ? _ball.GetMathContent() : content, _orientationShape)
                     : null;
                 transform.rotation = definition != null
                     ? Quaternion.Euler(0f, 0f, FacingToZRotation(definition.DefaultOrientation))
