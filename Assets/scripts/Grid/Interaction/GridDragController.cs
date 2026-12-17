@@ -1102,7 +1102,8 @@ public class GridDragController : MonoBehaviour
         HistoryFor(ctx.Board)?.BeginAction();
         GridBallFactory.SpawnBall(
             ctx.Board, cell, "", false,
-            transform, ctx.LayerIndex);
+            transform, ctx.LayerIndex,
+            spawnSource: "right-click");
         HistoryFor(ctx.Board)?.Commit();
     }
 
