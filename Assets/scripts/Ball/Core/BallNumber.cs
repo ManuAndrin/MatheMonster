@@ -303,6 +303,11 @@ public class BallNumber : MonoBehaviour
             ? displayedKey
             : FormatNumber();
 
+        bool logDisplayDiagnostics = GridBallFactory.DiagnosticsEnabled &&
+                                     GetComponent<GridBall>() != null;
+        if (logDisplayDiagnostics)
+            LogDisplayDiagnostic("START", rawContent);
+
         // Resolve the sprite from the current content every time the display
         // refreshes. This includes empty balls created from the grid and balls
         // whose text has just been cleared.
@@ -313,8 +318,17 @@ public class BallNumber : MonoBehaviour
             Sprite previousSprite = _spriteRenderer.sprite;
             Sprite resolvedSprite = BallSpriteFactory.Instance.ResolveSprite(
                 this, rawContent, shape, isBlank);
+
+            if (logDisplayDiagnostics)
+                LogDisplayDiagnostic("BEFORE SPRITE ASSIGNMENT", rawContent,
+                    "resolved=" + (resolvedSprite != null ? resolvedSprite.name : "NULL"));
+
             if (resolvedSprite != null)
                 _spriteRenderer.sprite = resolvedSprite;
+
+            if (logDisplayDiagnostics)
+                LogDisplayDiagnostic("AFTER SPRITE ASSIGNMENT", rawContent,
+                    "resolved=" + (resolvedSprite != null ? resolvedSprite.name : "NULL"));
 
             if (isBlank && GridBallFactory.DiagnosticsEnabled && _spriteRenderer != null)
             {
@@ -443,6 +457,27 @@ public class BallNumber : MonoBehaviour
         // regardless of equation state, ambiguity, or solver tint.
         appearance.SetColorLocked(isLocked || isBag || isMonster);
         RefreshModeValidity();
+
+        if (logDisplayDiagnostics)
+            LogDisplayDiagnostic("END", rawContent);
+    }
+
+    private void LogDisplayDiagnostic(string phase, string rawContent, string extra = "")
+    {
+        string currentSprite = _spriteRenderer != null && _spriteRenderer.sprite != null
+            ? _spriteRenderer.sprite.name
+            : "NULL";
+        Debug.Log(
+            "[BallDisplayDiagnostics] phase=" + phase +
+            "; ball=" + name + " id=" + GetInstanceID() +
+            "; inputMode=" + inputMode +
+            "; displayedKey='" + (displayedKey ?? "<NULL>") + "'" +
+            "; rawContent='" + (rawContent ?? "<NULL>") + "'" +
+            "; formattedContent='" + GetContentForAvailability() + "'" +
+            "; isSolverOutput=" + isSolverOutput +
+            "; sprite=" + currentSprite +
+            (string.IsNullOrEmpty(extra) ? "" : "; " + extra),
+            this);
     }
 
     public void FinishEditing()
