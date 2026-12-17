@@ -288,7 +288,7 @@ public class BallNumber : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
-    // The shape sync — this is what actually fixes the bug
+    // Refresh the ball's visual and behaviour state from its current content
     // ------------------------------------------------------------------
 
     public void RefreshDisplay()
@@ -413,8 +413,7 @@ public class BallNumber : MonoBehaviour
         // regardless of equation state, ambiguity, or solver tint.
         appearance.SetColorLocked(isLocked || isBag || isMonster);
         RefreshModeValidity();
-
-}
+    }
 
     public void FinishEditing()
     {
