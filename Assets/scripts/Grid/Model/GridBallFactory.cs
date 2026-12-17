@@ -26,7 +26,7 @@ public static class GridBallFactory
 
         GameObject source = ResolvePrefab();
 
-if (source == null)
+        if (source == null)
         {
             Debug.LogError("[GridBallFactory] No unified ball prefab assigned.");
             return null;
@@ -84,7 +84,7 @@ if (source == null)
         // instead of retaining the sprite stored on the shared prefab.
         bn.RefreshDisplay();
 
-return go;
+        return go;
     }
 
     private static GameObject ResolvePrefab()
