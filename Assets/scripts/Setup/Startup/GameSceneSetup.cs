@@ -35,7 +35,7 @@ public class GameSceneSetup : MonoBehaviour
 
     [Min(0.1f)]
     [Tooltip("How far, in grid cells, each glow source fades outward from its center. Independent of Glow Radius.")]
-    public float GlowFadeDistanceCells = 1.5f;
+    public float GlowFadeDistanceCells = 2f;
 
 [Header("Grid Size")]
     [Min(1f)]
