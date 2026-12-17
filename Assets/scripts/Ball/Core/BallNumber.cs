@@ -17,6 +17,7 @@ public class BallNumber : MonoBehaviour
     private DirectionalOperator directionalOperator;
 
     private SpriteRenderer _spriteRenderer;
+    private int _lastBlankDiagnosticSpriteId = int.MinValue;
 
     private int ballNumber;
     private char ballVariable;
@@ -309,10 +310,29 @@ public class BallNumber : MonoBehaviour
         {
             bool isBlank = string.IsNullOrWhiteSpace(rawContent);
             BallShape shape = isBlank ? BallShape.Text : BallShapes.ShapeOf(rawContent);
+            Sprite previousSprite = _spriteRenderer.sprite;
             Sprite resolvedSprite = BallSpriteFactory.Instance.ResolveSprite(
                 this, rawContent, shape, isBlank);
             if (resolvedSprite != null)
                 _spriteRenderer.sprite = resolvedSprite;
+
+            if (isBlank && GridBallFactory.DiagnosticsEnabled && _spriteRenderer != null)
+            {
+                int resolvedId = resolvedSprite != null ? resolvedSprite.GetInstanceID() : 0;
+                if (_lastBlankDiagnosticSpriteId != resolvedId || previousSprite != resolvedSprite)
+                {
+                    Debug.Log(
+                        "[BlankBallDiagnostics] BallNumber.RefreshDisplay on '" + name +
+                        "' id=" + GetInstanceID() +
+                        "; previous=" + (previousSprite != null ? previousSprite.name : "NULL") +
+                        "; resolved=" + (resolvedSprite != null ? resolvedSprite.name : "NULL") +
+                        "; rendererNow=" + (_spriteRenderer.sprite != null ? _spriteRenderer.sprite.name : "NULL") +
+                        "; localScale=" + transform.localScale + "; lossyScale=" + transform.lossyScale +
+                        "; bounds=" + _spriteRenderer.bounds.size,
+                        this);
+                    _lastBlankDiagnosticSpriteId = resolvedId;
+                }
+            }
         }
 
         // ---- Content string for label ----
