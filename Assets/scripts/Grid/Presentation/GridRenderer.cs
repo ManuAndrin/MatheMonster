@@ -215,7 +215,7 @@ public class GridRenderer : MonoBehaviour
         int radius = Mathf.Max(0, GlowRadiusCells);
         // Include the hovered cell's own edges, then let the brightness
         // smoothly fall across the neighboring cell(s).
-        float falloffDistance = radius + 0.5f;
+        float falloffDistance = radius + 1f;
         int extent = radius + 1;
 
         // Each source is a hovered cell position that is still fading out.
