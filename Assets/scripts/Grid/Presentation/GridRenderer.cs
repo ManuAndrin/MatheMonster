@@ -33,8 +33,10 @@ public class GridRenderer : MonoBehaviour
     [Min(0.1f)] public float MinimumGlowLineWidthPixels = 2f;
     [Tooltip("How many cells around the pointer receive glow. Set to 0 to illuminate only the hovered cell.")]
     [Min(0)] public int GlowRadiusCells = 1;
-    [Tooltip("How quickly previous hover positions fade away.")]
-    [Min(0.01f)] public float GlowFadeSpeed = 0.75f;
+    [Tooltip("How quickly the glow turns off after the pointer leaves. Higher values fade faster (intensity per second).")]
+    [Min(0.01f)] public float GlowFadeSpeed = 2.5f;
+    [Tooltip("Number of short pieces used to create a smooth brightness gradient along each grid edge.")]
+    [Range(4, 24)] public int GlowSegmentsPerEdge = 12;
 
     private GridBoardManager _board;
     private readonly List<LineRenderer> _pool = new List<LineRenderer>();
@@ -208,42 +210,93 @@ public class GridRenderer : MonoBehaviour
     {
         _edgeIntensities.Clear();
 
-        foreach (var entry in _hoverGlow)
-        {
-            Vector2Int cell = entry.Key;
-            float intensity = entry.Value;
+        float cellSize = GridBoard.CellSize;
+        int segments = Mathf.Clamp(GlowSegmentsPerEdge, 4, 24);
+        int radius = Mathf.Max(0, GlowRadiusCells);
+        // Include the hovered cell's own edges, then let the brightness
+        // smoothly fall across the neighboring cell(s).
+        float falloffDistance = radius + 0.5f;
+        int extent = radius + 1;
 
-            // Edge key: (boundary/segment x, boundary/segment y, orientation).
-            // Orientation 0 = vertical, 1 = horizontal.
-            AddEdge(new Vector3Int(cell.x, cell.y, 0), intensity);
-            AddEdge(new Vector3Int(cell.x + 1, cell.y, 0), intensity);
-            AddEdge(new Vector3Int(cell.x, cell.y, 1), intensity);
-            AddEdge(new Vector3Int(cell.x, cell.y + 1, 1), intensity);
+        // Each source is a hovered cell position that is still fading out.
+        // Evaluate brightness at many points along nearby grid edges instead
+        // of assigning one brightness value to an entire neighboring cell.
+        foreach (var source in _hoverGlow)
+        {
+            Vector2 sourceCenter = new Vector2(
+                source.Key.x * cellSize,
+                source.Key.y * cellSize);
+
+            for (int y = -extent; y <= extent; y++)
+            {
+                for (int x = -extent; x <= extent; x++)
+                {
+                    int cellX = source.Key.x + x;
+                    int cellY = source.Key.y + y;
+
+                    // Draw each unique grid edge once: right and top edges
+                    // cover the complete grid without doubled shared edges.
+                    for (int segment = 0; segment < segments; segment++)
+                    {
+                        float t0 = segment / (float)segments;
+                        float t1 = (segment + 1) / (float)segments;
+                        float tm = (t0 + t1) * 0.5f;
+
+                        float rightX = (cellX + 0.5f) * cellSize;
+                        float edgeBottom = (cellY - 0.5f) * cellSize;
+                        float edgeTop = (cellY + 0.5f) * cellSize;
+                        float rightY = Mathf.Lerp(edgeBottom, edgeTop, tm);
+                        float rightDistance = Vector2.Distance(
+                            sourceCenter, new Vector2(rightX, rightY)) / cellSize;
+                        float rightStrength = GetGlowFalloff(rightDistance, falloffDistance) * source.Value;
+                        if (rightStrength > 0.005f)
+                        {
+                            AddEdge(new Vector3Int(cellX + 1, cellY, segment), rightStrength);
+                        }
+
+                        float topY = (cellY + 0.5f) * cellSize;
+                        float edgeLeft = (cellX - 0.5f) * cellSize;
+                        float edgeRight = (cellX + 0.5f) * cellSize;
+                        float topX = Mathf.Lerp(edgeLeft, edgeRight, tm);
+                        float topDistance = Vector2.Distance(
+                            sourceCenter, new Vector2(topX, topY)) / cellSize;
+                        float topStrength = GetGlowFalloff(topDistance, falloffDistance) * source.Value;
+                        if (topStrength > 0.005f)
+                        {
+                            AddEdge(new Vector3Int(cellX, cellY + 1, segments + segment), topStrength);
+                        }
+                    }
+                }
+            }
         }
 
         int used = 0;
-        float cellSize = GridBoard.CellSize;
         float glowWidth = GetMinimumWorldWidth(GlowLineWidth, MinimumGlowLineWidthPixels);
 
         foreach (var entry in _edgeIntensities)
         {
             Vector3Int edge = entry.Key;
+            int segment = edge.z < segments ? edge.z : edge.z - segments;
+            float t0 = segment / (float)segments;
+            float t1 = (segment + 1) / (float)segments;
             Vector3 a;
             Vector3 b;
 
-            if (edge.z == 0)
+            if (edge.z < segments)
             {
                 float x = (edge.x - 0.5f) * cellSize;
-                float centerY = edge.y * cellSize;
-                a = new Vector3(x, centerY - cellSize * 0.5f, 0f);
-                b = new Vector3(x, centerY + cellSize * 0.5f, 0f);
+                float bottom = (edge.y - 0.5f) * cellSize;
+                float top = (edge.y + 0.5f) * cellSize;
+                a = new Vector3(x, Mathf.Lerp(bottom, top, t0), 0f);
+                b = new Vector3(x, Mathf.Lerp(bottom, top, t1), 0f);
             }
             else
             {
                 float y = (edge.y - 0.5f) * cellSize;
-                float centerX = edge.x * cellSize;
-                a = new Vector3(centerX - cellSize * 0.5f, y, 0f);
-                b = new Vector3(centerX + cellSize * 0.5f, y, 0f);
+                float left = (edge.x - 0.5f) * cellSize;
+                float right = (edge.x + 0.5f) * cellSize;
+                a = new Vector3(Mathf.Lerp(left, right, t0), y, 0f);
+                b = new Vector3(Mathf.Lerp(left, right, t1), y, 0f);
             }
 
             LineRenderer line = GetOrCreateGlowLine(used++);
@@ -259,6 +312,17 @@ public class GridRenderer : MonoBehaviour
 
         for (int i = used; i < _glowPool.Count; i++)
             if (_glowPool[i] != null) _glowPool[i].enabled = false;
+    }
+
+    private static float GetGlowFalloff(float distanceInCells, float falloffDistance)
+    {
+        if (falloffDistance <= 0f || distanceInCells >= falloffDistance)
+            return 0f;
+
+        float t = 1f - distanceInCells / falloffDistance;
+        // Smoothstep gives a continuous, soft fade rather than a visible
+        // boundary between fully lit and dim neighboring cells.
+        return t * t * (3f - 2f * t);
     }
 
     private void AddEdge(Vector3Int edge, float intensity)
