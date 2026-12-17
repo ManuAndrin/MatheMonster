@@ -123,10 +123,18 @@ public static class GridBallFactory
             : "rendererLocalScale=" + renderer.transform.localScale +
               "; rendererLossyScale=" + renderer.transform.lossyScale;
         string boundsInfo = renderer == null ? "rendererBounds=NULL" : "rendererBounds=" + renderer.bounds.size;
+        BallNumber ball = instance != null ? instance.GetComponent<BallNumber>() : null;
+        string contentInfo = ball == null
+            ? "inputMode=<not instantiated>; displayedKey=<not instantiated>; rawContent=<not instantiated>"
+            : "inputMode=" + ball.InputMode +
+              "; displayedKey='" + ball.GetRawDisplayedKey() + "'" +
+              "; rawContent='" + ball.GetContentForAvailability() + "'" +
+              "; isSolverOutput=" + ball.IsSolverOutput;
         Debug.Log(
             "[BlankBallDiagnostics] " + stage + " source=" + spawnSource +
             "; prefab=" + (prefab != null ? prefab.name : "NULL") +
             "; instance=" + (instance != null ? instance.name : "not instantiated") +
+            "; " + contentInfo +
             "; sprite=" + spriteInfo + "; " + transformInfo + "; " + rendererTransformInfo +
             "; " + boundsInfo + "; " + factoryInfo,
             target);
