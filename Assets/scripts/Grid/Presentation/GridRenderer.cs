@@ -34,7 +34,7 @@ public class GridRenderer : MonoBehaviour
     [Tooltip("How many cells around the pointer receive glow. Set to 0 to illuminate only the hovered cell.")]
     [Min(0)] public int GlowRadiusCells = 1;
     [Tooltip("Distance in grid cells over which each glow source fades outward. Independent of the active glow radius.")]
-    [Min(0.1f)] public float GlowFadeDistanceCells = 2f;
+    [Min(0.1f)] public float GlowFadeDistanceCells = 1.5f;
     [Tooltip("How quickly the glow turns off after the pointer leaves. Higher values fade faster (intensity per second).")]
     [Min(0.01f)] public float GlowFadeSpeed = 2.5f;
     [Tooltip("Number of short pieces used to create a smooth brightness gradient along each grid edge.")]
