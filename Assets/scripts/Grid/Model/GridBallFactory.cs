@@ -8,6 +8,8 @@ using UnityEngine;
 /// </summary>
 public static class GridBallFactory
 {
+    public static bool DiagnosticsEnabled = true;
+
     public static GameObject SpawnBall(
         GridBoardManager board,
         Vector2Int cell,
@@ -16,7 +18,8 @@ public static class GridBallFactory
         Transform parent,
         int layerIndex = 0,
         bool isCopy = false,
-        bool isMonster = false)
+        bool isMonster = false,
+        string spawnSource = "unspecified")
     {
         if (board == null)
         {
@@ -25,6 +28,9 @@ public static class GridBallFactory
         }
 
         GameObject source = ResolvePrefab();
+
+        if (DiagnosticsEnabled && string.IsNullOrEmpty(content))
+            LogBlankSpawn("BEFORE INSTANTIATE", spawnSource, source, null);
 
         if (source == null)
         {
@@ -84,7 +90,49 @@ public static class GridBallFactory
         // instead of retaining the sprite stored on the shared prefab.
         bn.RefreshDisplay();
 
+        if (DiagnosticsEnabled && string.IsNullOrEmpty(content))
+            LogBlankSpawn("AFTER REFRESH", spawnSource, source, go);
+
         return go;
+    }
+
+    private static void LogBlankSpawn(string stage, string spawnSource, GameObject prefab, GameObject instance)
+    {
+        GameObject target = instance != null ? instance : prefab;
+        SpriteRenderer renderer = target != null ? target.GetComponentInChildren<SpriteRenderer>() : null;
+        Sprite sprite = renderer != null ? renderer.sprite : null;
+        BallSpriteFactory spriteFactory = BallSpriteFactory.Instance;
+        BallTypeDefinition emptyDefinition = spriteFactory != null
+            ? spriteFactory.FindDefinition(string.Empty, BallShape.Text)
+            : null;
+
+        string spriteInfo = sprite == null
+            ? "null"
+            : sprite.name + " rect=" + sprite.rect.width.ToString("0.#") + "x" + sprite.rect.height.ToString("0.#") +
+              " PPU=" + sprite.pixelsPerUnit.ToString("0.#");
+        string factoryInfo = spriteFactory == null
+            ? "BallSpriteFactory.Instance=NULL"
+            : "EmptyText=" + DescribeSprite(spriteFactory.EmptyText) +
+              "; Empty/Text definition=" + DescribeSprite(emptyDefinition != null ? emptyDefinition.Sprite : null);
+
+        string transformInfo = target == null
+            ? "target=NULL"
+            : "localScale=" + target.transform.localScale + "; lossyScale=" + target.transform.lossyScale;
+        string boundsInfo = renderer == null ? "SpriteRenderer=NULL" : "rendererBounds=" + renderer.bounds.size;
+        Debug.Log(
+            "[BlankBallDiagnostics] " + stage + " source=" + spawnSource +
+            "; prefab=" + (prefab != null ? prefab.name : "NULL") +
+            "; instance=" + (instance != null ? instance.name : "not instantiated") +
+            "; sprite=" + spriteInfo + "; " + transformInfo + "; " + boundsInfo + "; " + factoryInfo,
+            target);
+    }
+
+    private static string DescribeSprite(Sprite sprite)
+    {
+        return sprite == null
+            ? "null"
+            : sprite.name + " rect=" + sprite.rect.width.ToString("0.#") + "x" +
+              sprite.rect.height.ToString("0.#") + " PPU=" + sprite.pixelsPerUnit.ToString("0.#");
     }
 
     private static GameObject ResolvePrefab()
