@@ -37,6 +37,8 @@ public class GridRenderer : MonoBehaviour
     private readonly Dictionary<Vector2Int, float> _hoverGlow =
         new Dictionary<Vector2Int, float>();
     private readonly List<Vector2Int> _glowCellsToRemove = new List<Vector2Int>();
+    private readonly List<KeyValuePair<Vector2Int, float>> _glowCellsToUpdate =
+        new List<KeyValuePair<Vector2Int, float>>();
     private readonly Dictionary<Vector3Int, float> _edgeIntensities =
         new Dictionary<Vector3Int, float>();
 
@@ -127,15 +129,20 @@ public class GridRenderer : MonoBehaviour
 
         // Fade old hover positions. Entries are removed once effectively invisible.
         _glowCellsToRemove.Clear();
+        _glowCellsToUpdate.Clear();
         foreach (var entry in _hoverGlow)
         {
             float faded = Mathf.MoveTowards(entry.Value, 0f, GlowFadeSpeed * deltaTime);
             if (faded <= 0.005f)
                 _glowCellsToRemove.Add(entry.Key);
             else
-                _hoverGlow[entry.Key] = faded;
+                _glowCellsToUpdate.Add(new KeyValuePair<Vector2Int, float>(entry.Key, faded));
         }
 
+        // Apply changes after enumeration so the dictionary isn't modified
+        // while its enumerator is active.
+        foreach (var entry in _glowCellsToUpdate)
+            _hoverGlow[entry.Key] = entry.Value;
         foreach (var cell in _glowCellsToRemove)
             _hoverGlow.Remove(cell);
 
