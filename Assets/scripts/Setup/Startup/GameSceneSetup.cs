@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
+using UnityEngine.Serialization;
 using System.Collections;
 using System.Collections.Generic;
 
@@ -15,8 +16,13 @@ public class GameSceneSetup : MonoBehaviour
 
     [Header("Grid Size")]
     [Min(1f)]
-    [Tooltip("Full diameter of one grid cell / ball in screen pixels. Converted to world units using the main camera.")]
-    public float GridDiameterPixels = 931f;
+    [FormerlySerializedAs("GridDiameterPixels")]
+    [Tooltip("Full diameter of the ball sprite in source-image pixels. The grid cell is sized to match this diameter.")]
+    public float GridCellDiameterPixels = 1862f;
+
+    [Min(1f)]
+    [Tooltip("Pixels Per Unit used by the ball sprites. Must match the sprites' import setting.")]
+    public float SpritePixelsPerUnit = 200f;
     public const int MiniBoardLayerIndex = 22;
     public const int MainBoardLayerIndex = 23;
 
@@ -342,14 +348,14 @@ public class GameSceneSetup : MonoBehaviour
     }
 
     /// <summary>
-    /// Converts a screen-pixel measurement into world units for an orthographic camera.
-    /// Uses the camera's pixel height so the configured grid diameter matches its
-    /// on-screen size at the current resolution.
+    /// Converts a source-sprite pixel measurement into world units using the
+    /// sprite import Pixels Per Unit setting. This is independent of camera
+    /// resolution and zoom.
     /// </summary>
-    private static float PixelsToWorldUnits(float pixels, Camera camera)
+    private float SpritePixelsToWorldUnits(float pixels)
     {
-        if (camera == null || camera.pixelHeight <= 0) return GridBoard.CellSize;
-        return pixels * (camera.orthographicSize * 2f / camera.pixelHeight);
+        if (SpritePixelsPerUnit <= 0f) return GridBoard.CellSize;
+        return pixels / SpritePixelsPerUnit;
     }
 
     /// <summary>Creates only objects shared by every mode.</summary>
@@ -361,7 +367,7 @@ public class GameSceneSetup : MonoBehaviour
         var mainCamera = camGo.AddComponent<Camera>();
         mainCamera.orthographic = true;
         mainCamera.orthographicSize = OrthoSize;
-        GridBoard.SetCellSize(PixelsToWorldUnits(GridDiameterPixels, mainCamera));
+        GridBoard.SetCellSize(SpritePixelsToWorldUnits(GridCellDiameterPixels));
         mainCamera.clearFlags = CameraClearFlags.SolidColor;
         mainCamera.backgroundColor = new Color(0x23 / 255f, 0x35 / 255f, 0x52 / 255f, 1f);
         camGo.transform.SetParent(transform, false);
