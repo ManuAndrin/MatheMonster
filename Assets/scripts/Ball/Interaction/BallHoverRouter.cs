@@ -27,7 +27,7 @@ public class BallHoverRouter : MonoBehaviour
             return;
         }
 
-        GridBall gridBall = dc.FindBallUnderCursor(out _);
+        GridBall gridBall = dc.FindEditableBallUnderCursor(out _);
         BallInputController controller = gridBall != null
             ? gridBall.GetComponent<BallInputController>()
             : null;
