@@ -7,7 +7,8 @@ namespace MatheMonster.Server;
 
 /// <summary>
 /// Temporary in-memory match used to prove the transport and authority model.
-/// This is not yet connected to MatheMonster's real board or math rules.
+/// The server owns shared board state and separate private state for each player.
+/// This is not yet connected to the live Unity gameplay systems.
 /// </summary>
 public sealed class MatchSession
 {
@@ -15,25 +16,24 @@ public sealed class MatchSession
     {
         public required string Name { get; init; }
         public required WebSocket Socket { get; init; }
-        public SemaphoreSlim SendLock { get; } = new(1, 1);
+        public SemaphoreSlim SendLock { get; } = new();
     }
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<string, PlayerConnection> _players = new();
-    // The server now owns the same Unity-independent board model that
-    // the Unity client will adapt to in a later integration step.
-    private readonly GameBoardState _board = new GameBoardState
+
+    private readonly GameMatchState _state = new()
     {
-        balls = new[]
+        sharedBoard = new GameBoardState
         {
-            new GameBallState("ball-1", "2", 0, 0),
-            new GameBallState("ball-2", "+", 1, 0),
-            new GameBallState("ball-3", "3", 2, 0)
+            balls = new[]
+            {
+                new GameBallState("ball-1", "2", 0, 0),
+                new GameBallState("ball-2", "+", 1, 0),
+                new GameBallState("ball-3", "3", 2, 0)
+            }
         }
     };
-
-    private long _revision;
-    private string _activePlayerId = "";
 
     public string MatchId { get; }
 
@@ -61,8 +61,12 @@ public sealed class MatchSession
                 Socket = socket
             };
 
-            if (string.IsNullOrEmpty(_activePlayerId))
-                _activePlayerId = playerId;
+            var playerStates = _state.players?.ToList() ?? new List<GamePlayerState>();
+            playerStates.Add(new GamePlayerState(playerId));
+            _state.players = playerStates.ToArray();
+
+            if (string.IsNullOrEmpty(_state.activePlayerId))
+                _state.activePlayerId = playerId;
 
             await BroadcastStateAsync();
             return true;
@@ -81,13 +85,13 @@ public sealed class MatchSession
             if (!_players.ContainsKey(playerId))
                 return;
 
-            if (command.expectedRevision != _revision)
+            if (command.expectedRevision != _state.revision)
             {
-                await SendErrorToPlayerAsync(playerId, "Outdated board revision. Request the latest state.");
+                await SendErrorToPlayerAsync(playerId, "Outdated match revision. Request the latest state.");
                 return;
             }
 
-            if (playerId != _activePlayerId)
+            if (playerId != _state.activePlayerId)
             {
                 await SendErrorToPlayerAsync(playerId, "It is not your turn.");
                 return;
@@ -96,21 +100,19 @@ public sealed class MatchSession
             switch (command.type)
             {
                 case GameProtocol.MoveBall:
-                    if (!_board.TryGetBall(command.ballId, out GameBallState ball))
+                    if (!_state.sharedBoard.TryGetBall(command.ballId, out GameBallState ball))
                     {
                         await SendErrorToPlayerAsync(playerId, "Ball not found.");
                         return;
                     }
 
-                    if (_board.IsOccupied(command.x, command.y, ball.id))
+                    if (_state.sharedBoard.IsOccupied(command.x, command.y, ball.id))
                     {
                         await SendErrorToPlayerAsync(playerId, "Destination cell is occupied.");
                         return;
                     }
 
-                    // Keep board mutation rules in GameCore rather than duplicating
-                    // them in the transport/server layer.
-                    if (!_board.TryMoveBall(command.ballId, command.x, command.y))
+                    if (!_state.sharedBoard.TryMoveBall(command.ballId, command.x, command.y))
                     {
                         await SendErrorToPlayerAsync(playerId, "Move could not be applied.");
                         return;
@@ -118,14 +120,14 @@ public sealed class MatchSession
                     break;
 
                 case GameProtocol.EndTurn:
-                    var nextPlayer = _players.Keys.FirstOrDefault(id => id != _activePlayerId);
+                    var nextPlayer = _players.Keys.FirstOrDefault(id => id != _state.activePlayerId);
                     if (nextPlayer == null)
                     {
                         await SendErrorToPlayerAsync(playerId, "Waiting for another player to join.");
                         return;
                     }
 
-                    _activePlayerId = nextPlayer;
+                    _state.activePlayerId = nextPlayer;
                     break;
 
                 default:
@@ -133,7 +135,7 @@ public sealed class MatchSession
                     return;
             }
 
-            _revision++;
+            _state.revision++;
             await BroadcastStateAsync();
         }
         finally
@@ -147,7 +149,7 @@ public sealed class MatchSession
         await _gate.WaitAsync();
         try
         {
-            // Keep the player slot and board in memory for this prototype.
+            // Keep the player slot and all match data in memory for this prototype.
             // Reconnection identity and timeouts will be added in a later step.
             if (_players.TryGetValue(playerId, out var player))
                 player.Socket.Abort();
@@ -160,24 +162,41 @@ public sealed class MatchSession
 
     private async Task BroadcastStateAsync()
     {
-        var message = new ServerMessage
-        {
-            type = GameProtocol.State,
-            matchId = MatchId,
-            revision = _revision,
-            activePlayerId = _activePlayerId,
-            players = _players.Select(p => p.Value.Name).ToArray(),
-            balls = _board.balls.Select(b => new BallState
-            {
-                id = b.id,
-                content = b.content,
-                x = b.x,
-                y = b.y
-            }).ToArray()
-        };
+        string[] playerNames = _players.Values.Select(p => p.Name).ToArray();
 
-        foreach (var player in _players.Values.ToArray())
-            await SendDirectAsync(player.Socket, message, player.SendLock);
+        // Build a separate state message for each recipient. Shared board data
+        // is identical, but privatePlayerState is filtered to the recipient.
+        foreach (var pair in _players.ToArray())
+        {
+            if (!_state.TryGetPlayer(pair.Key, out GamePlayerState ownState))
+                continue;
+
+            var sharedBoard = _state.sharedBoard?.Clone() ?? new GameBoardState();
+            var message = new ServerMessage
+            {
+                type = GameProtocol.State,
+                matchId = MatchId,
+                playerId = pair.Key,
+                revision = _state.revision,
+                activePlayerId = _state.activePlayerId,
+                players = playerNames,
+                sharedBoard = sharedBoard,
+                privatePlayerState = ownState.Clone(),
+                // Kept temporarily for the existing smoke test and older
+                // prototype consumers; this mirrors only the public board.
+                balls = (sharedBoard.balls ?? Array.Empty<GameBallState>())
+                    .Where(b => b != null)
+                    .Select(b => new BallState
+                    {
+                        id = b.id,
+                        content = b.content,
+                        x = b.x,
+                        y = b.y
+                    }).ToArray()
+            };
+
+            await SendDirectAsync(pair.Value.Socket, message, pair.Value.SendLock);
+        }
     }
 
     private Task SendErrorToPlayerAsync(string playerId, string message)
@@ -189,8 +208,9 @@ public sealed class MatchSession
         {
             type = GameProtocol.Error,
             matchId = MatchId,
-            revision = _revision,
-            activePlayerId = _activePlayerId,
+            playerId = playerId,
+            revision = _state.revision,
+            activePlayerId = _state.activePlayerId,
             message = message
         }, player.SendLock);
     }
