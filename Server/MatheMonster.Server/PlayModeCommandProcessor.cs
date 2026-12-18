@@ -15,8 +15,12 @@ public static class PlayModeCommandProcessor
         GameMatchState state,
         string playerId,
         ClientMessage command,
+        out bool publicChanged,
+        out bool privateChanged,
         out string error)
     {
+        publicChanged = false;
+        privateChanged = false;
         error = "";
         if (state == null || command == null ||
             !state.TryGetPlayer(playerId, out GamePlayerState player))
@@ -25,27 +29,98 @@ public static class PlayModeCommandProcessor
             return false;
         }
 
+        bool applied;
         switch (command.type)
         {
             case GameProtocol.DrawFromBag:
-                return DrawFromBag(state, player, command, out error);
+                applied = DrawFromBag(state, player, command, out error);
+                break;
             case GameProtocol.ReorderRack:
-                return ReorderRack(player, command, out error);
+                applied = ReorderRack(player, command, out error);
+                break;
             case GameProtocol.PlaceRackBall:
-                return PlaceRackBall(state, player, command, out error);
+                applied = PlaceRackBall(state, player, command, out error);
+                break;
             case GameProtocol.MoveBoardBall:
             case GameProtocol.MoveBall:
-                return MoveBoardBall(state, player, command, out error);
+                applied = MoveBoardBall(state, player, command, out error);
+                break;
             case GameProtocol.MoveBallGroup:
-                return MoveBallGroup(state, player, command, out error);
+                applied = MoveBallGroup(state, player, command, out error);
+                break;
             case GameProtocol.ReturnBoardBallToRack:
-                return ReturnBoardBallToRack(state, player, command, out error);
+                applied = ReturnBoardBallToRack(state, player, command, out error);
+                break;
             case GameProtocol.ReturnBallToBag:
-                return ReturnBallToBag(state, player, command, out error);
+                applied = ReturnBallToBag(state, player, command, out error);
+                break;
             default:
                 error = "Unsupported gameplay command.";
                 return false;
         }
+
+        if (!applied) return false;
+
+        // Private-only actions are delivered only to their owner. Public
+        // changes (including bag counts) are broadcast to both players.
+        switch (command.type)
+        {
+            case GameProtocol.DrawFromBag:
+                publicChanged = true;
+                privateChanged = true;
+                break;
+
+            case GameProtocol.ReorderRack:
+                privateChanged = true;
+                break;
+
+            case GameProtocol.PlaceRackBall:
+                if (command.targetBoardId == "mini")
+                    privateChanged = true;
+                else
+                {
+                    publicChanged = true;
+                    privateChanged = true;
+                }
+                break;
+
+            case GameProtocol.MoveBoardBall:
+            case GameProtocol.MoveBall:
+                if (command.sourceBoardId == "shared" && command.targetBoardId == "shared")
+                    publicChanged = true;
+                else if (command.sourceBoardId == "shared" && command.targetBoardId == "mini")
+                    privateChanged = true;
+                else if (command.sourceBoardId == "mini" && command.targetBoardId == "mini")
+                    privateChanged = true;
+                else
+                {
+                    publicChanged = true;
+                    privateChanged = true;
+                }
+                break;
+
+            case GameProtocol.MoveBallGroup:
+                if (command.sourceBoardId == "shared") publicChanged = true;
+                else privateChanged = true;
+                break;
+
+            case GameProtocol.ReturnBoardBallToRack:
+                if (command.boardId == "shared")
+                {
+                    publicChanged = true;
+                    privateChanged = true;
+                }
+                else privateChanged = true;
+                break;
+
+            case GameProtocol.ReturnBallToBag:
+                publicChanged = true;
+                if (!string.IsNullOrWhiteSpace(command.rackTileId) || command.boardId == "mini")
+                    privateChanged = true;
+                break;
+        }
+
+        return true;
     }
 
     private static bool DrawFromBag(
