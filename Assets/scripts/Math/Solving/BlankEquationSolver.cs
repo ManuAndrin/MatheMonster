@@ -74,8 +74,9 @@ public static class BlankEquationSolver
         // ---- 3. Render each blank-touching equation with alpha and solve ----
         var alphaSolutions = new List<double>();
         bool anyConflict = false;
+        bool hasClassification = false;
         MathEquationSolver.SolveClassification worst =
-            MathEquationSolver.SolveClassification.UniqueSolution;
+            MathEquationSolver.SolveClassification.NoSolution;
 
         foreach (var eq in equations)
         {
@@ -106,7 +107,8 @@ public static class BlankEquationSolver
                     break;
                 }
 
-                worst = MergeWorst(worst, cls);
+                worst = hasClassification ? MergeWorst(worst, cls) : cls;
+                hasClassification = true;
 
                 if (double.TryParse(solStr, NumberStyles.Float,
                         CultureInfo.InvariantCulture,
@@ -139,9 +141,12 @@ public static class BlankEquationSolver
             }
         }
 
-        if (alphaSolutions.Count > 0)
+        if (alphaSolutions.Count > 0 ||
+            worst == MathEquationSolver.SolveClassification.Identity)
         {
-            double fillValue = alphaSolutions[0];
+            // An identity has no isolated root for the root finder to return.
+            // Zero is the default representative of its unrestricted solution set.
+            double fillValue = alphaSolutions.Count > 0 ? alphaSolutions[0] : 0d;
             foreach (var b in blankBalls)
                 result.filled[b] = fillValue;
             result.anyBlankSolved = true;
@@ -353,8 +358,8 @@ public static class BlankEquationSolver
         int Rank(MathEquationSolver.SolveClassification c) => c switch
         {
             MathEquationSolver.SolveClassification.MultipleSolutions => 3,
-            MathEquationSolver.SolveClassification.Identity          => 2,
-            MathEquationSolver.SolveClassification.UniqueSolution    => 1,
+            MathEquationSolver.SolveClassification.UniqueSolution    => 2,
+            MathEquationSolver.SolveClassification.Identity          => 1,
             _                                                          => 0,
         };
         return Rank(a) >= Rank(b) ? a : b;
