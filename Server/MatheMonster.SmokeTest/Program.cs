@@ -411,7 +411,6 @@ await SendAsync(playerB, new ClientMessage
     y = 0
 });
 await RequireErrorAsync(playerB, "mini-board destination is occupied");
-await AssertNoMessageAsync(playerA, "occupied mini-board placement");
 Console.WriteLine("Occupied mini-board placement was rejected without changing or broadcasting state.");
 
 await SendAsync(playerB, new ClientMessage
@@ -426,7 +425,6 @@ await SendAsync(playerB, new ClientMessage
     y = 9
 });
 await RequireErrorAsync(playerB, "Ball not found on the source board");
-await AssertNoMessageAsync(playerA, "move of a nonexistent ball");
 
 await SendAsync(playerB, new ClientMessage
 {
@@ -440,7 +438,6 @@ await SendAsync(playerB, new ClientMessage
     y = 8
 });
 await RequireErrorAsync(playerB, "Ball not found on the source board");
-await AssertNoMessageAsync(playerA, "attempt to move another player's private ball");
 Console.WriteLine("Nonexistent and other-player private balls were rejected.");
 
 await SendAsync(playerB, new ClientMessage
@@ -455,7 +452,6 @@ await SendAsync(playerB, new ClientMessage
     y = 8
 });
 await RequireErrorAsync(playerB, "Outdated match revision");
-await AssertNoMessageAsync(playerA, "outdated-revision command");
 
 // Request a private snapshot through a harmless same-position rack reorder.
 // It proves the rejected commands did not alter either board or the rack.
@@ -478,7 +474,6 @@ Require(bAfterRejectedActions.revision == revision &&
         bAfterRejectedActions.privatePlayerState.rack.Length == 2 &&
         bAfterRejectedActions.privatePlayerState.rack[0].id == "rack-b-2",
     "One of the rejected commands changed the match or private player state.");
-await AssertNoMessageAsync(playerA, "private snapshot after rejected actions");
 Console.WriteLine("Rejected commands left the shared board, mini board, and rack unchanged.");
 
 for (int drawIndex = 0; drawIndex < 3; drawIndex++)
@@ -508,7 +503,6 @@ await SendAsync(playerB, new ClientMessage
     bagKind = (int)GameBagKind.Regular
 });
 await RequireErrorAsync(playerB, "That bag is empty");
-await AssertNoMessageAsync(playerA, "draw from an empty bag");
 
 await SendAsync(playerB, new ClientMessage
 {
@@ -522,7 +516,22 @@ var bAfterEmptyBagRejection = await ReadAsync(playerB);
 Require(bAfterEmptyBagRejection.regularBagRemaining == 0 &&
         bAfterEmptyBagRejection.privatePlayerState.rack.Length == 5,
     "The rejected empty-bag draw changed the bag count or rack.");
-await AssertNoMessageAsync(playerA, "private snapshot after empty-bag rejection");
+
+// A valid public action flushes the opponent's receive queue. If any rejected
+// command incorrectly broadcast a state update, this read would receive that
+// stale message instead of the expected turn update.
+await SendAsync(playerB, new ClientMessage
+{
+    type = GameProtocol.EndTurn,
+    expectedRevision = revision,
+    expectedPrivateRevision = bPrivateRevisionAfterTurn
+});
+var aAfterRejectedActions = await ReadAsync(playerA);
+var bAfterRejectedActions = await ReadAsync(playerB);
+Require(aAfterRejectedActions.revision == revision + 1 &&
+        bAfterRejectedActions.revision == aAfterRejectedActions.revision &&
+        aAfterRejectedActions.activePlayerId == firstPlayerId,
+    "A rejected action unexpectedly broadcast a state update or changed the turn.");
 Console.WriteLine("Drawing from an empty bag was rejected without changing state or notifying the opponent.");
 
 RunDirectCommandRejectionChecks();
@@ -582,21 +591,6 @@ static async Task RequireErrorAsync(ClientWebSocket socket, string expectedText)
         $"Expected server error containing '{expectedText}', but received '{message.type}'.");
     Require(message.message.Contains(expectedText, StringComparison.OrdinalIgnoreCase),
         $"Expected error containing '{expectedText}', but received '{message.message}'.");
-}
-
-static async Task AssertNoMessageAsync(ClientWebSocket socket, string action)
-{
-    using var timeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
-    try
-    {
-        var message = await ReadRawAsync(socket, timeout.Token);
-        throw new InvalidOperationException(
-            $"The opponent received an unexpected '{message.type}' message after {action}.");
-    }
-    catch (OperationCanceledException) when (timeout.IsCancellationRequested)
-    {
-        // No message arrived during the observation window.
-    }
 }
 
 static void RunDirectCommandRejectionChecks()
