@@ -42,6 +42,8 @@ public sealed class MatchSession
                 : initialBag.Clone()
         };
 
+        NormalizeVariableText(_state.sharedBoard);
+
         if (!PlayModeStateValidator.ValidateSharedBoardAndBag(
                 _state.sharedBoard, _state.bag, out string validationError))
             throw new ArgumentException(validationError, nameof(initialSharedBoard));
@@ -72,6 +74,7 @@ public sealed class MatchSession
                 ? new GamePlayerState(playerId)
                 : initialPrivateState.Clone();
             playerState.playerId = playerId;
+            NormalizeVariableText(playerState.miniBoard);
 
             if (!PlayModeStateValidator.ValidatePlayerState(
                     playerState, _state.sharedBoard, playerStates, out string validationError))
@@ -192,6 +195,13 @@ public sealed class MatchSession
         {
             _gate.Release();
         }
+    }
+
+    private static void NormalizeVariableText(GameBoardState board)
+    {
+        if (board?.balls == null) return;
+        foreach (GameBallState ball in board.balls)
+            ball?.SyncVariableFromText();
     }
 
     private async Task BroadcastStateAsync()
