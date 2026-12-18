@@ -270,10 +270,17 @@ public class TileRackUI : MonoBehaviour
             ? multiDefinition.TypeName
             : (isTextBall ? displayContent : BallShapes.DisplayGlyph(displayContent));
         text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        text.fontSize = isMultiBall ? 18 : 40;
+        int labelLength = text.text != null ? text.text.Length : 0;
+        int preferredFontSize = isMultiBall ? 16 :
+            labelLength >= 5 ? 18 :
+            labelLength == 4 ? 22 :
+            labelLength == 3 ? 27 : 40;
+        text.fontSize = preferredFontSize;
         text.resizeTextForBestFit = true;
         text.resizeTextMinSize = 10;
-        text.resizeTextMaxSize = isMultiBall ? 18 : 40;
+        text.resizeTextMaxSize = preferredFontSize;
+        text.horizontalOverflow = HorizontalWrapMode.Overflow;
+        text.verticalOverflow = VerticalWrapMode.Truncate;
         text.alignment = TextAnchor.MiddleCenter;
         text.color = (isBagBall && !isMonster) ? Color.white : Color.black;
 
