@@ -54,6 +54,7 @@ public class GridDragController : MonoBehaviour
     /// in Play mode. When true (default), Play mode locks bag balls.
     /// </summary>
     public static bool LockBagBallsInPlay { get; private set; } = true;
+    public static void SetLockBagBallsInPlay(bool value) => LockBagBallsInPlay = value;
 
     public static GridDragController InstanceOrNull { get; private set; }
 
@@ -1248,25 +1249,7 @@ public class GridDragController : MonoBehaviour
     {
         if (!(GameModeHost.CurrentMode is DevMode)) return;
 
-        // Position: above the action strip buttons on the right.
-        // Action buttons sit at anchoredPosition (-20, 280..580) with size 165x84.
-        // We'll put the slider just above the topmost action button, near the right edge.
-        float w = 220f;
-        float h = 40f;
-        float x = Screen.width  - w - 20f;
-        float y = 60f;   // near the top of the screen, always visible
 
-        GUI.Box(new Rect(x - 8f, y - 8f, w + 16f, h + 16f), GUIContent.none);
-
-        GUILayout.BeginArea(new Rect(x, y, w, h));
-        GUILayout.BeginHorizontal();
-        GUILayout.Label("Lock Bag Balls:", GUILayout.Width(110f));
-        bool newValue = GUILayout.Toggle(LockBagBallsInPlay, "");
-        GUILayout.EndHorizontal();
-        GUILayout.EndArea();
-
-        if (newValue != LockBagBallsInPlay)
-            LockBagBallsInPlay = newValue;
     }
 
         public static bool IsBagBallLockedInPlay()
