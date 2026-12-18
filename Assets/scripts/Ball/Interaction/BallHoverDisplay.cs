@@ -146,7 +146,7 @@ public sealed class BallHoverDisplay : MonoBehaviour
         var sourceLabel = hoveredBall.GetComponentInChildren<TextMeshPro>();
         if (sourceLabel == null)
         {
-            ballLabelText.text = hoveredBall.GetFullContentForHover();
+            ballLabelText.text = BallShapes.DisplayGlyph(hoveredBall.GetFullContentForHover());
             ballLabelText.color = new Color(0.05f, 0.05f, 0.05f, 1f);
             return;
         }
