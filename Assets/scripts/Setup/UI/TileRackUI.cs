@@ -162,7 +162,7 @@ public class TileRackUI : MonoBehaviour
     }
 
     public bool AddTile(
-        string content, bool isBagBall, bool isMonster = false, string ballId = null)
+        string content, bool isBagBall, bool isMonster = false, string ballId = null, int insertionIndex = -1)
     {
         if (!CanAcceptTile(isBagBall)) return false;
         if (string.IsNullOrWhiteSpace(ballId))
@@ -172,12 +172,17 @@ public class TileRackUI : MonoBehaviour
             MultiBallMonsterFactory.FindDefinition(content) != null;
 
         var entries = GetEntries();
-        int insertionIndex = entries.Count;
+        int targetIndex = insertionIndex;
 
         // Board-to-rack drops are inserted at the pointer. Other additions
-        // (for example, a displaced board occupant) are appended.
-        if (IsMouseOver(Input.mousePosition))
-            insertionIndex = GetInsertionIndex(Input.mousePosition, entries.Count + 1);
+        // (for example, a displaced board occupant) are appended. Snapshot
+        // restoration can supply an explicit index to preserve rack order.
+        if (targetIndex < 0)
+        {
+            targetIndex = entries.Count;
+            if (IsMouseOver(Input.mousePosition))
+                targetIndex = GetInsertionIndex(Input.mousePosition, entries.Count + 1);
+        }
 
         var entry = new RackEntry
         {
@@ -189,7 +194,7 @@ public class TileRackUI : MonoBehaviour
             GameObject = BuildTile(content, isBagBall, isMonster, isMultiBall, ballId, isPreview: false)
         };
 
-        entries.Insert(Mathf.Clamp(insertionIndex, 0, entries.Count), entry);
+        entries.Insert(Mathf.Clamp(targetIndex, 0, entries.Count), entry);
         SetEntries(entries);
         ClearInsertionPreview(false);
         UpdateLayout();
