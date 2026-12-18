@@ -407,7 +407,7 @@ await SendAsync(playerB, new ClientMessage
     expectedPrivateRevision = bPrivateRevisionAfterTurn,
     rackTileId = "rack-b-1",
     targetBoardId = "mini",
-    x = 0,
+    x = 1,
     y = 0
 });
 await RequireErrorAsync(playerB, "mini-board destination is occupied");
