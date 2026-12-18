@@ -39,9 +39,9 @@ await SendAsync(playerA, new ClientMessage
     {
         balls = new[]
         {
-            new GameBallState("ball-1", "2", 0, 0),
-            new GameBallState("ball-2", "+", 1, 0),
-            new GameBallState("ball-3", "3", 2, 0)
+            new GameBallState("ball-1", "2", 0, 0) { isBagBall = true },
+            new GameBallState("ball-2", "+", 1, 0) { isBagBall = true },
+            new GameBallState("ball-3", "3", 2, 0) { isBagBall = true }
         }
     },
     initialPrivatePlayerState = new GamePlayerState
