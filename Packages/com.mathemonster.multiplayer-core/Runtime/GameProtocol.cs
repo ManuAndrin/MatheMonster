@@ -1,10 +1,9 @@
 namespace MatheMonster.Multiplayer
 {
     /// <summary>
-    /// Wire-format contracts shared by Unity and the standalone server.
-    /// Keep these types free of UnityEngine and server-framework dependencies.
-    /// Public fields are intentional: Unity JsonUtility and System.Text.Json
-    /// (configured with IncludeFields) can both serialize them.
+    /// Wire-format command envelope shared by Unity and the standalone server.
+    /// Commands express player intent; the server validates and applies them.
+    /// Unused fields are left at their defaults for each command type.
     /// </summary>
     [System.Serializable]
     public sealed class ClientMessage
@@ -13,10 +12,25 @@ namespace MatheMonster.Multiplayer
         public string type = "";
         public string matchId = "";
         public string playerName = "";
+        public string commandId = "";
         public long expectedRevision = -1;
+
+        // Rack and bag actions.
+        public string rackTileId = "";
+        public int rackIndex = -1;
+        public int bagKind;
+
+        // Board actions. "shared" is the public main board; "mini" is the
+        // sender's private mini board where a command supports boardId.
+        public string boardId = "shared";
         public string ballId = "";
+        public string[] ballIds = new string[0];
         public int x;
         public int y;
+        public string content = "";
+        public int facing;
+        public int bracketLevel;
+        public string source = "";
     }
 
     [System.Serializable]
@@ -50,7 +64,21 @@ namespace MatheMonster.Multiplayer
 
         public const string CreateMatch = "create-match";
         public const string JoinMatch = "join-match";
-        public const string MoveBall = "move-ball";
+
+        public const string DrawFromBag = "draw-from-bag";
+        public const string ReorderRack = "reorder-rack";
+        public const string PlaceRackBall = "place-rack-ball";
+        public const string MoveBoardBall = "move-board-ball";
+        public const string MoveBallGroup = "move-ball-group";
+        public const string ReturnBoardBallToRack = "return-board-ball-to-rack";
+        public const string ReturnBallToBag = "return-ball-to-bag";
+        public const string CopyBall = "copy-ball";
+        public const string EditBallContent = "edit-ball-content";
+        public const string DeleteBall = "delete-ball";
+        public const string SetBracketLevel = "set-bracket-level";
+        public const string SetBallFacing = "set-ball-facing";
+        public const string MoveMiniBoardBall = "move-mini-board-ball";
+        public const string EditMiniBoardBall = "edit-mini-board-ball";
         public const string EndTurn = "end-turn";
 
         public const string State = "state";
