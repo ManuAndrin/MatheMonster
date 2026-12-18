@@ -122,6 +122,29 @@ Console.WriteLine("Rack reorder was applied privately.");
 
 await SendAsync(playerA, new ClientMessage
 {
+    type = GameProtocol.MoveBallGroup,
+    expectedRevision = revision,
+    sourceBoardId = "shared",
+    targetBoardId = "shared",
+    ballIds = new[] { "ball-1", "ball-2" },
+    x = 0,
+    y = 1
+});
+var aGroupMoved = await ReadAsync(playerA);
+var bSawGroupMove = await ReadAsync(playerB);
+revision = aGroupMoved.revision;
+Require(aGroupMoved.sharedBoard.TryGetBall("ball-1", out GameBallState groupOne) &&
+        groupOne.x == 0 && groupOne.y == 1,
+    "The group anchor did not move to the requested location.");
+Require(aGroupMoved.sharedBoard.TryGetBall("ball-2", out GameBallState groupTwo) &&
+        groupTwo.x == 1 && groupTwo.y == 1,
+    "The group did not preserve the second ball's relative offset.");
+Require(aGroupMoved.revision == bSawGroupMove.revision,
+    "Group movement was not synchronized to the opponent.");
+Console.WriteLine("Group movement was applied atomically with relative offsets preserved.");
+
+await SendAsync(playerA, new ClientMessage
+{
     type = GameProtocol.PlaceRackBall,
     expectedRevision = revision,
     rackTileId = "rack-a-1",
