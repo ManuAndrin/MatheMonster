@@ -160,9 +160,16 @@ public static class BlankEquationSolver
         result.classification = worst;
 #if UNITY_EDITOR
         if (worst == MathEquationSolver.SolveClassification.Identity)
+        {
+            double selectedValue = double.NaN;
+            foreach (double value in result.filled.Values)
+            {
+                selectedValue = value;
+                break;
+            }
             Debug.Log($"[BlankIdentityResult] blanks={blankBalls.Count}, filled={result.filled.Count}, " +
-                $"value={(result.filled.Count > 0 ? result.filled.Values.GetEnumerator().MoveNext().ToString() : "none")}, " +
-                $"finiteRoots={alphaSolutions.Count}");
+                $"value={selectedValue}, finiteRoots={alphaSolutions.Count}");
+        }
 #endif
         return result;
     }
