@@ -126,6 +126,19 @@ public sealed class MatchSession
                 return;
             }
 
+            if (!_state.TryGetPlayer(playerId, out GamePlayerState ownState))
+                return;
+
+            if (command.expectedPrivateRevision >= 0 &&
+                command.expectedPrivateRevision != ownState.privateRevision)
+            {
+                await SendErrorToPlayerAsync(playerId, "Outdated private player state. Request your latest state.");
+                return;
+            }
+
+            bool publicChanged;
+            bool privateChanged = false;
+
             if (command.type == GameProtocol.EndTurn)
             {
                 var nextPlayer = _players.Keys.FirstOrDefault(id => id != _state.activePlayerId);
@@ -136,15 +149,28 @@ public sealed class MatchSession
                 }
 
                 _state.activePlayerId = nextPlayer;
+                publicChanged = true;
             }
-            else if (!PlayModeCommandProcessor.TryApply(_state, playerId, command, out string commandError))
+            else if (!PlayModeCommandProcessor.TryApply(
+                         _state, playerId, command,
+                         out publicChanged, out privateChanged, out string commandError))
             {
                 await SendErrorToPlayerAsync(playerId, commandError);
                 return;
             }
 
-            _state.revision++;
-            await BroadcastStateAsync();
+            if (privateChanged)
+                ownState.privateRevision++;
+
+            if (publicChanged)
+            {
+                _state.revision++;
+                await BroadcastStateAsync();
+            }
+            else if (privateChanged && _players.TryGetValue(playerId, out PlayerConnection ownConnection))
+            {
+                await SendStateToPlayerAsync(playerId, ownConnection);
+            }
         }
         finally
         {
@@ -170,43 +196,51 @@ public sealed class MatchSession
 
     private async Task BroadcastStateAsync()
     {
-        string[] playerNames = _players.Values.Select(p => p.Name).ToArray();
-
-        // Build a separate state message for each recipient. Shared board data
-        // is identical, but privatePlayerState is filtered to the recipient.
         foreach (var pair in _players.ToArray())
         {
-            if (!_state.TryGetPlayer(pair.Key, out GamePlayerState ownState))
-                continue;
-
-            var sharedBoard = _state.sharedBoard?.Clone() ?? new GameBoardState();
-            var message = new ServerMessage
-            {
-                type = GameProtocol.State,
-                matchId = MatchId,
-                playerId = pair.Key,
-                revision = _state.revision,
-                activePlayerId = _state.activePlayerId,
-                regularBagRemaining = _state.bag?.GetRemainingCount(GameBagKind.Regular) ?? 0,
-                monsterBagRemaining = _state.bag?.GetRemainingCount(GameBagKind.Monster) ?? 0,
-                players = playerNames,
-                sharedBoard = sharedBoard,
-                privatePlayerState = ownState.Clone(),
-                // Kept temporarily for the existing smoke test and older
-                // prototype consumers; this mirrors only the public board.
-                balls = (sharedBoard.balls ?? Array.Empty<GameBallState>())
-                    .Where(b => b != null)
-                    .Select(b => new BallState
-                    {
-                        id = b.id,
-                        content = b.content,
-                        x = b.x,
-                        y = b.y
-                    }).ToArray()
-            };
-
-            await SendDirectAsync(pair.Value.Socket, message, pair.Value.SendLock);
+            if (_state.TryGetPlayer(pair.Key, out GamePlayerState ownState))
+                await SendStateToPlayerAsync(pair.Key, pair.Value, ownState);
         }
+    }
+
+    private Task SendStateToPlayerAsync(string playerId, PlayerConnection connection)
+    {
+        if (!_state.TryGetPlayer(playerId, out GamePlayerState ownState))
+            return Task.CompletedTask;
+
+        return SendStateToPlayerAsync(playerId, connection, ownState);
+    }
+
+    private Task SendStateToPlayerAsync(
+        string playerId, PlayerConnection connection, GamePlayerState ownState)
+    {
+        var sharedBoard = _state.sharedBoard?.Clone() ?? new GameBoardState();
+        var message = new ServerMessage
+        {
+            type = GameProtocol.State,
+            matchId = MatchId,
+            playerId = playerId,
+            revision = _state.revision,
+            privateRevision = ownState.privateRevision,
+            activePlayerId = _state.activePlayerId,
+            regularBagRemaining = _state.bag?.GetRemainingCount(GameBagKind.Regular) ?? 0,
+            monsterBagRemaining = _state.bag?.GetRemainingCount(GameBagKind.Monster) ?? 0,
+            players = _players.Values.Select(p => p.Name).ToArray(),
+            sharedBoard = sharedBoard,
+            privatePlayerState = ownState.Clone(),
+            // Legacy compatibility: this mirrors only the public board.
+            balls = (sharedBoard.balls ?? Array.Empty<GameBallState>())
+                .Where(b => b != null)
+                .Select(b => new BallState
+                {
+                    id = b.id,
+                    content = b.content,
+                    x = b.x,
+                    y = b.y
+                }).ToArray()
+        };
+
+        return SendDirectAsync(connection.Socket, message, connection.SendLock);
     }
 
     private Task SendErrorToPlayerAsync(string playerId, string message)
@@ -220,6 +254,8 @@ public sealed class MatchSession
             matchId = MatchId,
             playerId = playerId,
             revision = _state.revision,
+            privateRevision = _state.TryGetPlayer(playerId, out GamePlayerState ownState)
+                ? ownState.privateRevision : 0,
             activePlayerId = _state.activePlayerId,
             message = message
         }, player.SendLock);
