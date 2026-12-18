@@ -1,6 +1,7 @@
 using System.Net.WebSockets;
 using System.Text.Json;
 using MatheMonster.Multiplayer;
+using MatheMonster.GameCore;
 
 namespace MatheMonster.Server;
 
@@ -19,11 +20,16 @@ public sealed class MatchSession
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<string, PlayerConnection> _players = new();
-    private readonly List<BallState> _balls = new()
+    // The server now owns the same Unity-independent board model that
+    // the Unity client will adapt to in a later integration step.
+    private readonly GameBoardState _board = new GameBoardState
     {
-        new BallState { id = "ball-1", content = "2", x = 0, y = 0 },
-        new BallState { id = "ball-2", content = "+", x = 1, y = 0 },
-        new BallState { id = "ball-3", content = "3", x = 2, y = 0 }
+        balls = new[]
+        {
+            new GameBallState("ball-1", "2", 0, 0),
+            new GameBallState("ball-2", "+", 1, 0),
+            new GameBallState("ball-3", "3", 2, 0)
+        }
     };
 
     private long _revision;
@@ -90,21 +96,25 @@ public sealed class MatchSession
             switch (command.type)
             {
                 case GameProtocol.MoveBall:
-                    var ball = _balls.FirstOrDefault(b => b.id == command.ballId);
-                    if (ball == null)
+                    if (!_board.TryGetBall(command.ballId, out GameBallState ball))
                     {
                         await SendErrorToPlayerAsync(playerId, "Ball not found.");
                         return;
                     }
 
-                    if (_balls.Any(b => b.id != ball.id && b.x == command.x && b.y == command.y))
+                    if (_board.IsOccupied(command.x, command.y, ball.id))
                     {
                         await SendErrorToPlayerAsync(playerId, "Destination cell is occupied.");
                         return;
                     }
 
-                    ball.x = command.x;
-                    ball.y = command.y;
+                    // Keep board mutation rules in GameCore rather than duplicating
+                    // them in the transport/server layer.
+                    if (!_board.TryMoveBall(command.ballId, command.x, command.y))
+                    {
+                        await SendErrorToPlayerAsync(playerId, "Move could not be applied.");
+                        return;
+                    }
                     break;
 
                 case GameProtocol.EndTurn:
@@ -157,7 +167,7 @@ public sealed class MatchSession
             revision = _revision,
             activePlayerId = _activePlayerId,
             players = _players.Select(p => p.Value.Name).ToArray(),
-            balls = _balls.Select(b => new BallState
+            balls = _board.balls.Select(b => new BallState
             {
                 id = b.id,
                 content = b.content,
