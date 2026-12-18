@@ -12,6 +12,10 @@ public class TileRackUI : MonoBehaviour
     private const float RackPanelWidth = 820f;
     private const float RackPanelHeight = 120f;
     private const float PreviewAlpha = 0.36f;
+    private const float OverlapStagger = 5f;
+    private const float HoverLift = 16f;
+
+    private GameObject _hoveredTile;
 
     private RectTransform _contentRect;
     private RectTransform _panelRect;
@@ -95,14 +99,17 @@ public class TileRackUI : MonoBehaviour
         return Mathf.Max(1f, Mathf.Min(PreferredTileSpacing, spacingThatFits));
     }
 
-    private Vector2 GetSlotPosition(int slotIndex, int count)
+    private Vector2 GetSlotPosition(int slotIndex, int count, bool stagger = true)
     {
         if (count <= 0) return Vector2.zero;
 
         float spacing = GetTileSpacing(count);
         float totalWidth = TileSize + (count - 1) * spacing;
         float firstCenter = -totalWidth * 0.5f + TileSize * 0.5f;
-        return new Vector2(firstCenter + slotIndex * spacing, 0f);
+        float verticalOffset = stagger && spacing < TileSize * 0.9f
+            ? ((slotIndex & 1) == 0 ? 0f : OverlapStagger)
+            : 0f;
+        return new Vector2(firstCenter + slotIndex * spacing, verticalOffset);
     }
 
     private int CountEntries()
@@ -145,6 +152,9 @@ public class TileRackUI : MonoBehaviour
             // Keep the visual draw order aligned with the hand order when
             // cards overlap at larger hand sizes.
             entry.GameObject.transform.SetSiblingIndex(i);
+
+            if (entry.GameObject == _hoveredTile && rect != null)
+                rect.anchoredPosition += Vector2.up * HoverLift;
         }
     }
 
@@ -261,6 +271,9 @@ public class TileRackUI : MonoBehaviour
             : (isTextBall ? displayContent : BallShapes.DisplayGlyph(displayContent));
         text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         text.fontSize = isMultiBall ? 18 : 40;
+        text.resizeTextForBestFit = true;
+        text.resizeTextMinSize = 10;
+        text.resizeTextMaxSize = isMultiBall ? 18 : 40;
         text.alignment = TextAnchor.MiddleCenter;
         text.color = (isBagBall && !isMonster) ? Color.white : Color.black;
 
@@ -294,9 +307,36 @@ public class TileRackUI : MonoBehaviour
                 }
             });
             trigger.triggers.Add(down);
+
+            var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+            enter.callback.AddListener(_ => SetHoveredTile(tileGo));
+            trigger.triggers.Add(enter);
+
+            var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+            exit.callback.AddListener(_ =>
+            {
+                if (_hoveredTile == tileGo)
+                    SetHoveredTile(null);
+            });
+            trigger.triggers.Add(exit);
         }
 
         return tileGo;
+    }
+
+    private void SetHoveredTile(GameObject tileGo)
+    {
+        if (_hoveredTile == tileGo) return;
+        _hoveredTile = tileGo;
+        UpdateLayout();
+        if (_hoveredTile != null)
+            _hoveredTile.transform.SetAsLastSibling();
+    }
+
+    public static bool IsPointerOverRack(Vector2 screenPos)
+    {
+        var rack = FindFirstObjectByType<TileRackUI>();
+        return rack != null && rack.IsMouseOver(screenPos);
     }
 
     private int FindSlotOfTile(GameObject tileGo)
@@ -559,6 +599,7 @@ public class TileRackUI : MonoBehaviour
         }
 
         _dragTileGroup = null;
+        _hoveredTile = null;
         UpdateLayout();
     }
 
