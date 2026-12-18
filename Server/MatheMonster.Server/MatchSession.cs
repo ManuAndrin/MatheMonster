@@ -181,7 +181,7 @@ public sealed class MatchSession
             matchId = MatchId,
             revision = _revision,
             activePlayerId = _activePlayerId,
-            message
+            message = message
         }, player.SendLock);
     }
 
