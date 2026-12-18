@@ -13,7 +13,7 @@ public static class BagActions
 {
     private static bool IsMultiplayerActive()
         => PlayModeMultiplayerClient.Instance != null &&
-           PlayModeMultiplayerClient.Instance.IsConnected;
+           PlayModeMultiplayerClient.Instance.IsSessionActive;
 
     /// <summary>Delete every non-bag ball from the main board.</summary>
     public static void ClearMainBoard()
