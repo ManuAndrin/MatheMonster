@@ -103,6 +103,23 @@ Require(aDrew.privatePlayerState.rack.Length == 2, "The drawn ball was not added
 Require(bSawDraw.privatePlayerState.rack.Length == 0, "The opponent received the owner's private rack.");
 Console.WriteLine("Server-authoritative bag draw updated public counts and kept the drawn tile private.");
 
+string drawnTileId = aDrew.privatePlayerState.rack[1].id;
+await SendAsync(playerA, new ClientMessage
+{
+    type = GameProtocol.ReorderRack,
+    expectedRevision = revision,
+    rackTileId = drawnTileId,
+    rackIndex = 0
+});
+var aReordered = await ReadAsync(playerA);
+var bSawReorder = await ReadAsync(playerB);
+revision = aReordered.revision;
+Require(aReordered.privatePlayerState.rack[0].id == drawnTileId,
+    "Rack reorder did not move the selected tile to the requested index.");
+Require(bSawReorder.privatePlayerState.rack.Length == 0,
+    "Opponent received rack contents after a private reorder.");
+Console.WriteLine("Rack reorder was applied privately.");
+
 await SendAsync(playerA, new ClientMessage
 {
     type = GameProtocol.PlaceRackBall,
@@ -123,6 +140,27 @@ Require(aPlaced.privatePlayerState.rack.Length == 1,
 Require(bSawPlacement.privatePlayerState.rack.Length == 0,
     "Opponent received private rack contents after placement.");
 Console.WriteLine("Rack-to-shared-board placement was validated and synchronized.");
+
+await SendAsync(playerA, new ClientMessage
+{
+    type = GameProtocol.MoveBoardBall,
+    expectedRevision = revision,
+    sourceBoardId = "shared",
+    targetBoardId = "mini",
+    ballId = "rack-a-1",
+    x = 0,
+    y = 0
+});
+var aCopiedToMini = await ReadAsync(playerA);
+var bSawMiniCopy = await ReadAsync(playerB);
+revision = aCopiedToMini.revision;
+Require(aCopiedToMini.sharedBoard.TryGetBall("rack-a-1", out _),
+    "Copying a shared bag ball to the mini board removed the shared original.");
+Require(aCopiedToMini.privatePlayerState.miniBoard.balls.Length == 2,
+    "Shared bag ball was not copied to the owner's mini board.");
+Require(bSawMiniCopy.privatePlayerState.miniBoard.balls.Length == 0,
+    "Opponent received the owner's private mini-board copy.");
+Console.WriteLine("Shared-to-mini bag-ball copy preserved the original and remained private.");
 
 await SendAsync(playerA, new ClientMessage
 {
