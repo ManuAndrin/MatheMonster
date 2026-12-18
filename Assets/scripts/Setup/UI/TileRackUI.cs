@@ -50,7 +50,7 @@ public class TileRackUI : MonoBehaviour
         panelRect.anchorMin = new Vector2(0.5f, 0.02f);
         panelRect.anchorMax = new Vector2(0.5f, 0.02f);
         panelRect.pivot = new Vector2(0.5f, 0f);
-        panelRect.anchoredPosition = Vector2.zero;
+        panelRect.anchoredPosition = new Vector2(90f, 0f);
         panelRect.sizeDelta = new Vector2(RackPanelWidth, RackPanelHeight);
         _panelRect = panelRect;
 
