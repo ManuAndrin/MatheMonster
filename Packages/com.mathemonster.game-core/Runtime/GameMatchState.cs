@@ -45,6 +45,7 @@ namespace MatheMonster.GameCore
         public string playerId = "";
         public RackTileState[] rack = new RackTileState[0];
         public GameBoardState miniBoard = new GameBoardState();
+        public long privateRevision;
 
         public GamePlayerState()
         {
@@ -57,7 +58,10 @@ namespace MatheMonster.GameCore
 
         public GamePlayerState Clone()
         {
-            var copy = new GamePlayerState(playerId);
+            var copy = new GamePlayerState(playerId)
+            {
+                privateRevision = privateRevision
+            };
             int rackCount = rack == null ? 0 : rack.Length;
             copy.rack = new RackTileState[rackCount];
             for (int i = 0; i < rackCount; i++)
