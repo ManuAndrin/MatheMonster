@@ -143,6 +143,30 @@ Require(bMovedMiniOutOfTurn.privatePlayerState.miniBoard.TryGetBall(
     "Out-of-turn mini-board movement was not applied.");
 Console.WriteLine("Out-of-turn rack and mini-board organization was accepted privately.");
 
+// The same inactive player must still be blocked from touching the shared board.
+await SendAsync(playerB, new ClientMessage
+{
+    type = GameProtocol.MoveBoardBall,
+    expectedRevision = revision,
+    expectedPrivateRevision = bMovedMiniOutOfTurn.privateRevision,
+    sourceBoardId = "shared",
+    targetBoardId = "shared",
+    ballId = "ball-1",
+    x = 0,
+    y = 2
+});
+bool mainBoardMoveRejected = false;
+try
+{
+    await ReadAsync(playerB);
+}
+catch (InvalidOperationException exception) when (
+    exception.Message.Contains("It is not your turn.", StringComparison.Ordinal))
+{
+    mainBoardMoveRejected = true;
+}
+Require(mainBoardMoveRejected, "An inactive player was allowed to move a main-board ball.");
+
 await SendAsync(playerA, new ClientMessage
 {
     type = GameProtocol.DrawFromBag,
