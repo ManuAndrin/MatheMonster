@@ -109,42 +109,21 @@ public sealed class MatchSession
                 return;
             }
 
-            switch (command.type)
+            if (command.type == GameProtocol.EndTurn)
             {
-                case GameProtocol.MoveBall:
-                    if (!_state.sharedBoard.TryGetBall(command.ballId, out GameBallState ball))
-                    {
-                        await SendErrorToPlayerAsync(playerId, "Ball not found.");
-                        return;
-                    }
-
-                    if (_state.sharedBoard.IsOccupied(command.x, command.y, ball.id))
-                    {
-                        await SendErrorToPlayerAsync(playerId, "Destination cell is occupied.");
-                        return;
-                    }
-
-                    if (!_state.sharedBoard.TryMoveBall(command.ballId, command.x, command.y))
-                    {
-                        await SendErrorToPlayerAsync(playerId, "Move could not be applied.");
-                        return;
-                    }
-                    break;
-
-                case GameProtocol.EndTurn:
-                    var nextPlayer = _players.Keys.FirstOrDefault(id => id != _state.activePlayerId);
-                    if (nextPlayer == null)
-                    {
-                        await SendErrorToPlayerAsync(playerId, "Waiting for another player to join.");
-                        return;
-                    }
-
-                    _state.activePlayerId = nextPlayer;
-                    break;
-
-                default:
-                    await SendErrorToPlayerAsync(playerId, "Unknown command type.");
+                var nextPlayer = _players.Keys.FirstOrDefault(id => id != _state.activePlayerId);
+                if (nextPlayer == null)
+                {
+                    await SendErrorToPlayerAsync(playerId, "Waiting for another player to join.");
                     return;
+                }
+
+                _state.activePlayerId = nextPlayer;
+            }
+            else if (!PlayModeCommandProcessor.TryApply(_state, playerId, command, out string commandError))
+            {
+                await SendErrorToPlayerAsync(playerId, commandError);
+                return;
             }
 
             _state.revision++;
@@ -191,6 +170,8 @@ public sealed class MatchSession
                 playerId = pair.Key,
                 revision = _state.revision,
                 activePlayerId = _state.activePlayerId,
+                regularBagRemaining = _state.bag?.GetRemainingCount(GameBagKind.Regular) ?? 0,
+                monsterBagRemaining = _state.bag?.GetRemainingCount(GameBagKind.Monster) ?? 0,
                 players = playerNames,
                 sharedBoard = sharedBoard,
                 privatePlayerState = ownState.Clone(),
