@@ -634,6 +634,56 @@ public class GridDragController : MonoBehaviour
         BoardContext targetCtx = null;
         bool hasBoard = FindBoardAtScreenPos(Input.mousePosition, out targetCtx);
 
+        // A selected group becomes one rack tile per ball. Validate and add
+        // the complete group atomically before removing any source balls.
+        var selectedRack = FindFirstObjectByType<TileRackUI>();
+        bool selectedGroupOverRack = selectedRack != null &&
+            selectedRack.IsMouseOver(Input.mousePosition);
+        if (selectedGroupOverRack && !_rigidMultiBallDrag)
+        {
+            var rackTiles = new List<(string content, bool isBagBall, bool isMonster)>();
+            foreach (var entry in _groupBalls)
+            {
+                if (entry.bn == null)
+                {
+                    CancelGroupDrag();
+                    return;
+                }
+
+                rackTiles.Add((
+                    entry.bn.GetRawDisplayedKey(),
+                    entry.gb != null && entry.gb.GetComponent<BagBallMarker>() != null,
+                    entry.gb != null && entry.gb.GetComponent<MonsterBall>() != null));
+            }
+
+            if (!selectedRack.AddTiles(rackTiles))
+            {
+                CancelGroupDrag();
+                return;
+            }
+
+            foreach (var entry in _groupBalls)
+            {
+                _groupBoard.ClearBracket(entry.cell);
+                if (entry.gb != null) Destroy(entry.gb.gameObject);
+            }
+
+            _groupBalls.Clear();
+            _rigidMultiBallDrag = false;
+            LassoSelection.Clear();
+            if (Highlighter != null) Highlighter.Hide();
+            HistoryFor(_groupBoard)?.Cancel();
+
+            _isDragging = false;
+            _pendingClickBall = null;
+            _groupDragPending = false;
+            _dragBall = null;
+            _dragBallNumber = null;
+            _originBoard = null;
+            _originCamera = null;
+            return;
+        }
+
         // Multi-ball monsters are rigid structures and cannot be split across boards.
         if (_rigidMultiBallDrag)
         {
@@ -718,12 +768,25 @@ public class GridDragController : MonoBehaviour
 
             if (anyCopy)
             {
-                // Restore originals, then spawn copies at same-relative offsets.
+                // Restore originals, then spawn copies using the grabbed ball
+                // as the destination anchor. Reject the whole copy if any
+                // destination cell is already occupied.
                 Vector3 world = ScreenToWorldOnBoard(targetCtx, Input.mousePosition);
-                Vector2Int cell = _groupBoard.WorldToCell(world);
-                Vector2Int delta = cell - _groupGrabCell;
-
+                Vector2Int targetAnchor = targetCtx.Board.WorldToCell(world);
+                var copyTarget = targetCtx.Board;
                 var copies = new List<(BallNumber source, Vector2Int targetCell)>();
+
+                foreach (var e in _groupBalls)
+                {
+                    Vector2Int destinationCell = targetAnchor + (e.cell - _groupGrabCell);
+                    if (copyTarget.IsOccupied(destinationCell))
+                    {
+                        CancelGroupDrag();
+                        return;
+                    }
+                    copies.Add((e.bn, destinationCell));
+                }
+
                 foreach (var e in _groupBalls)
                 {
                     _groupBoard.Place(e.cell, e.bn);
@@ -732,14 +795,10 @@ public class GridDragController : MonoBehaviour
                     BoardContext originCtx = GetOriginContext();
                     if (originCtx != null)
                         ApplyLayerRecursive(e.gb.gameObject, originCtx.LayerIndex);
-
-                    copies.Add((e.bn, e.cell + delta));
                 }
                 if (Highlighter != null) Highlighter.Hide();
 
-                // Copy target is always the MiniBoard in the only mode that
-                // returns CopyTo (Play). Use the board's registered layer.
-                var copyTarget = targetCtx.Board;
+                // Copy target is the board specified by the mode's drop rule.
                 HistoryFor(copyTarget)?.BeginAction();
                 SpawnCopyOnBoard(copies, copyTarget, targetCtx.LayerIndex);
                 HistoryFor(copyTarget)?.Commit();
@@ -763,24 +822,28 @@ public class GridDragController : MonoBehaviour
             }
         }
 
-        // A rigid multi-ball monster may move between boards as a single unit
-        // when the mode allows a transfer (Play mode's CopyTo path is handled above).
-        if (_rigidMultiBallDrag && hasBoard && targetCtx.Board != _groupBoard)
+        // Move the real group to another board. The ball grabbed at the
+        // start of the drag anchors the group exactly under the release point;
+        // every other ball keeps its original cell offset. The grid is
+        // unbounded, so only occupied destination cells can reject the drop.
+        if (hasBoard && targetCtx.Board != _groupBoard)
         {
             Vector3 targetWorld = ScreenToWorldOnBoard(targetCtx, Input.mousePosition);
             Vector2Int targetAnchor = targetCtx.Board.WorldToCell(targetWorld);
             var destinations = new List<(GridBall gb, BallNumber bn, Vector2Int cell)>();
+            var destinationCells = new List<Vector2Int>();
 
             foreach (var entry in _groupBalls)
             {
-                Vector2Int offset = entry.cell - _groupGrabCell;
-                Vector2Int destinationCell = targetAnchor + offset;
+                Vector2Int destinationCell = targetAnchor + (entry.cell - _groupGrabCell);
                 if (targetCtx.Board.IsOccupied(destinationCell))
                 {
                     CancelGroupDrag();
                     return;
                 }
+
                 destinations.Add((entry.gb, entry.bn, destinationCell));
+                destinationCells.Add(destinationCell);
             }
 
             HistoryFor(targetCtx.Board)?.BeginAction();
@@ -798,6 +861,7 @@ public class GridDragController : MonoBehaviour
             _groupBalls.Clear();
             _rigidMultiBallDrag = false;
             LassoSelection.Clear();
+            LassoSelection.SelectCells(targetCtx.Board, destinationCells);
             if (Highlighter != null) Highlighter.Hide();
             HistoryFor(_groupBoard)?.Commit();
             HistoryFor(targetCtx.Board)?.Commit();
