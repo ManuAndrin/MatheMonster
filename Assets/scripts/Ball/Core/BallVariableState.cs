@@ -3,6 +3,7 @@ using System.Collections.Generic;
 internal sealed class BallVariableState
 {
     private readonly List<double> candidates = new List<double>();
+    private bool hasClassification;
 
     internal bool HasResolvedVariable { get; private set; }
     internal double ResolvedVariableValue { get; private set; }
@@ -29,12 +30,19 @@ internal sealed class BallVariableState
 
     internal void NoteClassification(MathEquationSolver.SolveClassification classification)
     {
-        if (Rank(classification) > Rank(Classification))
+        if (classification == MathEquationSolver.SolveClassification.NoSolution) return;
+
+        if (!hasClassification || Rank(classification) > Rank(Classification))
             Classification = classification;
+
+        hasClassification = true;
     }
 
     internal void ClearClassification()
-        => Classification = MathEquationSolver.SolveClassification.UniqueSolution;
+    {
+        Classification = MathEquationSolver.SolveClassification.UniqueSolution;
+        hasClassification = false;
+    }
 
     internal bool SetResolved(double value, BallAppearance.SolveTint tint)
     {
@@ -62,6 +70,7 @@ internal sealed class BallVariableState
             // A finite solution takes precedence over an identity equation
             // touching the same variable. Identity is only the final class
             // when no equation supplies a finite root.
+            // Finite constraints outrank an identity when both touch this ball.
             MathEquationSolver.SolveClassification.MultipleSolutions => 3,
             MathEquationSolver.SolveClassification.UniqueSolution => 2,
             MathEquationSolver.SolveClassification.Identity => 1,
