@@ -22,9 +22,20 @@ public static class PlayModeStateAdapter
         if (!match.TryGetPlayer(playerId, out GamePlayerState player))
             throw new InvalidOperationException("Player state not found: " + playerId);
 
-        match.sharedBoard = GridBoardStateAdapter.Capture(mainBoard);
-        player.rack = RackStateAdapter.Capture(rack);
-        player.miniBoard = GridBoardStateAdapter.Capture(miniBoard);
+        GameBoardState sharedSnapshot = GridBoardStateAdapter.Capture(mainBoard);
+        GameBoardState miniSnapshot = GridBoardStateAdapter.Capture(miniBoard);
+        RackTileState[] rackSnapshot = RackStateAdapter.Capture(rack);
+
+        ValidateNoMultiBall(sharedSnapshot, "main board");
+        ValidateNoMultiBall(miniSnapshot, "mini board");
+        foreach (RackTileState tile in rackSnapshot)
+            if (tile != null && tile.isMultiBall)
+                throw new InvalidOperationException("Multi-ball monsters are not supported in multiplayer yet.");
+
+        // Assign only after every part has been captured and validated.
+        match.sharedBoard = sharedSnapshot;
+        player.rack = rackSnapshot;
+        player.miniBoard = miniSnapshot;
     }
 
     public static void RestoreFrom(
@@ -42,10 +53,26 @@ public static class PlayModeStateAdapter
         if (!match.TryGetPlayer(playerId, out GamePlayerState player))
             throw new InvalidOperationException("Player state not found: " + playerId);
 
+        // Validate the complete snapshot before mutating any live Unity objects.
+        ValidateNoMultiBall(match.sharedBoard, "main board");
+        ValidateNoMultiBall(player.miniBoard, "mini board");
+
         // The main board is public and identical for both players. The rack
         // and mini board are restored only from the requesting player's state.
         GridBoardStateAdapter.Restore(mainBoard, match.sharedBoard);
         RackStateAdapter.Restore(rack, player.rack);
         GridBoardStateAdapter.Restore(miniBoard, player.miniBoard);
+    }
+
+    private static void ValidateNoMultiBall(GameBoardState board, string boardName)
+    {
+        if (board == null || board.balls == null) return;
+
+        foreach (GameBallState ball in board.balls)
+        {
+            if (ball != null && ball.isMultiBallMonsterPart)
+                throw new InvalidOperationException(
+                    "Multi-ball monsters are not supported in multiplayer yet (" + boardName + ").");
+        }
     }
 }
