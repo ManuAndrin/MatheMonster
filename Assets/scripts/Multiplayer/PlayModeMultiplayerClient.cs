@@ -165,16 +165,31 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             return;
         }
 
-        ClientMessage request = new ClientMessage
+        try
         {
-            type = GameProtocol.CreateMatch,
-            playerName = CleanPlayerName(),
-            initialSharedBoard = GridBoardStateAdapter.Capture(_context.MainBoard),
-            initialPrivatePlayerState = CapturePrivatePlayerState(),
-            initialBag = BagStateAdapter.Capture(BagManager.Instance)
-        };
+            var initialMatch = new GameMatchState();
+            var initialPlayer = new GamePlayerState("pending");
+            initialMatch.players = new[] { initialPlayer };
+            PlayModeStateAdapter.CaptureInto(
+                initialMatch, "pending",
+                _context.MainBoard, _context.MiniBoard, _context.Rack);
 
-        await ConnectAndSendAsync(request);
+            ClientMessage request = new ClientMessage
+            {
+                type = GameProtocol.CreateMatch,
+                playerName = CleanPlayerName(),
+                initialSharedBoard = initialMatch.sharedBoard,
+                initialPrivatePlayerState = initialPlayer,
+                initialBag = BagStateAdapter.Capture(BagManager.Instance)
+            };
+
+            await ConnectAndSendAsync(request);
+        }
+        catch (Exception exception)
+        {
+            _lastError = exception.Message;
+            _status = "Could not prepare the initial match state.";
+        }
     }
 
     public async void JoinMatch()
@@ -198,14 +213,6 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private string CleanPlayerName()
     {
         return string.IsNullOrWhiteSpace(_playerName) ? "Player" : _playerName.Trim();
-    }
-
-    private GamePlayerState CapturePrivatePlayerState()
-    {
-        var state = new GamePlayerState("pending");
-        state.rack = RackStateAdapter.Capture(_context.Rack);
-        state.miniBoard = GridBoardStateAdapter.Capture(_context.MiniBoard);
-        return state;
     }
 
     private async Task ConnectAndSendAsync(ClientMessage request)
