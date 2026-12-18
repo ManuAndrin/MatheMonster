@@ -16,7 +16,7 @@ public sealed class MatchSession
     {
         public required string Name { get; init; }
         public required WebSocket Socket { get; init; }
-        public SemaphoreSlim SendLock { get; } = new();
+        public SemaphoreSlim SendLock { get; } = new(1, 1);
     }
 
     private readonly SemaphoreSlim _gate = new(1, 1);
