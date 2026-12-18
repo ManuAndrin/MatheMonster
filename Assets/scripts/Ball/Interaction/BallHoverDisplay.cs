@@ -224,15 +224,15 @@ public sealed class BallHoverDisplay : MonoBehaviour
         labelRect.offsetMax = new Vector2(-8f, -8f);
         ballLabelText = labelObject.GetComponent<TextMeshProUGUI>();
         ballLabelText.font = BallFontAssetProvider.Load("Ball Number");
-        ballLabelText.fontSize = 48f;
+        ballLabelText.fontSize = 62.4f;
         ballLabelText.fontStyle = FontStyles.Normal;
         ballLabelText.alignment = TextAlignmentOptions.Center;
         ballLabelText.verticalAlignment = VerticalAlignmentOptions.Middle;
         ballLabelText.textWrappingMode = TextWrappingModes.NoWrap;
         ballLabelText.overflowMode = TextOverflowModes.Ellipsis;
         ballLabelText.enableAutoSizing = true;
-        ballLabelText.fontSizeMin = 20f;
-        ballLabelText.fontSizeMax = 48f;
+        ballLabelText.fontSizeMin = 26f;
+        ballLabelText.fontSizeMax = 62.4f;
         ballLabelText.raycastTarget = false;
 
         var contentObject = new GameObject("Full Content",
@@ -246,7 +246,7 @@ public sealed class BallHoverDisplay : MonoBehaviour
         contentRect.sizeDelta = new Vector2(-28f, 104f);
         contentText = contentObject.GetComponent<TextMeshProUGUI>();
         contentText.font = BallFontAssetProvider.Load("Formula Content");
-        contentText.fontSize = 25f;
+        contentText.fontSize = 32.5f;
         contentText.color = TextColor;
         contentText.alignment = TextAlignmentOptions.Center;
         contentText.verticalAlignment = VerticalAlignmentOptions.Middle;
