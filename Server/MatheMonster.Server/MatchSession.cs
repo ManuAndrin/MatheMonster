@@ -41,6 +41,10 @@ public sealed class MatchSession
                 ? new GameBagState()
                 : initialBag.Clone()
         };
+
+        if (!PlayModeStateValidator.ValidateSharedBoardAndBag(
+                _state.sharedBoard, _state.bag, out string validationError))
+            throw new ArgumentException(validationError, nameof(initialSharedBoard));
     }
 
     public async Task<bool> JoinAsync(
@@ -63,17 +67,30 @@ public sealed class MatchSession
                 return false;
             }
 
+            var playerStates = _state.players?.ToList() ?? new List<GamePlayerState>();
+            GamePlayerState playerState = initialPrivateState == null
+                ? new GamePlayerState(playerId)
+                : initialPrivateState.Clone();
+            playerState.playerId = playerId;
+
+            if (!PlayModeStateValidator.ValidatePlayerState(
+                    playerState, _state.sharedBoard, playerStates, out string validationError))
+            {
+                await SendDirectAsync(socket, new ServerMessage
+                {
+                    type = GameProtocol.Error,
+                    matchId = MatchId,
+                    message = validationError
+                });
+                return false;
+            }
+
             _players[playerId] = new PlayerConnection
             {
                 Name = string.IsNullOrWhiteSpace(playerName) ? "Player" : playerName.Trim(),
                 Socket = socket
             };
 
-            var playerStates = _state.players?.ToList() ?? new List<GamePlayerState>();
-            GamePlayerState playerState = initialPrivateState == null
-                ? new GamePlayerState(playerId)
-                : initialPrivateState.Clone();
-            playerState.playerId = playerId;
             playerStates.Add(playerState);
             _state.players = playerStates.ToArray();
 
