@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using MatheMonster.Multiplayer;
 using MatheMonster.GameCore;
+using MatheMonster.Server;
 
 // Exercise the Unity-independent bag model before connecting to the server.
 var bagState = new GameBagState
@@ -466,8 +467,8 @@ for (int drawIndex = 0; drawIndex < 3; drawIndex++)
         bagKind = (int)GameBagKind.Regular
     });
 
-    var bDrewForEmptyBag = await ReadAsync(playerB);
     var aSawEmptyBagDraw = await ReadAsync(playerA);
+    var bDrewForEmptyBag = await ReadAsync(playerB);
     revision = bDrewForEmptyBag.revision;
     bPrivateRevisionAfterTurn = bDrewForEmptyBag.privateRevision;
     Require(bDrewForEmptyBag.regularBagRemaining == 2 - drawIndex &&
