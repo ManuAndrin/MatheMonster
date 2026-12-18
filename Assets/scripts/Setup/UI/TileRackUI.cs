@@ -32,6 +32,7 @@ public class TileRackUI : MonoBehaviour
 
     public struct RackEntry
     {
+        public string Id;
         public string Content;
         public bool IsBagBall;
         public bool IsMonster;
@@ -160,9 +161,12 @@ public class TileRackUI : MonoBehaviour
         }
     }
 
-    public bool AddTile(string content, bool isBagBall, bool isMonster = false)
+    public bool AddTile(
+        string content, bool isBagBall, bool isMonster = false, string ballId = null)
     {
         if (!CanAcceptTile(isBagBall)) return false;
+        if (string.IsNullOrWhiteSpace(ballId))
+            ballId = System.Guid.NewGuid().ToString("N");
 
         bool isMultiBall = isMonster &&
             MultiBallMonsterFactory.FindDefinition(content) != null;
@@ -177,11 +181,12 @@ public class TileRackUI : MonoBehaviour
 
         var entry = new RackEntry
         {
+            Id = ballId,
             Content = content,
             IsBagBall = isBagBall,
             IsMonster = isMonster,
             IsMultiBall = isMultiBall,
-            GameObject = BuildTile(content, isBagBall, isMonster, isMultiBall, isPreview: false)
+            GameObject = BuildTile(content, isBagBall, isMonster, isMultiBall, ballId, isPreview: false)
         };
 
         entries.Insert(Mathf.Clamp(insertionIndex, 0, entries.Count), entry);
@@ -212,9 +217,10 @@ public class TileRackUI : MonoBehaviour
         {
             bool isMultiBall = tile.isMonster &&
                 MultiBallMonsterFactory.FindDefinition(tile.content) != null;
+            string tileId = System.Guid.NewGuid().ToString("N");
             GameObject tileGo = BuildTile(
                 tile.content, tile.isBagBall, tile.isMonster, isMultiBall,
-                isPreview: false);
+                tileId, isPreview: false);
             if (tileGo == null)
             {
                 foreach (var added in addedEntries)
@@ -224,6 +230,7 @@ public class TileRackUI : MonoBehaviour
 
             addedEntries.Add(new RackEntry
             {
+                Id = tileId,
                 Content = tile.content,
                 IsBagBall = tile.isBagBall,
                 IsMonster = tile.isMonster,
@@ -246,7 +253,8 @@ public class TileRackUI : MonoBehaviour
     }
 
     private GameObject BuildTile(
-        string content, bool isBagBall, bool isMonster, bool isMultiBall, bool isPreview)
+        string content, bool isBagBall, bool isMonster, bool isMultiBall,
+        string ballId, bool isPreview)
     {
         var multiDefinition = isMultiBall
             ? MultiBallMonsterFactory.FindDefinition(content)
@@ -369,7 +377,8 @@ public class TileRackUI : MonoBehaviour
                 {
                     int slot = FindSlotOfTile(tileGo);
                     controller.BeginRackDrag(
-                        content, isBagBall, isMonster, isMultiBall, tileGo, slot);
+                        content, isBagBall, isMonster, isMultiBall,
+                        ballId, tileGo, slot);
                 }
             });
             trigger.triggers.Add(down);
@@ -457,7 +466,7 @@ public class TileRackUI : MonoBehaviour
 
         ClearInsertionPreview(false);
         _insertionPreview = BuildTile(
-            content, isBagBall, isMonster, isMultiBall, isPreview: true);
+            content, isBagBall, isMonster, isMultiBall, null, isPreview: true);
         _insertionPreview.transform.SetAsLastSibling();
 
         _previewContent = content;
