@@ -31,6 +31,11 @@ public static class BagStateAdapter
             if (string.IsNullOrWhiteSpace(entry.content) || entry.count <= 0)
                 continue;
 
+            // Multi-ball monsters are deliberately excluded from the first
+            // multiplayer ruleset and therefore are not included in public counts.
+            if (MultiBallMonsterFactory.FindDefinition(entry.content) != null)
+                continue;
+
             result.Add(new MatheMonster.GameCore.BagEntryState(entry.content, entry.count));
         }
 
