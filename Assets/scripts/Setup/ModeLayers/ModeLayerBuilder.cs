@@ -197,7 +197,7 @@ public static class ModeLayerBuilder
     private static void BuildBagButtons(GameModeContext ctx, Transform canvasRoot)
     {
         GameMode mode = GameModeHost.CurrentMode;
-        if (mode == null || !mode.WantsBagButtons) return;
+        if (mode == null || !mode.WantsBagButtons || mode.WantsTestMenu) return;
 
         ctx.DragController.RegularBagButtonRef = CreateBagButton(
             canvasRoot, "BagButton", "BAG", BagKind.Regular,
@@ -250,7 +250,7 @@ public static class ModeLayerBuilder
     private static void BuildActionStrip(GameModeContext ctx, Transform canvasRoot)
     {
         GameMode mode = GameModeHost.CurrentMode;
-        if (mode == null || !mode.WantsActionStrip) return;
+        if (mode == null || !mode.WantsActionStrip || mode.WantsTestMenu) return;
 
         BuildActionButton(canvasRoot, "ClearMain", "Clear Main",
             new Color(0x13 / 255f, 0x90 / 255f, 0xAC / 255f, 1f), Color.white,
