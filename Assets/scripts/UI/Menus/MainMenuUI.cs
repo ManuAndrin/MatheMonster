@@ -239,10 +239,16 @@ public class MainMenuUI : MonoBehaviour
         GUI.Label(new Rect(panel.x, panel.y + 20f, panel.width, 50f),
                   "Multiplayer", _titleStyle);
 
-        GUI.Label(new Rect(panel.x + 30f, panel.y + 130f,
-                           panel.width - 60f, panel.height - 260f),
-                  "Multiplayer is not implemented yet.\n\n" +
-                  "This panel is the hook where host / join buttons will live.",
+        float cx = panel.x + panel.width * 0.5f;
+        if (GUI.Button(new Rect(cx - PanelButtonWidth * 0.5f, panel.y + 130f,
+                                PanelButtonWidth, PanelButtonHeight),
+                       "Host / Join Match", _panelButtonStyle))
+            StartGame(multiplayer: true);
+
+        GUI.Label(new Rect(panel.x + 30f, panel.y + 230f,
+                           panel.width - 60f, 90f),
+                  "Enter Play Mode to host a new match or join an existing one.\n" +
+                  "The multiplayer connection panel will open automatically.",
                   _hintStyle);
 
         DrawBackButton(panel);
@@ -300,13 +306,14 @@ public class MainMenuUI : MonoBehaviour
             w, h);
     }
 
-    private void StartGame(bool dev = false, bool build = false)
+    private void StartGame(bool dev = false, bool build = false, bool multiplayer = false)
     {
         // GameCore loads the selected mode scene additively after building
         // the shared gameplay systems.
         PendingGameLaunch.Mode = build ? PendingGameLaunch.LaunchMode.Build
                               : dev   ? PendingGameLaunch.LaunchMode.Dev
-                                      : PendingGameLaunch.LaunchMode.Play;
+                              : multiplayer ? PendingGameLaunch.LaunchMode.Multiplayer
+                                            : PendingGameLaunch.LaunchMode.Play;
 
         SceneManager.LoadScene(GameSceneName);
     }
