@@ -144,6 +144,11 @@ public static class PlayModeCommandProcessor
             error = "Multi-ball monsters are not supported in multiplayer yet.";
             return false;
         }
+        if (!tile.isBagBall)
+        {
+            error = "Play Mode rack tiles must come from a bag.";
+            return false;
+        }
 
         if (!TryGetBoard(state, player, command.targetBoardId, out GameBoardState board, out error))
             return false;
@@ -151,6 +156,12 @@ public static class PlayModeCommandProcessor
         if (command.targetBoardId == "shared" && !tile.isBagBall)
         {
             error = "Only bag balls can be placed on the shared Play Mode board.";
+            return false;
+        }
+
+        if (board.TryGetBall(tile.id, out _))
+        {
+            error = "This rack tile ID already exists on the destination board.";
             return false;
         }
 
@@ -221,9 +232,9 @@ public static class PlayModeCommandProcessor
         }
 
         bool sameBoard = ReferenceEquals(source, target);
-        bool isSharedToMiniCopy = !sameBoard &&
-            command.sourceBoardId == "shared" && command.targetBoardId == "mini" &&
-            ball.isBagBall;
+        bool isSharedToMini = !sameBoard &&
+            command.sourceBoardId == "shared" && command.targetBoardId == "mini";
+        bool isSharedToMiniCopy = isSharedToMini && ball.isBagBall;
 
         if (!sameBoard && !isSharedToMiniCopy &&
             command.sourceBoardId == "mini" && command.targetBoardId == "shared" &&
@@ -233,7 +244,7 @@ public static class PlayModeCommandProcessor
             return false;
         }
 
-        if (!sameBoard && !isSharedToMiniCopy &&
+        if (!sameBoard && !isSharedToMini &&
             !(command.sourceBoardId == "mini" && command.targetBoardId == "shared"))
         {
             error = "This board transfer is not allowed in Play Mode.";
@@ -269,7 +280,8 @@ public static class PlayModeCommandProcessor
         GameBallState occupant = FindAt(target, command.x, command.y);
         if (occupant != null)
         {
-            if (!occupant.isBagBall || occupant.isMultiBallMonsterPart)
+            if (command.targetBoardId == "shared" &&
+                (!occupant.isBagBall || occupant.isMultiBallMonsterPart))
             {
                 error = "The shared-board occupant cannot be displaced.";
                 return false;
@@ -431,6 +443,11 @@ public static class PlayModeCommandProcessor
             RackTileState tile = rack[index];
             content = tile.content;
             kind = tile.isMonster ? GameBagKind.Monster : GameBagKind.Regular;
+            if (string.IsNullOrWhiteSpace(content))
+            {
+                error = "The tile has no valid content.";
+                return false;
+            }
             player.rack = RemoveAt(rack, index);
         }
         else
@@ -446,6 +463,11 @@ public static class PlayModeCommandProcessor
 
             content = ball.displayedKey ?? ball.content;
             kind = ball.isMonster ? GameBagKind.Monster : GameBagKind.Regular;
+            if (string.IsNullOrWhiteSpace(content))
+            {
+                error = "The ball has no valid content.";
+                return false;
+            }
             board.RemoveBall(ball.id);
             board.SetBracketLevel(ball.x, ball.y, 0);
         }
