@@ -12,6 +12,7 @@ public sealed class BallHoverDisplay : MonoBehaviour
 
     private CanvasGroup canvasGroup;
     private TextMeshProUGUI contentText;
+    private Image ballImage;
     private BallNumber hoveredBall;
     private string lastContent;
 
@@ -45,6 +46,22 @@ public sealed class BallHoverDisplay : MonoBehaviour
 
         instance.hoveredBall = ball;
         instance.RefreshText();
+        instance.RefreshBallImage();
+        instance.Show();
+    }
+
+    public static void SetHoveredRack(string content, Sprite sprite, Color tint)
+    {
+        if (instance == null) return;
+        instance.hoveredBall = null;
+        instance.lastContent = content ?? string.Empty;
+        if (instance.contentText != null) instance.contentText.text = instance.lastContent;
+        if (instance.ballImage != null)
+        {
+            instance.ballImage.sprite = sprite;
+            instance.ballImage.color = tint;
+            instance.ballImage.enabled = sprite != null;
+        }
         instance.Show();
     }
 
@@ -59,6 +76,7 @@ public sealed class BallHoverDisplay : MonoBehaviour
 
         instance.hoveredBall = null;
         instance.lastContent = null;
+        if (instance.ballImage != null) instance.ballImage.enabled = false;
         instance.Hide();
     }
 
@@ -89,6 +107,16 @@ public sealed class BallHoverDisplay : MonoBehaviour
 
         lastContent = fullContent;
         contentText.text = fullContent;
+        RefreshBallImage();
+    }
+
+    private void RefreshBallImage()
+    {
+        if (hoveredBall == null || ballImage == null) return;
+        var renderer = hoveredBall.GetComponentInChildren<SpriteRenderer>();
+        ballImage.sprite = renderer != null ? renderer.sprite : null;
+        ballImage.color = renderer != null ? renderer.color : Color.white;
+        ballImage.enabled = ballImage.sprite != null;
     }
 
     private void Show()
@@ -128,7 +156,7 @@ public sealed class BallHoverDisplay : MonoBehaviour
         panelRect.anchorMax = new Vector2(1f, 1f);
         panelRect.pivot = new Vector2(1f, 1f);
         panelRect.anchoredPosition = new Vector2(-24f, -24f);
-        panelRect.sizeDelta = new Vector2(500f, 68f);
+        panelRect.sizeDelta = new Vector2(300f, 250f);
 
         Image panelImage = panelObject.GetComponent<Image>();
         panelImage.color = PanelColor;
@@ -138,13 +166,22 @@ public sealed class BallHoverDisplay : MonoBehaviour
         canvasGroup.interactable = false;
         canvasGroup.blocksRaycasts = false;
 
-        CreateText(panelRect, "fx", new Vector2(16f, 0f), new Vector2(-458f, 0f),
-            25f, AccentColor, TextAlignmentOptions.Center, out _);
+        var ballObject = new GameObject("Ball Preview", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        ballObject.transform.SetParent(panelRect, false);
+        var ballRect = ballObject.GetComponent<RectTransform>();
+        ballRect.anchorMin = new Vector2(0.5f, 1f);
+        ballRect.anchorMax = new Vector2(0.5f, 1f);
+        ballRect.pivot = new Vector2(0.5f, 1f);
+        ballRect.anchoredPosition = new Vector2(0f, -14f);
+        ballRect.sizeDelta = new Vector2(132f, 132f);
+        ballImage = ballObject.GetComponent<Image>();
+        ballImage.preserveAspect = true;
+        ballImage.raycastTarget = false;
 
-        CreateText(panelRect, string.Empty, new Vector2(62f, 0f), new Vector2(-18f, 0f),
-            28f, TextColor, TextAlignmentOptions.Left, out contentText);
-        contentText.textWrappingMode = TextWrappingModes.NoWrap;
-        contentText.overflowMode = TextOverflowModes.Overflow;
+        CreateText(panelRect, string.Empty, new Vector2(14f, 14f), new Vector2(-14f, -158f),
+            23f, TextColor, TextAlignmentOptions.Center, out contentText);
+        contentText.textWrappingMode = TextWrappingModes.Normal;
+        contentText.overflowMode = TextOverflowModes.Ellipsis;
     }
 
     private static void CreateText(RectTransform parent, string value,
