@@ -118,6 +118,8 @@ await SendAsync(playerA, new ClientMessage
 var aReordered = await ReadAsync(playerA);
 revision = aReordered.revision;
 privateRevision = aReordered.privateRevision;
+Require(aReordered.revision == aDrew.revision,
+    "A private rack reorder incorrectly advanced the public match revision.");
 Require(aReordered.privatePlayerState.rack[0].id == drawnTileId,
     "Rack reorder did not move the selected tile to the requested index.");
 Console.WriteLine("Rack reorder was applied privately.");
@@ -183,6 +185,8 @@ await SendAsync(playerA, new ClientMessage
 var aPlacedOnMini = await ReadAsync(playerA);
 revision = aPlacedOnMini.revision;
 privateRevision = aPlacedOnMini.privateRevision;
+Require(aPlacedOnMini.revision == aPlaced.revision,
+    "A private mini-board copy incorrectly advanced the public match revision.");
 Require(aPlacedOnMini.privatePlayerState.rack.Length == 1,
     "Dropping a rack tile onto the mini board should leave the original in the rack.");
 Require(aPlacedOnMini.privatePlayerState.miniBoard.balls.Length == 2,
@@ -203,6 +207,8 @@ await SendAsync(playerA, new ClientMessage
 var aCopiedToMini = await ReadAsync(playerA);
 revision = aCopiedToMini.revision;
 privateRevision = aCopiedToMini.privateRevision;
+Require(aCopiedToMini.revision == aPlacedOnMini.revision,
+    "A shared-to-mini copy incorrectly advanced the public match revision.");
 Require(aCopiedToMini.sharedBoard.TryGetBall("rack-a-1", out _),
     "Copying a shared bag ball to the mini board removed the shared original.");
 Require(aCopiedToMini.privatePlayerState.miniBoard.balls.Length == 3,
