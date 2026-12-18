@@ -35,6 +35,15 @@ namespace MatheMonster.Multiplayer
         public int facing;
         public int bracketLevel;
         public string source = "";
+
+        // Sent only with CreateMatch to seed the authoritative match from
+        // the host's actual Play Mode session. Later actions are commands.
+        public MatheMonster.GameCore.GameBoardState initialSharedBoard =
+            new MatheMonster.GameCore.GameBoardState();
+        public MatheMonster.GameCore.GamePlayerState initialPrivatePlayerState =
+            new MatheMonster.GameCore.GamePlayerState();
+        public MatheMonster.GameCore.GameBagState initialBag =
+            new MatheMonster.GameCore.GameBagState();
     }
 
     [System.Serializable]
