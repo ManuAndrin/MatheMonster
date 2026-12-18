@@ -142,11 +142,9 @@ public class MiniBoardWindow : MonoBehaviour
         if (UiRect == null || MiniCamera == null) return;
         if (PauseMenuDialog.IsOpen) return;
 
-        // Freeze focus transition while dragging a ball or rack tile,
-        // so a mid-drag focus change doesn't shift the pointer mapping.
-        var dc = GridDragController.InstanceOrNull;
-        if (dc != null && (dc.IsDraggingBall || dc.IsDraggingRack))
-            return;
+        // Focus follows the pointer even while a ball or rack tile is being
+        // dragged. Screen-to-world mapping is recalculated each frame, so the
+        // ghost remains under the pointer as the mini board expands.
 
         // Hover detection.
         bool hoverNow = RectTransformUtility.RectangleContainsScreenPoint(
