@@ -129,8 +129,10 @@ public class GridDragController : MonoBehaviour
         if (LassoSelection.IsLassoActive) return;
         if (Boards == null || Boards.Length == 0) return;
 
-        bool multiplayerActive = PlayModeMultiplayerClient.Instance != null &&
-                                 PlayModeMultiplayerClient.Instance.IsConnected;
+        PlayModeMultiplayerClient multiplayer = PlayModeMultiplayerClient.Instance;
+        bool multiplayerActive = multiplayer != null && multiplayer.IsSessionActive;
+        if (multiplayerActive && !multiplayer.IsConnected)
+            return;
 
         // Local undo history is not authoritative during a network match.
         // ---- Ctrl+Z / Ctrl+Y ----
