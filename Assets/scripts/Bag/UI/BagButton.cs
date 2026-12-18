@@ -107,10 +107,11 @@ public class BagButton : MonoBehaviour
 
         // In a network match, the server chooses the tile and sends the
         // owner's updated private rack. Never draw locally in parallel.
-        if (PlayModeMultiplayerClient.Instance != null &&
-            PlayModeMultiplayerClient.Instance.IsConnected)
+        PlayModeMultiplayerClient multiplayer = PlayModeMultiplayerClient.Instance;
+        if (multiplayer != null && multiplayer.IsSessionActive)
         {
-            PlayModeMultiplayerClient.Instance.DrawFromBag(Kind);
+            if (multiplayer.IsConnected)
+                multiplayer.DrawFromBag(Kind);
             return;
         }
 
