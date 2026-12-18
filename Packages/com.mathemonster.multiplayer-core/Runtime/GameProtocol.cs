@@ -77,6 +77,40 @@ namespace MatheMonster.Multiplayer
 
     public static class GameProtocol
     {
+        /// <summary>
+        /// Private rack/mini-board organization is allowed outside the active
+        /// player's turn. Any command that reads from or writes to the shared
+        /// main board remains turn-gated.
+        /// </summary>
+        public static bool IsPrivateTurnAction(ClientMessage command)
+        {
+            if (command == null) return false;
+
+            switch (command.type)
+            {
+                case ReorderRack:
+                    return true;
+
+                case PlaceRackBall:
+                    return command.targetBoardId == "mini";
+
+                case MoveBoardBall:
+                case MoveBall:
+                    return command.sourceBoardId == "mini" &&
+                           command.targetBoardId == "mini";
+
+                case MoveBallGroup:
+                    return command.sourceBoardId == "mini" &&
+                           command.targetBoardId == "mini";
+
+                case ReturnBoardBallToRack:
+                    return command.boardId == "mini";
+
+                default:
+                    return false;
+            }
+        }
+
         public const int CurrentVersion = 2;
 
         public const string CreateMatch = "create-match";
