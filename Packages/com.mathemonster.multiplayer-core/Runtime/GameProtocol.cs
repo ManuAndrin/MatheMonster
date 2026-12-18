@@ -14,6 +14,7 @@ namespace MatheMonster.Multiplayer
         public string playerName = "";
         public string commandId = "";
         public long expectedRevision = -1;
+        public long expectedPrivateRevision = -1;
 
         // Rack and bag actions.
         public string rackTileId = "";
@@ -54,6 +55,7 @@ namespace MatheMonster.Multiplayer
         public string matchId = "";
         public string playerId = "";
         public long revision;
+        public long privateRevision;
         public string activePlayerId = "";
         public string message = "";
         public int regularBagRemaining;
