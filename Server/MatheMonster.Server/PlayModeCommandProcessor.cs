@@ -151,7 +151,7 @@ public static class PlayModeCommandProcessor
 
         int roll = Random.Shared.Next(total);
         if (!state.bag!.TryDraw(kind, roll, out string content) ||
-            string.IsNullOrWhiteSpace(content))
+            string.IsNullOrEmpty(content))
         {
             error = "The bag could not produce a valid tile.";
             return false;
@@ -525,7 +525,7 @@ public static class PlayModeCommandProcessor
             RackTileState tile = rack[index];
             content = tile.content;
             kind = tile.isMonster ? GameBagKind.Monster : GameBagKind.Regular;
-            if (string.IsNullOrWhiteSpace(content))
+            if (string.IsNullOrEmpty(content))
             {
                 error = "The tile has no valid content.";
                 return false;
@@ -545,7 +545,7 @@ public static class PlayModeCommandProcessor
 
             content = ball.displayedKey ?? ball.content;
             kind = ball.isMonster ? GameBagKind.Monster : GameBagKind.Regular;
-            if (string.IsNullOrWhiteSpace(content))
+            if (string.IsNullOrEmpty(content))
             {
                 error = "The ball has no valid content.";
                 return false;
@@ -554,7 +554,7 @@ public static class PlayModeCommandProcessor
             board.SetBracketLevel(ball.x, ball.y, 0);
         }
 
-        if (string.IsNullOrWhiteSpace(content))
+        if (string.IsNullOrEmpty(content))
         {
             error = "The tile has no valid content.";
             return false;
