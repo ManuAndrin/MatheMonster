@@ -92,6 +92,12 @@ namespace MatheMonster.GameCore
             if (string.IsNullOrWhiteSpace(content)) return;
 
             BagEntryState[] entries = GetEntries(kind);
+            if (entries == null)
+            {
+                entries = new BagEntryState[0];
+                SetEntries(kind, entries);
+            }
+
             for (int i = 0; i < entries.Length; i++)
             {
                 if (entries[i] == null || entries[i].content != content) continue;
