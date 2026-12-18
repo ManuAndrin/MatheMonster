@@ -73,6 +73,11 @@ public static class VariableClusterSolver
 
                     if (IsIdentity(F))
                     {
+#if UNITY_EDITOR
+                        Debug.Log($"[VariableIdentity] letter={letter}, equation=" +
+                            $"{MathEquationBuilder.Render(lhsNode)}={MathEquationBuilder.Render(rhsNode)}; " +
+                            "sampled x values all evaluate to zero.");
+#endif
                         ball.NoteVariableClassification(
                             MathEquationSolver.SolveClassification.Identity);
                         continue;
