@@ -17,7 +17,7 @@ public class DevMenuUI : BaseMenuUI
     private enum MainSection { Buttons, BallTest }
     private MainSection selectedSection = MainSection.BallTest;
     private Vector2 buttonScrollPosition;
-    private float lockedBallLimit = 18f;
+
 
     private readonly string[] categories =
     {
@@ -176,9 +176,9 @@ public class DevMenuUI : BaseMenuUI
         GUILayout.EndHorizontal();
         GUILayout.Space(10);
         GUILayout.Label("LOCK BALLS", titleStyle);
-        GUILayout.Label("Lock limit: " + Mathf.RoundToInt(lockedBallLimit));
-        lockedBallLimit = GUILayout.HorizontalSlider(lockedBallLimit, 0f, 100f);
-        GUILayout.Label("Placeholder: lock-limit behaviour is not currently exposed by the game code.");
+        bool lockBagBalls = GUILayout.Toggle(GridDragController.LockBagBallsInPlay, "Lock Bag Balls in Play");
+        if (lockBagBalls != GridDragController.LockBagBallsInPlay)
+            GridDragController.SetLockBagBallsInPlay(lockBagBalls);
         GUILayout.EndScrollView();
     }
 
