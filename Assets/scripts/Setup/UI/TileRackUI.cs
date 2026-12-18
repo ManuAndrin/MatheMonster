@@ -47,10 +47,12 @@ public class TileRackUI : MonoBehaviour
         panelGo.transform.SetParent(canvasTransform, false);
         var panelRect = panelGo.AddComponent<RectTransform>();
         panelGo.AddComponent<CanvasRenderer>();
-        panelRect.anchorMin = new Vector2(0.5f, 0.02f);
-        panelRect.anchorMax = new Vector2(0.5f, 0.02f);
-        panelRect.pivot = new Vector2(0.5f, 0f);
-        panelRect.anchoredPosition = new Vector2(90f, 0f);
+        // Keep the rack 20 UI units from the right edge, matching
+        // the mini board's 20-unit margin from the left edge.
+        panelRect.anchorMin = new Vector2(1f, 0.02f);
+        panelRect.anchorMax = new Vector2(1f, 0.02f);
+        panelRect.pivot = new Vector2(1f, 0f);
+        panelRect.anchoredPosition = new Vector2(-20f, 0f);
         panelRect.sizeDelta = new Vector2(RackPanelWidth, RackPanelHeight);
         _panelRect = panelRect;
 
