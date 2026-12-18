@@ -33,6 +33,7 @@ public static class GridBoardStateAdapter
                 inputMode = (int)ball.InputMode,
                 numberValue = ball.NumberValue,
                 variable = ball.Variable,
+                variableText = ball.Variable == '\\0' ? string.Empty : ball.Variable.ToString(),
                 variablePower = ball.VariablePower,
                 displayedKey = ball.GetRawDisplayedKey(),
                 isSolverOutput = ball.IsSolverOutput,
@@ -197,7 +198,10 @@ public static class GridBoardStateAdapter
         }
         else if (multiPart != null) UnityEngine.Object.Destroy(multiPart);
 
-        ball.ApplySnapshotState(state.inputMode, state.numberValue, state.variable,
+        char variable = !string.IsNullOrEmpty(state.variableText)
+            ? state.variableText[0]
+            : state.variable;
+        ball.ApplySnapshotState(state.inputMode, state.numberValue, variable,
             state.variablePower,
             string.IsNullOrEmpty(state.displayedKey) ? state.content : state.displayedKey,
             state.isSolverOutput, state.isLockedByPlayer);
