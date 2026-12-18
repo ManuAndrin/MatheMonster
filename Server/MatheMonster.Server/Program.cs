@@ -84,14 +84,31 @@ app.Map("/ws", async context =>
                         break;
                     }
 
-                    session = new MatchSession(
-                        Guid.NewGuid().ToString("N"),
-                        message.initialSharedBoard,
-                        message.initialBag);
-                    lock (matchesLock) matches.Add(session.MatchId, session);
-                    await session.JoinAsync(
-                        playerId, message.playerName, socket,
-                        message.initialPrivatePlayerState);
+                    MatchSession createdSession;
+                    try
+                    {
+                        createdSession = new MatchSession(
+                            Guid.NewGuid().ToString("N"),
+                            message.initialSharedBoard,
+                            message.initialBag);
+                    }
+                    catch (ArgumentException ex)
+                    {
+                        await SendErrorAsync(socket, ex.Message, jsonOptions, context.RequestAborted);
+                        break;
+                    }
+
+                    lock (matchesLock) matches.Add(createdSession.MatchId, createdSession);
+                    if (await createdSession.JoinAsync(
+                            playerId, message.playerName, socket,
+                            message.initialPrivatePlayerState))
+                    {
+                        session = createdSession;
+                    }
+                    else
+                    {
+                        lock (matchesLock) matches.Remove(createdSession.MatchId);
+                    }
                     break;
 
                 case GameProtocol.JoinMatch:
