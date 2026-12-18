@@ -691,6 +691,13 @@ public class TileRackUI : MonoBehaviour
         UpdateLayout();
     }
 
+    public int GetDropIndexAtScreenPos(GameObject tileGo, Vector2 screenPos)
+    {
+        if (tileGo == null || FindSlotOfTile(tileGo) < 0) return -1;
+        // Count includes the dragged tile, matching the preview layout.
+        return GetInsertionIndex(screenPos, CountEntries());
+    }
+
     public void DropTileAtScreenPos(GameObject tileGo, int originalIndex, Vector2 screenPos)
     {
         if (tileGo == null) return;
