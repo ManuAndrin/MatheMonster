@@ -19,19 +19,19 @@ public static class BagStateAdapter
         };
     }
 
-    private static BagEntryState[] CaptureEntries(
+    private static MatheMonster.GameCore.BagEntryState[] CaptureEntries(
         List<(string content, int count)> entries)
     {
         if (entries == null || entries.Count == 0)
-            return Array.Empty<BagEntryState>();
+            return Array.Empty<MatheMonster.GameCore.BagEntryState>();
 
-        var result = new List<BagEntryState>(entries.Count);
+        var result = new List<MatheMonster.GameCore.BagEntryState>(entries.Count);
         foreach (var entry in entries)
         {
             if (string.IsNullOrWhiteSpace(entry.content) || entry.count <= 0)
                 continue;
 
-            result.Add(new BagEntryState(entry.content, entry.count));
+            result.Add(new MatheMonster.GameCore.BagEntryState(entry.content, entry.count));
         }
 
         return result.ToArray();
