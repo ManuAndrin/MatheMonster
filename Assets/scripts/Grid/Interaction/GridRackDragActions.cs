@@ -22,7 +22,8 @@ internal sealed class GridRackDragActions
     }
 
     internal void BeginRackDrag(
-        string content, bool isBagBall, bool isMonster, bool isMultiBall, GameObject tile, int tileIndex)
+        string content, bool isBagBall, bool isMonster, bool isMultiBall,
+        string ballId, GameObject tile, int tileIndex)
     {
         if (isDragging || controller.Boards == null ||
             controller.Boards.Length == 0)
@@ -112,7 +113,8 @@ internal sealed class GridRackDragActions
         isMultiBallDrag = false;
         var go = GridBallFactory.SpawnBall(
             host.Board, cell, content, false,
-            controller.transform, host.LayerIndex, isCopy: false, isMonster: isMonster);
+            controller.transform, host.LayerIndex, isCopy: false,
+            isMonster: isMonster, ballId: ballId);
         if (go == null)
         {
             Object.FindFirstObjectByType<TileRackUI>()?.ShowTileAfterDrag();
@@ -409,12 +411,15 @@ internal sealed class GridRackDragActions
         string occupantContent = null;
         bool occupantIsBagBall = false;
         bool occupantIsMonster = false;
+        string occupantBallId = null;
         if (occupant != null)
         {
             occupantContent = occupant.GetRawDisplayedKey();
             occupantIsBagBall =
                 occupant.GetComponent<BagBallMarker>() != null;
             occupantIsMonster = occupant.GetComponent<MonsterBall>() != null;
+            var occupantGridBall = occupant.GetComponent<GridBall>();
+            occupantBallId = occupantGridBall != null ? occupantGridBall.BallId : null;
             if (rack != null && !rack.CanAcceptTile(occupantIsBagBall))
             {
                 rack.ShowTileAfterDrag();
@@ -431,7 +436,8 @@ internal sealed class GridRackDragActions
             context.Board.Remove(targetCell);
             Object.Destroy(occupant.gameObject);
             if (rack != null)
-                rack.AddTile(occupantContent, occupantIsBagBall, occupantIsMonster);
+                rack.AddTile(
+                    occupantContent, occupantIsBagBall, occupantIsMonster, occupantBallId);
         }
 
         controller.DragBall.SetGhost(false);
