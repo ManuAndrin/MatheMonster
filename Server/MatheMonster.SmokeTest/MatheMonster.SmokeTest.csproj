@@ -11,5 +11,7 @@
              Link="Shared/Multiplayer/%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="../../Packages/com.mathemonster.game-core/Runtime/**/*.cs"
              Link="Shared/GameCore/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../MatheMonster.Server/PlayModeCommandProcessor.cs"
+             Link="Server/PlayModeCommandProcessor.cs" />
   </ItemGroup>
 </Project>
