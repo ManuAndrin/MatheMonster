@@ -128,6 +128,12 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             if (GUILayout.Button("Disconnect"))
                 Disconnect();
         }
+        else if (HasBeenInMatch)
+        {
+            GUILayout.Space(4f);
+            GUILayout.Label("This match is no longer connected.");
+            GUILayout.Label("Restart Play Mode to start or join another match.");
+        }
         else
         {
             GUILayout.Space(4f);
