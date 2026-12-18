@@ -45,7 +45,18 @@ app.Map("/ws", async context =>
         while (socket.State == WebSocketState.Open)
         {
             var text = await ReceiveTextAsync(socket, context.RequestAborted);
-            if (text == null) break;
+            if (text == null)
+            {
+                // Complete the WebSocket close handshake before disposing the connection.
+                if (socket.State == WebSocketState.CloseReceived)
+                {
+                    await socket.CloseOutputAsync(
+                        socket.CloseStatus ?? WebSocketCloseStatus.NormalClosure,
+                        socket.CloseStatusDescription,
+                        CancellationToken.None);
+                }
+                break;
+            }
 
             ClientMessage? message;
             try
