@@ -612,6 +612,32 @@ public class BallNumber : MonoBehaviour
     RecomputeLockedFromSources();
 }
 
+    /// <summary>Applies authoritative, non-derived gameplay fields from a board snapshot.</summary>
+    public void ApplySnapshotState(
+        int rawInputMode, int number, char variable, int power,
+        string key, bool solverOutput, bool lockedByPlayer)
+    {
+        if (rawInputMode < (int)BallInputMode.Algebra ||
+            rawInputMode > (int)BallInputMode.DisplayKey)
+            throw new ArgumentOutOfRangeException(nameof(rawInputMode));
+
+        inputController?.CancelEditing();
+        inputMode = (BallInputMode)rawInputMode;
+        ballNumber = number;
+        ballVariable = variable;
+        variablePower = power;
+        displayedKey = key ?? string.Empty;
+        isSolverOutput = solverOutput;
+        _isLockedByPlayer = lockedByPlayer;
+        _lockLockerCount = 0;
+        _lockLockerSources.Clear();
+        RecomputeLockedFromSources();
+
+        ChangeVersion++;
+        MathEquationBuilder.MarkContentChanged();
+        RefreshDisplay();
+    }
+
     public void SetLockLockerSource(int sourceId, bool shouldLock)
 {
     bool changed = shouldLock
