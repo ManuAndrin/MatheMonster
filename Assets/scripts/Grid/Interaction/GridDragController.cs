@@ -803,10 +803,12 @@ public class GridDragController : MonoBehaviour
                 SpawnCopyOnBoard(copies, copyTarget, targetCtx.LayerIndex);
                 HistoryFor(copyTarget)?.Commit();
 
-                // Originals stay selected (brief point 7).
+                // Keep the transferred formation selected on the destination board.
                 LassoSelection.Clear();
-                LassoSelection.SelectCells(_groupBoard, new List<Vector2Int>(
-                    System.Linq.Enumerable.Select(_groupBalls, x => x.cell)));
+                var copiedCells = new List<Vector2Int>();
+                foreach (var copy in copies)
+                    copiedCells.Add(copy.targetCell);
+                LassoSelection.SelectCells(copyTarget, copiedCells);
 
                 _groupBalls.Clear();
                 _rigidMultiBallDrag = false;
