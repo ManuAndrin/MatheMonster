@@ -394,7 +394,102 @@ Require(aTurnEnded.activePlayerId != firstPlayerId, "The active player did not c
 Require(aTurnEnded.revision == bTurnEnded.revision, "Turn update was not synchronized.");
 Console.WriteLine("Turn passed and both clients received the new active player.");
 
-Console.WriteLine("PASS: basic two-client synchronization works.");
+// Invalid commands must return an error without changing state or notifying
+// the other player.
+long bPrivateRevisionAfterTurn = bTurnEnded.privateRevision;
+
+await SendAsync(playerB, new ClientMessage
+{
+    type = GameProtocol.PlaceRackBall,
+    expectedRevision = revision,
+    expectedPrivateRevision = bPrivateRevisionAfterTurn,
+    rackTileId = "rack-b-1",
+    targetBoardId = "mini",
+    x = 0,
+    y = 0
+});
+await RequireErrorAsync(playerB, "mini-board destination is occupied");
+await AssertNoMessageAsync(playerA, "occupied mini-board placement");
+Console.WriteLine("Occupied mini-board placement was rejected without changing or broadcasting state.");
+
+await SendAsync(playerB, new ClientMessage
+{
+    type = GameProtocol.MoveBoardBall,
+    expectedRevision = revision,
+    expectedPrivateRevision = bPrivateRevisionAfterTurn,
+    sourceBoardId = "shared",
+    targetBoardId = "shared",
+    ballId = "missing-ball",
+    x = 9,
+    y = 9
+});
+await RequireErrorAsync(playerB, "Ball not found on the source board");
+await AssertNoMessageAsync(playerA, "move of a nonexistent ball");
+
+await SendAsync(playerB, new ClientMessage
+{
+    type = GameProtocol.MoveBoardBall,
+    expectedRevision = revision,
+    expectedPrivateRevision = bPrivateRevisionAfterTurn,
+    sourceBoardId = "mini",
+    targetBoardId = "mini",
+    ballId = "mini-a-1",
+    x = 8,
+    y = 8
+});
+await RequireErrorAsync(playerB, "Ball not found on the source board");
+await AssertNoMessageAsync(playerA, "attempt to move another player's private ball");
+Console.WriteLine("Nonexistent and other-player private balls were rejected.");
+
+await SendAsync(playerB, new ClientMessage
+{
+    type = GameProtocol.MoveBoardBall,
+    expectedRevision = revision - 1,
+    expectedPrivateRevision = bPrivateRevisionAfterTurn,
+    sourceBoardId = "shared",
+    targetBoardId = "shared",
+    ballId = "ball-1",
+    x = 8,
+    y = 8
+});
+await RequireErrorAsync(playerB, "Outdated match revision");
+await AssertNoMessageAsync(playerA, "outdated-revision command");
+Console.WriteLine("Outdated match revisions were rejected.");
+
+for (int drawIndex = 0; drawIndex < 3; drawIndex++)
+{
+    await SendAsync(playerB, new ClientMessage
+    {
+        type = GameProtocol.DrawFromBag,
+        expectedRevision = revision,
+        expectedPrivateRevision = bPrivateRevisionAfterTurn,
+        bagKind = (int)GameBagKind.Regular
+    });
+
+    var bDrewForEmptyBag = await ReadAsync(playerB);
+    var aSawEmptyBagDraw = await ReadAsync(playerA);
+    revision = bDrewForEmptyBag.revision;
+    bPrivateRevisionAfterTurn = bDrewForEmptyBag.privateRevision;
+    Require(bDrewForEmptyBag.regularBagRemaining == 2 - drawIndex &&
+            aSawEmptyBagDraw.regularBagRemaining == 2 - drawIndex,
+        "The regular bag count did not decrease consistently while emptying it.");
+}
+
+await SendAsync(playerB, new ClientMessage
+{
+    type = GameProtocol.DrawFromBag,
+    expectedRevision = revision,
+    expectedPrivateRevision = bPrivateRevisionAfterTurn,
+    bagKind = (int)GameBagKind.Regular
+});
+await RequireErrorAsync(playerB, "That bag is empty");
+await AssertNoMessageAsync(playerA, "draw from an empty bag");
+Console.WriteLine("Drawing from an empty bag was rejected without a false update.");
+
+RunDirectCommandRejectionChecks();
+Console.WriteLine("Rack-limit and unsupported multi-ball commands were rejected without mutation.");
+
+Console.WriteLine("PASS: two-client synchronization and invalid-action checks work.");
 await playerA.CloseAsync(WebSocketCloseStatus.NormalClosure, "Test complete", CancellationToken.None);
 await playerB.CloseAsync(WebSocketCloseStatus.NormalClosure, "Test complete", CancellationToken.None);
 
@@ -410,11 +505,21 @@ static async Task SendAsync(ClientWebSocket socket, ClientMessage message)
 
 static async Task<ServerMessage> ReadAsync(ClientWebSocket socket)
 {
+    var message = await ReadRawAsync(socket, CancellationToken.None);
+    if (message.type == GameProtocol.Error)
+        throw new InvalidOperationException("Server error: " + message.message);
+    return message;
+}
+
+static async Task<ServerMessage> ReadRawAsync(
+    ClientWebSocket socket, CancellationToken cancellationToken)
+{
     var buffer = new byte[8192];
     using var stream = new MemoryStream();
     while (true)
     {
-        var result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
+        var result = await socket.ReceiveAsync(
+            new ArraySegment<byte>(buffer), cancellationToken);
         if (result.MessageType == WebSocketMessageType.Close)
             throw new InvalidOperationException("Server closed the connection unexpectedly.");
         stream.Write(buffer, 0, result.Count);
@@ -428,13 +533,84 @@ static async Task<ServerMessage> ReadAsync(ClientWebSocket socket)
         IncludeFields = true
     });
 
-    if (message == null)
-        throw new InvalidOperationException("Server sent an unreadable message.");
+    return message ?? throw new InvalidOperationException("Server sent an unreadable message.");
+}
 
-    if (message.type == GameProtocol.Error)
-        throw new InvalidOperationException("Server error: " + message.message);
+static async Task RequireErrorAsync(ClientWebSocket socket, string expectedText)
+{
+    var message = await ReadRawAsync(socket, CancellationToken.None);
+    Require(message.type == GameProtocol.Error,
+        $"Expected server error containing '{expectedText}', but received '{message.type}'.");
+    Require(message.message.Contains(expectedText, StringComparison.OrdinalIgnoreCase),
+        $"Expected error containing '{expectedText}', but received '{message.message}'.");
+}
 
-    return message;
+static async Task AssertNoMessageAsync(ClientWebSocket socket, string action)
+{
+    using var timeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+    try
+    {
+        var message = await ReadRawAsync(socket, timeout.Token);
+        throw new InvalidOperationException(
+            $"The opponent received an unexpected '{message.type}' message after {action}.");
+    }
+    catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+    {
+        // No message arrived during the observation window.
+    }
+}
+
+static void RunDirectCommandRejectionChecks()
+{
+    var fullRack = Enumerable.Range(0, PlayModeCommandProcessor.MaxRackSize)
+        .Select(index => new RackTileState($"full-{index}", "4", true, false, false))
+        .ToArray();
+    var fullRackPlayer = new GamePlayerState("full-rack-player") { rack = fullRack };
+    var fullRackState = new GameMatchState
+    {
+        players = new[] { fullRackPlayer },
+        bag = new GameBagState
+        {
+            regularEntries = new[] { new BagEntryState("5", 1) }
+        }
+    };
+    bool applied = PlayModeCommandProcessor.TryApply(
+        fullRackState, fullRackPlayer.playerId,
+        new ClientMessage { type = GameProtocol.DrawFromBag, bagKind = (int)GameBagKind.Regular },
+        out bool publicChanged, out bool privateChanged, out string error);
+    Require(!applied && error == "Your rack is full.",
+        "A draw that exceeded the rack limit was not rejected.");
+    Require(!publicChanged && !privateChanged &&
+            fullRackPlayer.rack.Length == PlayModeCommandProcessor.MaxRackSize &&
+            fullRackState.bag.GetRemainingCount(GameBagKind.Regular) == 1,
+        "A rejected full-rack draw mutated the rack or bag.");
+
+    var multiBallPlayer = new GamePlayerState("multi-ball-player")
+    {
+        rack = new[] { new RackTileState("multi-tile", "Monster", true, true, true) }
+    };
+    var multiBallState = new GameMatchState
+    {
+        players = new[] { multiBallPlayer },
+        sharedBoard = new GameBoardState()
+    };
+    applied = PlayModeCommandProcessor.TryApply(
+        multiBallState, multiBallPlayer.playerId,
+        new ClientMessage
+        {
+            type = GameProtocol.PlaceRackBall,
+            rackTileId = "multi-tile",
+            targetBoardId = "shared",
+            x = 0,
+            y = 0
+        },
+        out publicChanged, out privateChanged, out error);
+    Require(!applied && error.Contains("Multi-ball monsters are not supported", StringComparison.Ordinal),
+        "An unsupported multi-ball tile was not rejected.");
+    Require(!publicChanged && !privateChanged &&
+            multiBallPlayer.rack.Length == 1 &&
+            multiBallState.sharedBoard.balls.Length == 0,
+        "A rejected multi-ball placement mutated the rack or board.");
 }
 
 static void Require(bool condition, string message)
