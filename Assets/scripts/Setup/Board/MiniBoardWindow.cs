@@ -149,8 +149,11 @@ public class MiniBoardWindow : MonoBehaviour
         // Hover detection.
         bool hoverNow = RectTransformUtility.RectangleContainsScreenPoint(
             UiRect, Input.mousePosition, null);
-        if (hoverNow != _isHovered)
-            _isHovered = hoverNow;
+
+        // Keep this board focused for the full duration of a marquee
+        // selection that began on it, even after the pointer leaves the panel.
+        bool selectingOnThisBoard = LassoSelection.IsMarqueeActiveOn(BoardManager);
+        _isHovered = hoverNow || selectingOnThisBoard;
 
         // Advance the focus animation.
         float target = _isHovered ? 1f : 0f;
