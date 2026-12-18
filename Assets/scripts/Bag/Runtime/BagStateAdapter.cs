@@ -28,7 +28,7 @@ public static class BagStateAdapter
         var result = new List<MatheMonster.GameCore.BagEntryState>(entries.Count);
         foreach (var entry in entries)
         {
-            if (string.IsNullOrWhiteSpace(entry.content) || entry.count <= 0)
+            if (string.IsNullOrEmpty(entry.content) || entry.count <= 0)
                 continue;
 
             // Multi-ball monsters are deliberately excluded from the first
