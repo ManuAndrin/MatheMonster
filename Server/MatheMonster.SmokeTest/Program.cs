@@ -166,6 +166,26 @@ Console.WriteLine("Rack-to-shared-board placement was validated and synchronized
 
 await SendAsync(playerA, new ClientMessage
 {
+    type = GameProtocol.PlaceRackBall,
+    expectedRevision = revision,
+    rackTileId = drawnTileId,
+    targetBoardId = "mini",
+    x = 2,
+    y = 0
+});
+var aPlacedOnMini = await ReadAsync(playerA);
+var bSawPrivateRackCopy = await ReadAsync(playerB);
+revision = aPlacedOnMini.revision;
+Require(aPlacedOnMini.privatePlayerState.rack.Length == 1,
+    "Dropping a rack tile onto the mini board should leave the original in the rack.");
+Require(aPlacedOnMini.privatePlayerState.miniBoard.balls.Length == 2,
+    "Rack-to-mini-board placement did not create a private copy.");
+Require(bSawPrivateRackCopy.privatePlayerState.miniBoard.balls.Length == 0,
+    "Opponent received the private mini-board copy.");
+Console.WriteLine("Rack-to-mini-board placement copied the tile and preserved the rack original.");
+
+await SendAsync(playerA, new ClientMessage
+{
     type = GameProtocol.MoveBoardBall,
     expectedRevision = revision,
     sourceBoardId = "shared",
@@ -179,7 +199,7 @@ var bSawMiniCopy = await ReadAsync(playerB);
 revision = aCopiedToMini.revision;
 Require(aCopiedToMini.sharedBoard.TryGetBall("rack-a-1", out _),
     "Copying a shared bag ball to the mini board removed the shared original.");
-Require(aCopiedToMini.privatePlayerState.miniBoard.balls.Length == 2,
+Require(aCopiedToMini.privatePlayerState.miniBoard.balls.Length == 3,
     "Shared bag ball was not copied to the owner's mini board.");
 Require(bSawMiniCopy.privatePlayerState.miniBoard.balls.Length == 0,
     "Opponent received the owner's private mini-board copy.");
