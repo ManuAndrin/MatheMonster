@@ -262,8 +262,9 @@ public static class PlayModeCommandProcessor
 
             // Replacing a shared-board bag ball returns that exact tile to rack.
             var displaced = new RackTileState(
-                occupant.id, occupant.displayedKey ?? occupant.content, true,
-                occupant.isMonster, false);
+                occupant.id,
+                string.IsNullOrEmpty(occupant.displayedKey) ? occupant.content : occupant.displayedKey,
+                true, occupant.isMonster, false);
             rack = (RackTileState[])rack.Clone();
             rack[index] = displaced;
             player.rack = rack;
@@ -498,8 +499,9 @@ public static class PlayModeCommandProcessor
             return false;
         }
 
+        string content = string.IsNullOrEmpty(ball.displayedKey) ? ball.content : ball.displayedKey;
         player.rack = Append(rack, new RackTileState(
-            ball.id, ball.displayedKey ?? ball.content, true, ball.isMonster, false));
+            ball.id, content, true, ball.isMonster, false));
         board.RemoveBall(ball.id);
         board.SetBracketLevel(ball.x, ball.y, 0);
         return true;
@@ -543,7 +545,7 @@ public static class PlayModeCommandProcessor
                 return false;
             }
 
-            content = ball.displayedKey ?? ball.content;
+            content = string.IsNullOrEmpty(ball.displayedKey) ? ball.content : ball.displayedKey;
             kind = ball.isMonster ? GameBagKind.Monster : GameBagKind.Regular;
             if (string.IsNullOrEmpty(content))
             {
