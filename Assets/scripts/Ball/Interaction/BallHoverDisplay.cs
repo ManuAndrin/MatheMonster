@@ -122,11 +122,14 @@ public sealed class BallHoverDisplay : MonoBehaviour
             return;
 
         string fullContent = hoveredBall.GetFullContentForHover();
-        if (fullContent == lastContent)
+        string displayContent = hoveredBall.GetHoverValueDisplay();
+        if (displayContent == lastContent)
             return;
 
-        lastContent = fullContent;
-        contentText.text = FormatExactConstantValue(fullContent);
+        lastContent = displayContent;
+        contentText.text = displayContent == fullContent
+            ? FormatExactConstantValue(fullContent)
+            : displayContent;
         RefreshBallImage();
         RefreshBallLabel();
     }
@@ -250,8 +253,8 @@ public sealed class BallHoverDisplay : MonoBehaviour
         contentText.color = TextColor;
         contentText.alignment = TextAlignmentOptions.Center;
         contentText.verticalAlignment = VerticalAlignmentOptions.Middle;
-        contentText.textWrappingMode = TextWrappingModes.NoWrap;
-        contentText.overflowMode = TextOverflowModes.Ellipsis;
+        contentText.textWrappingMode = TextWrappingModes.Normal;
+        contentText.overflowMode = TextOverflowModes.Overflow;
         contentText.raycastTarget = false;
     }
 
