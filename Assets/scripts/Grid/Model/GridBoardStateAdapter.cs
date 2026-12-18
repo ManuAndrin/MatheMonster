@@ -1,66 +1,228 @@
 using System;
 using System.Collections.Generic;
 using MatheMonster.GameCore;
+using UnityEngine;
 
-/// <summary>
-/// Converts the existing Unity board into a Unity-independent snapshot.
-/// This is deliberately one-way for now: it does not alter the live board,
-/// create GameObjects, or replace the solver's BallNumber references.
-/// </summary>
 public static class GridBoardStateAdapter
 {
-    /// <summary>
-    /// Captures ball content, stable runtime IDs, grid positions, and bracket
-    /// levels from a live GridBoardManager.
-    /// </summary>
     public static GameBoardState Capture(GridBoardManager boardManager)
     {
         var state = new GameBoardState();
-        if (boardManager == null || boardManager.Board == null)
-            return state;
+        if (boardManager == null || boardManager.Board == null) return state;
 
         var balls = new List<GameBallState>();
         var seenIds = new HashSet<string>();
-
         foreach (var entry in boardManager.Board.AllCells)
         {
             BallNumber ball = entry.Value;
-            if (ball == null)
-                continue;
+            if (ball == null) continue;
 
             GridBall gridBall = ball.GetComponent<GridBall>();
             if (gridBall == null)
-            {
-                throw new InvalidOperationException(
-                    "A ball on GridBoard is missing its GridBall component.");
-            }
+                throw new InvalidOperationException("A ball on GridBoard is missing its GridBall component.");
 
-            string ballId = gridBall.BallId;
-            if (!seenIds.Add(ballId))
-            {
-                throw new InvalidOperationException(
-                    "Two balls on the same board have the same BallId: " + ballId);
-            }
+            string id = gridBall.BallId;
+            if (!seenIds.Add(id))
+                throw new InvalidOperationException("Duplicate BallId on board: " + id);
 
-            balls.Add(new GameBallState(
-                ballId,
-                ball.GetContentForAvailability(),
-                entry.Key.x,
-                entry.Key.y));
+            var monster = ball.GetComponent<MonsterBall>();
+            var multiPart = ball.GetComponent<MultiBallMonsterPart>();
+            var directional = ball.GetComponent<DirectionalOperator>();
+            var snapshot = new GameBallState(id, ball.GetContentForAvailability(), entry.Key.x, entry.Key.y)
+            {
+                inputMode = (int)ball.InputMode,
+                numberValue = ball.NumberValue,
+                variable = ball.Variable,
+                variablePower = ball.VariablePower,
+                displayedKey = ball.GetRawDisplayedKey(),
+                isSolverOutput = ball.IsSolverOutput,
+                isLockedByPlayer = ball.IsLockedByPlayer,
+                isMonster = monster != null,
+                monsterKey = monster != null ? monster.MonsterKey : string.Empty,
+                isBagBall = ball.GetComponent<BagBallMarker>() != null,
+                facing = directional != null ? (int)directional.FacingDirection : 0
+            };
+
+            if (multiPart != null)
+            {
+                snapshot.isMultiBallMonsterPart = true;
+                snapshot.monsterGroupId = multiPart.GroupId;
+                snapshot.multiBallMonsterKey = multiPart.MonsterKey;
+                snapshot.relativeX = multiPart.RelativeOffset.x;
+                snapshot.relativeY = multiPart.RelativeOffset.y;
+            }
+            balls.Add(snapshot);
         }
-
         state.balls = balls.ToArray();
 
-        var bracketCells = new List<BracketCellState>();
+        var brackets = new List<BracketCellState>();
         foreach (var entry in boardManager.Board.AllBracketCells)
+            brackets.Add(new BracketCellState(entry.Key.x, entry.Key.y, entry.Value));
+        state.bracketCells = brackets.ToArray();
+        return state;
+    }
+
+    /// <summary>
+    /// Reconciles a live Unity board with a snapshot. Existing balls are retained
+    /// by ID, absent balls are removed, and missing balls are instantiated.
+    /// </summary>
+    public static void Restore(
+        GridBoardManager boardManager,
+        GameBoardState state,
+        Transform ballParent = null,
+        int? layerIndex = null)
+    {
+        if (boardManager == null) throw new ArgumentNullException(nameof(boardManager));
+        if (state == null) throw new ArgumentNullException(nameof(state));
+        if (boardManager.Board == null) throw new InvalidOperationException("GridBoardManager has no board.");
+        ValidateSnapshot(state);
+
+        var existingById = new Dictionary<string, BallNumber>();
+        var existingCells = new Dictionary<string, Vector2Int>();
+        foreach (var entry in boardManager.Board.AllCells)
         {
-            bracketCells.Add(new BracketCellState(
-                entry.Key.x,
-                entry.Key.y,
-                entry.Value));
+            BallNumber ball = entry.Value;
+            if (ball == null) continue;
+            GridBall marker = ball.GetComponent<GridBall>();
+            if (marker == null)
+                throw new InvalidOperationException("A local board ball is missing its GridBall component.");
+            string id = marker.BallId;
+            if (existingById.ContainsKey(id))
+                throw new InvalidOperationException("Duplicate local BallId: " + id);
+            existingById.Add(id, ball);
+            existingCells.Add(id, entry.Key);
         }
 
-        state.bracketCells = bracketCells.ToArray();
-        return state;
+        // First free cells occupied by balls that are moving or disappearing.
+        var movingOrRemoved = new List<string>();
+        foreach (var pair in existingById)
+        {
+            if (!state.TryGetBall(pair.Key, out GameBallState target) ||
+                existingCells[pair.Key].x != target.x ||
+                existingCells[pair.Key].y != target.y)
+                movingOrRemoved.Add(pair.Key);
+        }
+
+        foreach (string id in movingOrRemoved)
+        {
+            BallNumber ball = existingById[id];
+            boardManager.Remove(existingCells[id]);
+            GridBall marker = ball.GetComponent<GridBall>();
+            if (marker != null) marker.ClearPlacement();
+            if (!state.TryGetBall(id, out _))
+                UnityEngine.Object.Destroy(ball.gameObject);
+        }
+
+        if (ballParent == null) ballParent = boardManager.transform;
+        int resolvedLayer = layerIndex ?? ballParent.gameObject.layer;
+        if (!layerIndex.HasValue)
+        {
+            foreach (BallNumber existing in existingById.Values)
+            {
+                if (existing == null) continue;
+                resolvedLayer = existing.gameObject.layer;
+                break;
+            }
+        }
+
+        foreach (GameBallState target in state.balls ?? Array.Empty<GameBallState>())
+        {
+            BallNumber ball;
+            if (existingById.TryGetValue(target.id, out BallNumber existing))
+            {
+                ball = existing;
+                Vector2Int destination = new Vector2Int(target.x, target.y);
+                if (existingCells[target.id] != destination)
+                {
+                    boardManager.Place(destination, ball);
+                    ball.GetComponent<GridBall>().SetPlacement(boardManager, destination);
+                }
+            }
+            else
+            {
+                GameObject created = GridBallFactory.SpawnBall(
+                    boardManager, new Vector2Int(target.x, target.y),
+                    target.content ?? string.Empty, false, ballParent,
+                    resolvedLayer, false, target.isMonster);
+                if (created == null)
+                    throw new InvalidOperationException("Could not create ball for snapshot ID: " + target.id);
+
+                ball = created.GetComponent<BallNumber>();
+                ball.GetComponent<GridBall>().SetBallId(target.id);
+            }
+
+            ApplyBallMetadata(ball, target);
+        }
+
+        var oldBracketCells = new List<Vector2Int>();
+        foreach (var entry in boardManager.Board.AllBracketCells)
+            oldBracketCells.Add(entry.Key);
+        foreach (Vector2Int cell in oldBracketCells)
+            boardManager.ClearBracket(cell);
+
+        foreach (BracketCellState bracket in state.bracketCells ?? Array.Empty<BracketCellState>())
+            if (bracket != null && bracket.level > 0)
+                boardManager.SetBracketLevel(new Vector2Int(bracket.x, bracket.y), bracket.level);
+    }
+
+    private static void ApplyBallMetadata(BallNumber ball, GameBallState state)
+    {
+        var monster = ball.GetComponent<MonsterBall>();
+        if (state.isMonster)
+        {
+            if (monster == null) monster = ball.gameObject.AddComponent<MonsterBall>();
+            monster.SetMonsterKey(state.monsterKey);
+        }
+        else if (monster != null) UnityEngine.Object.Destroy(monster);
+
+        var bag = ball.GetComponent<BagBallMarker>();
+        if (state.isBagBall && bag == null) ball.gameObject.AddComponent<BagBallMarker>();
+        else if (!state.isBagBall && bag != null) UnityEngine.Object.Destroy(bag);
+
+        var multiPart = ball.GetComponent<MultiBallMonsterPart>();
+        if (state.isMultiBallMonsterPart)
+        {
+            if (multiPart == null) multiPart = ball.gameObject.AddComponent<MultiBallMonsterPart>();
+            multiPart.Initialize(state.monsterGroupId, state.multiBallMonsterKey,
+                new Vector2Int(state.relativeX, state.relativeY));
+        }
+        else if (multiPart != null) UnityEngine.Object.Destroy(multiPart);
+
+        ball.ApplySnapshotState(state.inputMode, state.numberValue, state.variable,
+            state.variablePower, state.displayedKey ?? state.content,
+            state.isSolverOutput, state.isLockedByPlayer);
+
+        var directional = ball.GetComponent<DirectionalOperator>();
+        if (directional != null)
+            directional.SetFacingRaw((DirectionalOperator.Facing)Mathf.Clamp(state.facing, 0, 3));
+    }
+
+    private static void ValidateSnapshot(GameBoardState state)
+    {
+        var ids = new HashSet<string>();
+        var positions = new HashSet<Vector2Int>();
+        foreach (GameBallState ball in state.balls ?? Array.Empty<GameBallState>())
+        {
+            if (ball == null || string.IsNullOrWhiteSpace(ball.id))
+                throw new InvalidOperationException("Snapshot contains a ball without an ID.");
+            if (!ids.Add(ball.id))
+                throw new InvalidOperationException("Snapshot contains duplicate ball ID: " + ball.id);
+            if (!positions.Add(new Vector2Int(ball.x, ball.y)))
+                throw new InvalidOperationException("Snapshot contains overlapping balls.");
+            if (ball.inputMode < 0 || ball.inputMode > 2)
+                throw new InvalidOperationException("Snapshot contains an invalid input mode: " + ball.id);
+            if (ball.facing < 0 || ball.facing > 3)
+                throw new InvalidOperationException("Snapshot contains an invalid facing: " + ball.id);
+        }
+
+        var bracketPositions = new HashSet<Vector2Int>();
+        foreach (BracketCellState bracket in state.bracketCells ?? Array.Empty<BracketCellState>())
+        {
+            if (bracket == null) continue;
+            if (bracket.level < 1 || bracket.level > 3)
+                throw new InvalidOperationException("Snapshot contains an invalid bracket level.");
+            if (!bracketPositions.Add(new Vector2Int(bracket.x, bracket.y)))
+                throw new InvalidOperationException("Snapshot contains duplicate bracket cells.");
+        }
     }
 }
