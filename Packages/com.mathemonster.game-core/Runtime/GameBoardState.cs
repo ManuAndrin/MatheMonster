@@ -41,6 +41,9 @@ namespace MatheMonster.GameCore
         public int inputMode = 2;
         public int numberValue;
         public char variable;
+        // JsonUtility does not reliably serialize char fields. This string is
+        // the wire-safe mirror used by Unity clients and the headless server.
+        public string variableText = "";
         public int variablePower;
         public string displayedKey = "";
         public bool isSolverOutput;
@@ -72,6 +75,14 @@ namespace MatheMonster.GameCore
 
         public GridPosition Position => new GridPosition(x, y);
 
+        public void SyncVariableFromText()
+        {
+            if (!string.IsNullOrEmpty(variableText))
+                variable = variableText[0];
+            else if (variable != '\\0')
+                variableText = variable.ToString();
+        }
+
         public GameBallState Clone()
         {
             return new GameBallState(id, content, x, y)
@@ -79,6 +90,7 @@ namespace MatheMonster.GameCore
                 inputMode = inputMode,
                 numberValue = numberValue,
                 variable = variable,
+                variableText = variableText,
                 variablePower = variablePower,
                 displayedKey = displayedKey,
                 isSolverOutput = isSolverOutput,
