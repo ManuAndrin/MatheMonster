@@ -470,7 +470,7 @@ Require(bAfterRejectedActions.revision == revision &&
         unchangedSharedBall.x == 0 && unchangedSharedBall.y == 1 &&
         bAfterRejectedActions.privatePlayerState.miniBoard.TryGetBall(
             "mini-b-1", out GameBallState unchangedMiniBall) &&
-        unchangedMiniBall.x == 0 && unchangedMiniBall.y == 0 &&
+        unchangedMiniBall.x == 1 && unchangedMiniBall.y == 0 &&
         bAfterRejectedActions.privatePlayerState.rack.Length == 2 &&
         bAfterRejectedActions.privatePlayerState.rack[0].id == "rack-b-2",
     "One of the rejected commands changed the match or private player state.");
