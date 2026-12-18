@@ -179,6 +179,7 @@
                 float z = FacingToZRotation(facing) - AuthoredOutZRotation(_ball);
                 transform.rotation = Quaternion.Euler(0f, 0f, z);
             }
+            MathEquationBuilder.MarkConnectionsChanged();
         }
 
         /// <summary>Set the tip direction. Snaps the sprite rotation to match.</summary>
