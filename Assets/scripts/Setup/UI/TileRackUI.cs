@@ -309,7 +309,14 @@ public class TileRackUI : MonoBehaviour
             trigger.triggers.Add(down);
 
             var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
-            enter.callback.AddListener(_ => SetHoveredTile(tileGo));
+            enter.callback.AddListener(_ =>
+            {
+                SetHoveredTile(tileGo);
+                string hoverContent = isMultiBall && multiDefinition != null
+                    ? multiDefinition.TypeName
+                    : content;
+                BallHoverDisplay.SetHoveredRack(hoverContent, img.sprite, img.color);
+            });
             trigger.triggers.Add(enter);
 
             var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
@@ -317,6 +324,7 @@ public class TileRackUI : MonoBehaviour
             {
                 if (_hoveredTile == tileGo)
                     SetHoveredTile(null);
+                BallHoverDisplay.ClearHovered(null);
             });
             trigger.triggers.Add(exit);
         }
