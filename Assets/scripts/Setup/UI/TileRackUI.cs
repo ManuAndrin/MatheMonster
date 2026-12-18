@@ -268,9 +268,12 @@ public class TileRackUI : MonoBehaviour
         textGo.AddComponent<CanvasRenderer>();
 
         var text = textGo.AddComponent<Text>();
-        text.text = isMultiBall && multiDefinition != null
+        string fullLabel = isMultiBall && multiDefinition != null
             ? multiDefinition.TypeName
             : (isTextBall ? displayContent : BallShapes.DisplayGlyph(displayContent));
+        // Match the board's compact label formatting so long numbers do not
+        // overflow rack tiles. The underlying tile content remains unchanged.
+        text.text = BallLabelFormatter.ToDisplayString(fullLabel);
         text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         int labelLength = text.text != null ? text.text.Length : 0;
         int preferredFontSize = isMultiBall ? 16 :
