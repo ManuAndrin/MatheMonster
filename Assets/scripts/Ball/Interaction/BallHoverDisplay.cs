@@ -58,7 +58,8 @@ public sealed class BallHoverDisplay : MonoBehaviour
         instance.hoveredBall = null;
         instance.lastContent = content ?? string.Empty;
         if (instance.contentText != null)
-            instance.contentText.text = FormatExactConstantValue(instance.lastContent);
+            instance.contentText.text = BallLabelFormatter.ToDisplayString(
+                FormatExactConstantValue(instance.lastContent));
         if (instance.ballImage != null)
         {
             instance.ballImage.sprite = sprite;
@@ -67,7 +68,8 @@ public sealed class BallHoverDisplay : MonoBehaviour
         }
         if (instance.ballLabelText != null)
         {
-            instance.ballLabelText.text = BallShapes.DisplayGlyph(content ?? string.Empty);
+            instance.ballLabelText.text = BallLabelFormatter.ToDisplayString(
+                BallShapes.DisplayGlyph(content ?? string.Empty));
             float luminance = tint.r * 0.299f + tint.g * 0.587f + tint.b * 0.114f;
             instance.ballLabelText.color = luminance < 0.55f ? Color.white : new Color(0.05f, 0.05f, 0.05f, 1f);
         }
