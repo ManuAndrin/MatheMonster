@@ -1,4 +1,5 @@
-    using UnityEngine;
+    using System;
+using UnityEngine;
 
 /// <summary>
 /// Per-ball marker that knows which grid board and cell the ball is in.
@@ -10,9 +11,33 @@ public class GridBall : MonoBehaviour
     public bool IsPlaced => Board != null;
 
     private BallAppearance _appearance;
+    private string _ballId;
+
+    /// <summary>
+    /// Stable identity for this ball instance during the current match.
+    /// The server-provided identity can replace this when a network snapshot is applied.
+    /// </summary>
+    public string BallId
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(_ballId))
+                _ballId = Guid.NewGuid().ToString("N");
+            return _ballId;
+        }
+    }
+
+    public void SetBallId(string ballId)
+    {
+        if (!string.IsNullOrWhiteSpace(ballId))
+            _ballId = ballId;
+    }
 
     private void Awake()
     {
+        // Always give each instantiated ball its own runtime identity.
+        // A network snapshot may overwrite this with the server's stable ID.
+        _ballId = Guid.NewGuid().ToString("N");
         _appearance = GetComponent<BallAppearance>();
     }
 
