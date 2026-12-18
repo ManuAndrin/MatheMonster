@@ -33,7 +33,7 @@ public static class GridBoardStateAdapter
                 inputMode = (int)ball.InputMode,
                 numberValue = ball.NumberValue,
                 variable = ball.Variable,
-                variableText = ball.Variable == '\\0' ? string.Empty : ball.Variable.ToString(),
+                variableText = ball.Variable == '\0' ? string.Empty : ball.Variable.ToString(),
                 variablePower = ball.VariablePower,
                 displayedKey = ball.GetRawDisplayedKey(),
                 isSolverOutput = ball.IsSolverOutput,
