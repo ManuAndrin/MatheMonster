@@ -69,6 +69,8 @@ namespace MatheMonster.Multiplayer
         public const string ReorderRack = "reorder-rack";
         public const string PlaceRackBall = "place-rack-ball";
         public const string MoveBoardBall = "move-board-ball";
+        // Legacy prototype command retained until all older clients are migrated.
+        public const string MoveBall = "move-ball";
         public const string MoveBallGroup = "move-ball-group";
         public const string ReturnBoardBallToRack = "return-board-ball-to-rack";
         public const string ReturnBallToBag = "return-ball-to-bag";
