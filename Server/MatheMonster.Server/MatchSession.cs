@@ -123,7 +123,8 @@ public sealed class MatchSession
                 return;
             }
 
-            if (playerId != _state.activePlayerId)
+            if (playerId != _state.activePlayerId &&
+                !GameProtocol.IsPrivateTurnAction(command))
             {
                 await SendErrorToPlayerAsync(playerId, "It is not your turn.");
                 return;
