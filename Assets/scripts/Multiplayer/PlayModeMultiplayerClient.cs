@@ -31,6 +31,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private long _revision = -1;
     private long _privateRevision = -1;
     private bool _busy;
+    private bool _commandPending;
     private bool _showPanel = true;
     private Rect _window = new Rect(12f, 12f, 360f, 260f);
 
@@ -265,6 +266,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
         if (message.type == GameProtocol.Error)
         {
+            _commandPending = false;
             _lastError = message.message;
             _status = "Server rejected the request.";
             return;
@@ -272,6 +274,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
         if (message.type != GameProtocol.State) return;
 
+        _commandPending = false;
         _matchId = message.matchId;
         _playerId = message.playerId;
         _revision = message.revision;
@@ -311,15 +314,87 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
     public bool DrawFromBag(BagKind kind)
     {
-        if (!IsConnected || _busy) return false;
         var command = CreateCommand(GameProtocol.DrawFromBag);
+        if (command == null) return false;
         command.bagKind = (int)kind;
-        SendCommandAsync(command);
-        return true;
+        return SendGameplayCommand(command);
+    }
+
+    public bool ReorderRack(string tileId, int destinationIndex)
+    {
+        var command = CreateCommand(GameProtocol.ReorderRack);
+        if (command == null) return false;
+        command.rackTileId = tileId;
+        command.rackIndex = destinationIndex;
+        return SendGameplayCommand(command);
+    }
+
+    public bool PlaceRackBall(string tileId, string targetBoardId, int x, int y)
+    {
+        var command = CreateCommand(GameProtocol.PlaceRackBall);
+        if (command == null) return false;
+        command.rackTileId = tileId;
+        command.targetBoardId = targetBoardId;
+        command.x = x;
+        command.y = y;
+        return SendGameplayCommand(command);
+    }
+
+    public bool MoveBoardBall(string ballId, string sourceBoardId, string targetBoardId, int x, int y)
+    {
+        var command = CreateCommand(GameProtocol.MoveBoardBall);
+        if (command == null) return false;
+        command.ballId = ballId;
+        command.sourceBoardId = sourceBoardId;
+        command.targetBoardId = targetBoardId;
+        command.x = x;
+        command.y = y;
+        return SendGameplayCommand(command);
+    }
+
+    public bool MoveBallGroup(string[] ballIds, string boardId, int anchorX, int anchorY)
+    {
+        var command = CreateCommand(GameProtocol.MoveBallGroup);
+        if (command == null) return false;
+        command.ballIds = ballIds;
+        command.sourceBoardId = boardId;
+        command.targetBoardId = boardId;
+        command.x = anchorX;
+        command.y = anchorY;
+        return SendGameplayCommand(command);
+    }
+
+    public bool ReturnBoardBallToRack(string ballId, string boardId)
+    {
+        var command = CreateCommand(GameProtocol.ReturnBoardBallToRack);
+        if (command == null) return false;
+        command.ballId = ballId;
+        command.boardId = boardId;
+        return SendGameplayCommand(command);
+    }
+
+    public bool ReturnBallToBag(string ballId, string boardId, string rackTileId, BagKind kind)
+    {
+        var command = CreateCommand(GameProtocol.ReturnBallToBag);
+        if (command == null) return false;
+        command.ballId = ballId;
+        command.boardId = boardId;
+        command.rackTileId = rackTileId;
+        command.bagKind = (int)kind;
+        return SendGameplayCommand(command);
+    }
+
+    public string GetBoardId(GridBoardManager board)
+    {
+        if (_context == null || board == null) return "";
+        if (board == _context.MainBoard) return "shared";
+        if (board == _context.MiniBoard) return "mini";
+        return "";
     }
 
     private ClientMessage CreateCommand(string type)
     {
+        if (!IsConnected || _commandPending || _busy) return null;
         return new ClientMessage
         {
             type = type,
@@ -330,6 +405,14 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         };
     }
 
+    private bool SendGameplayCommand(ClientMessage command)
+    {
+        if (command == null || _commandPending) return false;
+        _commandPending = true;
+        SendCommandAsync(command);
+        return true;
+    }
+
     private async void SendCommandAsync(ClientMessage command)
     {
         try
@@ -338,6 +421,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         }
         catch (Exception exception)
         {
+            _commandPending = false;
             _lastError = exception.Message;
             _status = "Could not send gameplay command.";
         }
@@ -358,6 +442,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         _playerId = "";
         _revision = -1;
         _privateRevision = -1;
+        _commandPending = false;
         SetBagCount(BagKind.Regular, -1);
         SetBagCount(BagKind.Monster, -1);
         _status = "Disconnected.";
