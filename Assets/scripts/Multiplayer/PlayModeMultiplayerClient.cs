@@ -34,6 +34,8 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private bool _busy;
     private bool _commandPending;
     private bool _showPanel = true;
+    public bool HasBeenInMatch { get; private set; }
+    public bool IsSessionActive => _busy || IsConnected || HasBeenInMatch;
     private Rect _window = new Rect(12f, 12f, 360f, 260f);
 
     public bool IsConnected => _socket != null && _socket.State == WebSocketState.Open &&
@@ -60,6 +62,15 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             return;
         }
         Instance = this;
+    }
+
+    private void Update()
+    {
+        // Bag editing changes the local BagManager, which is not authoritative
+        // in a WebSocket match. Keep the local bag editor unavailable there.
+        BagPanelUI bagPanel = FindFirstObjectByType<BagPanelUI>();
+        if (bagPanel != null && bagPanel.enabled != !IsSessionActive)
+            bagPanel.enabled = !IsSessionActive;
     }
 
     private void OnGUI()
@@ -287,6 +298,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         if (message.type != GameProtocol.State) return;
 
         _commandPending = false;
+        HasBeenInMatch = true;
         _matchId = message.matchId;
         _playerId = message.playerId;
         _revision = message.revision;
