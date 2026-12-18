@@ -525,7 +525,7 @@ public class BallNumber : MonoBehaviour
         return VariableTint switch
         {
             BallAppearance.SolveTint.LightGreen => $"{value}\n2 or more solutions",
-            BallAppearance.SolveTint.DarkGreen => "Any number satisfies",
+            BallAppearance.SolveTint.DarkGreen => $"{value}\nAny number satisfies",
             _ => $"{value}\n1 solution"
         };
     }
