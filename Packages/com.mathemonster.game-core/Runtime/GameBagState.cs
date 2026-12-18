@@ -150,10 +150,10 @@ namespace MatheMonster.GameCore
 
         private static BagEntryState[] CloneEntries(BagEntryState[] entries)
         {
-            int count = entries == null ? 0 : entries.Length;
-            var copy = new BagEntryState[count];
-            for (int i = 0; i < count; i++)
-                copy[i] = entries[i] == null ? null : entries[i].Clone();
+            BagEntryState[] sourceEntries = entries ?? Array.Empty<BagEntryState>();
+            var copy = new BagEntryState[sourceEntries.Length];
+            for (int i = 0; i < sourceEntries.Length; i++)
+                copy[i] = sourceEntries[i] == null ? null! : sourceEntries[i].Clone();
             return copy;
         }
     }
