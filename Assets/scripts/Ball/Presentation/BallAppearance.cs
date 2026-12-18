@@ -45,7 +45,7 @@ private static readonly Color LightGreenColor =
     new Color(0xA8 / 255f, 0xD5 / 255f, 0x70 / 255f); // #A8D570
 
 private static readonly Color DarkGreenColor =
-    new Color(0x08 / 255f, 0x47 / 255f, 0x39); // #084739
+    new Color(0x28 / 255f, 0x6B / 255f, 0x3D); // #286B3D
 
 
     private TextMeshPro label;
