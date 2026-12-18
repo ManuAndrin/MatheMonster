@@ -181,7 +181,7 @@ privateRevision = aDrew.privateRevision;
 Require(aDrew.regularBagRemaining == 2 && bSawDraw.regularBagRemaining == 2,
     "Public regular bag count did not update for both players.");
 Require(aDrew.privatePlayerState.rack.Length == 2, "The drawn ball was not added to the owner's rack.");
-Require(bSawDraw.privatePlayerState.rack.Length == 0, "The opponent received the owner's private rack.");
+Require(bSawDraw.privatePlayerState.rack.Length == 2 && bSawDraw.privatePlayerState.rack.All(tile => tile.id == "rack-b-1" || tile.id == "rack-b-2"), "Player B's own rack changed or received Player A's private rack after the draw.");
 Console.WriteLine("Server-authoritative bag draw updated public counts and kept the drawn tile private.");
 
 string drawnTileId = aDrew.privatePlayerState.rack[1].id;
@@ -246,8 +246,9 @@ Require(aPlaced.sharedBoard.TryGetBall("rack-a-1", out GameBallState placed) &&
     "Rack-to-main-board placement was not applied.");
 Require(aPlaced.privatePlayerState.rack.Length == 1,
     "Placed rack tile was not removed from the owner's rack.");
-Require(bSawPlacement.privatePlayerState.rack.Length == 0,
-    "Opponent received private rack contents after placement.");
+Require(bSawPlacement.privatePlayerState.rack.Length == 2 &&
+        bSawPlacement.privatePlayerState.rack.All(tile => tile.id == "rack-b-1" || tile.id == "rack-b-2"),
+    "Player B's own rack changed or received Player A's private rack after placement.");
 Console.WriteLine("Rack-to-shared-board placement was validated and synchronized.");
 
 await SendAsync(playerA, new ClientMessage
@@ -357,8 +358,9 @@ Require(!aReturned.sharedBoard.TryGetBall("rack-a-1", out _),
     "Returned board ball remained on the shared board.");
 Require(aReturned.privatePlayerState.rack.Length == 2,
     "Returned board ball was not restored to the owner's rack.");
-Require(bSawReturn.privatePlayerState.rack.Length == 0,
-    "Opponent received the owner's returned rack tile.");
+Require(bSawReturn.privatePlayerState.rack.Length == 2 &&
+        bSawReturn.privatePlayerState.rack.All(tile => tile.id == "rack-b-1" || tile.id == "rack-b-2"),
+    "Player B's own rack changed or received Player A's returned rack tile.");
 Console.WriteLine("Board-to-rack transfer preserved the private rack boundary.");
 
 await SendAsync(playerA, new ClientMessage
