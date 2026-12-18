@@ -8,6 +8,8 @@
   <!-- Compile the exact same protocol source files that Unity imports as a package. -->
   <ItemGroup>
     <Compile Include="../../Packages/com.mathemonster.multiplayer-core/Runtime/**/*.cs"
-             Link="Shared/%(RecursiveDir)%(Filename)%(Extension)" />
+             Link="Shared/Multiplayer/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../../Packages/com.mathemonster.game-core/Runtime/**/*.cs"
+             Link="Shared/GameCore/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
