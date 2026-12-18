@@ -515,19 +515,35 @@ public class BallNumber : MonoBehaviour
     /// <summary>Returns the resolved value and solve meaning shown beneath a variable preview.</summary>
     public string GetHoverValueDisplay()
     {
-        if (!IsPureVariableBall(out _))
-            return GetFullContentForHover();
-
-        if (!HasResolvedVariable)
-            return "No resolved value";
-
-        string value = ResolvedVariableValue.ToString("G", CultureInfo.InvariantCulture);
-        return VariableTint switch
+        if (IsPureVariableBall(out _))
         {
-            BallAppearance.SolveTint.LightGreen => $"{value}\n2 or more solutions",
-            BallAppearance.SolveTint.DarkGreen => $"{value}\nAny number satisfies",
-            _ => $"{value}\n1 solution"
-        };
+            if (!HasResolvedVariable)
+                return "No resolved value";
+
+            string variableValue = ResolvedVariableValue.ToString("G", CultureInfo.InvariantCulture);
+            return VariableTint switch
+            {
+                BallAppearance.SolveTint.LightGreen => $"{variableValue}\n2 or more solutions",
+                BallAppearance.SolveTint.DarkGreen => $"{variableValue}\nAny number satisfies",
+                _ => $"{variableValue}\n1 solution"
+            };
+        }
+
+        // Solver-filled blanks are not algebraic variable balls, but their
+        // hover preview should still explain the classification tint.
+        if (isSolverOutput && appearance != null)
+        {
+            string value = GetSolverOutputDisplayContent();
+            return appearance.CurrentSolveTint switch
+            {
+                BallAppearance.SolveTint.LightGreen => $"{value}\n2 or more solutions",
+                BallAppearance.SolveTint.DarkGreen => $"{value}\nAny number satisfies",
+                BallAppearance.SolveTint.BrightGreen => $"{value}\n1 solution",
+                _ => value
+            };
+        }
+
+        return GetFullContentForHover();
     }
 
     public string GetContentForAvailability()
