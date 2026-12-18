@@ -1,7 +1,9 @@
 {
   "name": "MatheMonster.MultiplayerCore",
   "rootNamespace": "MatheMonster.Multiplayer",
-  "references": [],
+  "references": [
+    "MatheMonster.GameCore"
+  ],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,
