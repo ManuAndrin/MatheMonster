@@ -19,7 +19,7 @@ namespace MatheMonster.GameCore
 
         public bool Equals(GridPosition other) => x == other.x && y == other.y;
 
-        public override bool Equals(object obj)
+        public override bool Equals(object? obj)
             => obj is GridPosition other && Equals(other);
 
         public override int GetHashCode()
@@ -159,11 +159,11 @@ namespace MatheMonster.GameCore
                 }
             }
 
-            ball = null;
+            ball = null!;
             return false;
         }
 
-        public bool IsOccupied(int x, int y, string exceptBallId = null)
+        public bool IsOccupied(int x, int y, string? exceptBallId = null)
         {
             if (balls == null) return false;
 
@@ -183,11 +183,12 @@ namespace MatheMonster.GameCore
             if (TryGetBall(ball.id, out _)) return false;
             if (IsOccupied(ball.x, ball.y)) return false;
 
-            int count = balls == null ? 0 : balls.Length;
+            GameBallState[] currentBalls = balls ?? Array.Empty<GameBallState>();
+            int count = currentBalls.Length;
             var next = new GameBallState[count + 1];
 
             for (int i = 0; i < count; i++)
-                next[i] = balls[i];
+                next[i] = currentBalls[i];
 
             next[count] = ball.Clone();
             balls = next;
@@ -283,19 +284,18 @@ namespace MatheMonster.GameCore
         public GameBoardState Clone()
         {
             var copy = new GameBoardState();
-            int ballCount = balls == null ? 0 : balls.Length;
-            int bracketCount = bracketCells == null ? 0 : bracketCells.Length;
+            GameBallState[] sourceBalls = balls ?? Array.Empty<GameBallState>();
+            BracketCellState[] sourceBracketCells = bracketCells ?? Array.Empty<BracketCellState>();
+            copy.balls = new GameBallState[sourceBalls.Length];
+            for (int i = 0; i < sourceBalls.Length; i++)
+                copy.balls[i] = sourceBalls[i] == null ? null! : sourceBalls[i].Clone();
 
-            copy.balls = new GameBallState[ballCount];
-            for (int i = 0; i < ballCount; i++)
-                copy.balls[i] = balls[i] == null ? null : balls[i].Clone();
-
-            copy.bracketCells = new BracketCellState[bracketCount];
-            for (int i = 0; i < bracketCount; i++)
+            copy.bracketCells = new BracketCellState[sourceBracketCells.Length];
+            for (int i = 0; i < sourceBracketCells.Length; i++)
             {
-                BracketCellState cell = bracketCells[i];
+                BracketCellState cell = sourceBracketCells[i];
                 copy.bracketCells[i] = cell == null
-                    ? null
+                    ? null!
                     : new BracketCellState(cell.x, cell.y, cell.level);
             }
 
