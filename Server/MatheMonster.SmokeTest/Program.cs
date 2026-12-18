@@ -491,8 +491,9 @@ for (int drawIndex = 0; drawIndex < 3; drawIndex++)
     revision = bDrewForEmptyBag.revision;
     bPrivateRevisionAfterTurn = bDrewForEmptyBag.privateRevision;
     Require(bDrewForEmptyBag.regularBagRemaining == 2 - drawIndex &&
-            aSawEmptyBagDraw.regularBagRemaining == 2 - drawIndex,
-        "The regular bag count did not decrease consistently while emptying it.");
+            aSawEmptyBagDraw.regularBagRemaining == 2 - drawIndex &&
+            aSawEmptyBagDraw.revision == bDrewForEmptyBag.revision,
+        "The regular bag count or public revision did not synchronize consistently while emptying it.");
 }
 
 await SendAsync(playerB, new ClientMessage
