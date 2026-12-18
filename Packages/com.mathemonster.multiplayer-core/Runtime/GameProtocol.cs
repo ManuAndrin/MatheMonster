@@ -31,6 +31,8 @@ namespace MatheMonster.Multiplayer
         public string message = "";
         public string[] players = new string[0];
         public BallState[] balls = new BallState[0];
+        public MatheMonster.GameCore.GameBoardState sharedBoard = new MatheMonster.GameCore.GameBoardState();
+        public MatheMonster.GameCore.GamePlayerState privatePlayerState = new MatheMonster.GameCore.GamePlayerState();
     }
 
     [System.Serializable]
@@ -44,7 +46,7 @@ namespace MatheMonster.Multiplayer
 
     public static class GameProtocol
     {
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 2;
 
         public const string CreateMatch = "create-match";
         public const string JoinMatch = "join-match";
