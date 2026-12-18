@@ -2,6 +2,25 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 using MatheMonster.Multiplayer;
+using MatheMonster.GameCore;
+
+// Exercise the Unity-independent bag model before connecting to the server.
+var bagState = new GameBagState
+{
+    regularEntries = new[]
+    {
+        new BagEntryState("2", 2),
+        new BagEntryState("+", 1)
+    }
+};
+Require(bagState.GetRemainingCount(GameBagKind.Regular) == 3, "Bag count was incorrect.");
+Require(bagState.TryDraw(GameBagKind.Regular, 2, out string drawn) && drawn == "+",
+    "Bag draw did not select the expected entry.");
+Require(bagState.GetRemainingCount(GameBagKind.Regular) == 2, "Bag draw did not consume one entry.");
+bagState.Return(GameBagKind.Regular, "+");
+Require(bagState.GetRemainingCount(GameBagKind.Regular) == 3, "Returning a ball did not restore the bag count.");
+Require(bagState.Clone().GetRemainingCount(GameBagKind.Regular) == 3, "Bag clone did not preserve its contents.");
+Console.WriteLine("Bag state draw, return, count, and clone checks passed.");
 
 const string endpoint = "ws://localhost:5080/ws";
 
