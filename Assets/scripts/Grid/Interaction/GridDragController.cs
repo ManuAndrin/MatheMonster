@@ -642,18 +642,42 @@ public class GridDragController : MonoBehaviour
         if (selectedGroupOverRack && !_rigidMultiBallDrag)
         {
             var rackTiles = new List<(string content, bool isBagBall, bool isMonster)>();
+            var addedMultiBallGroups = new HashSet<string>();
             foreach (var entry in _groupBalls)
             {
-                if (entry.bn == null)
+                if (entry.bn == null || entry.gb == null)
                 {
                     CancelGroupDrag();
                     return;
                 }
 
+                var multiPart = entry.gb.GetComponent<MultiBallMonsterPart>();
+                if (multiPart != null)
+                {
+                    // A multi-ball monster remains one rack tile even when it
+                    // was included as part of a larger lasso selection.
+                    if (!addedMultiBallGroups.Add(multiPart.GroupId))
+                        continue;
+
+                    bool isBagGroup = true;
+                    foreach (var groupEntry in _groupBalls)
+                    {
+                        var groupPart = groupEntry.gb != null
+                            ? groupEntry.gb.GetComponent<MultiBallMonsterPart>() : null;
+                        if (groupPart == null || groupPart.GroupId != multiPart.GroupId)
+                            continue;
+                        if (groupEntry.gb.GetComponent<BagBallMarker>() == null)
+                            isBagGroup = false;
+                    }
+
+                    rackTiles.Add((multiPart.MonsterKey, isBagGroup, true));
+                    continue;
+                }
+
                 rackTiles.Add((
                     entry.bn.GetRawDisplayedKey(),
-                    entry.gb != null && entry.gb.GetComponent<BagBallMarker>() != null,
-                    entry.gb != null && entry.gb.GetComponent<MonsterBall>() != null));
+                    entry.gb.GetComponent<BagBallMarker>() != null,
+                    entry.gb.GetComponent<MonsterBall>() != null));
             }
 
             if (!selectedRack.AddTiles(rackTiles))
