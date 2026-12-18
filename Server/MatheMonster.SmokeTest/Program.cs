@@ -31,7 +31,11 @@ await SendAsync(playerB, new ClientMessage
 var aJoined = await ReadAsync(playerA);
 var bJoined = await ReadAsync(playerB);
 Require(aJoined.players.Length == 2 && bJoined.players.Length == 2, "Both clients did not receive the two-player state.");
-Console.WriteLine("Both clients joined and received the same initial board.");
+Require(aJoined.sharedBoard.balls.Length == 3 && bJoined.sharedBoard.balls.Length == 3, "Shared board snapshot was not sent to both players.");
+Require(aJoined.privatePlayerState.playerId == aJoined.playerId, "Player A received another player's private state.");
+Require(bJoined.privatePlayerState.playerId == bJoined.playerId, "Player B received another player's private state.");
+Require(aJoined.playerId != bJoined.playerId, "The two test clients received the same player identity.");
+Console.WriteLine("Both clients joined, received the shared board, and received only their own private player state.");
 
 var firstPlayerId = aJoined.activePlayerId;
 
