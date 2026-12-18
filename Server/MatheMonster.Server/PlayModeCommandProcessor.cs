@@ -39,7 +39,7 @@ public static class PlayModeCommandProcessor
             case GameProtocol.MoveBallGroup:
                 return MoveBallGroup(state, player, command, out error);
             case GameProtocol.ReturnBoardBallToRack:
-                return ReturnBoardBallToRack(player, command, out error);
+                return ReturnBoardBallToRack(state, player, command, out error);
             case GameProtocol.ReturnBallToBag:
                 return ReturnBallToBag(state, player, command, out error);
             default:
@@ -378,10 +378,10 @@ public static class PlayModeCommandProcessor
     }
 
     private static bool ReturnBoardBallToRack(
-        GamePlayerState player, ClientMessage command, out string error)
+        GameMatchState state, GamePlayerState player, ClientMessage command, out string error)
     {
         error = "";
-        if (!TryGetBoard(null, player, command.boardId, out GameBoardState board, out error))
+        if (!TryGetBoard(state, player, command.boardId, out GameBoardState board, out error))
             return false;
         if (!board.TryGetBall(command.ballId, out GameBallState ball) ||
             !ball.isBagBall || ball.isMultiBallMonsterPart)
