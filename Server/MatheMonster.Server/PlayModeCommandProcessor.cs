@@ -276,8 +276,16 @@ public static class PlayModeCommandProcessor
             }
 
             target.RemoveBall(occupant.id);
-            occupant.x = ball.x;
-            occupant.y = ball.y;
+        }
+
+        int sourceX = ball.x;
+        int sourceY = ball.y;
+        source.RemoveBall(ball.id);
+
+        if (occupant != null)
+        {
+            occupant.x = sourceX;
+            occupant.y = sourceY;
             if (!source.TryPlaceBall(occupant))
             {
                 error = "Could not displace the destination ball.";
@@ -285,7 +293,6 @@ public static class PlayModeCommandProcessor
             }
         }
 
-        source.RemoveBall(ball.id);
         var moved = ball.Clone();
         moved.x = command.x;
         moved.y = command.y;
