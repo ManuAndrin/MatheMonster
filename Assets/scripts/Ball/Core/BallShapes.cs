@@ -80,6 +80,8 @@ public static class BallShapes
                 
         switch (t)
         {
+            case "pi": return "\u03C0";          // π
+
             case "out":
             case "output":
             case "in":
