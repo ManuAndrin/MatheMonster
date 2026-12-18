@@ -156,8 +156,12 @@ public class GridRenderer : MonoBehaviour
         foreach (var cell in _glowCellsToRemove)
             _hoverGlow.Remove(cell);
 
+        // The rack is a screen-space interaction layer above every board.
+        // Do not create new hover glow while the pointer is over it.
+        bool pointerOverRack = TileRackUI.IsPointerOverRack(Input.mousePosition);
+
         // Add a soft radial falloff around the cell currently under the pointer.
-        if (TryGetPointerCell(out Vector2Int hoveredCell))
+        if (!pointerOverRack && TryGetPointerCell(out Vector2Int hoveredCell))
         {
             int radius = Mathf.Max(0, GlowRadiusCells);
             for (int y = -radius; y <= radius; y++)
