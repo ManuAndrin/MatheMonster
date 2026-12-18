@@ -156,14 +156,17 @@ public class GridRenderer : MonoBehaviour
         foreach (var cell in _glowCellsToRemove)
             _hoverGlow.Remove(cell);
 
-        // The rack is a screen-space interaction layer above every board.
-        // Do not create new hover glow while the pointer is over it.
+        // The rack and mini-board panel are screen-space interaction layers
+        // above the main board. Do not leave a main-board glow visible through
+        // the mini board while the pointer is interacting with that panel.
         bool pointerOverRack = TileRackUI.IsPointerOverRack(Input.mousePosition);
-        if (pointerOverRack)
+        bool pointerOverOtherBoardPanel = IsPointerOverOtherBoardPanel();
+        if (pointerOverRack || pointerOverOtherBoardPanel)
             _hoverGlow.Clear();
 
         // Add a soft radial falloff around the cell currently under the pointer.
-        if (!pointerOverRack && TryGetPointerCell(out Vector2Int hoveredCell))
+        if (!pointerOverRack && !pointerOverOtherBoardPanel &&
+            TryGetPointerCell(out Vector2Int hoveredCell))
         {
             int radius = Mathf.Max(0, GlowRadiusCells);
             for (int y = -radius; y <= radius; y++)
@@ -185,6 +188,26 @@ public class GridRenderer : MonoBehaviour
         }
 
         BuildGlowEdges();
+    }
+
+    private bool IsPointerOverOtherBoardPanel()
+    {
+        var dragController = GridDragController.InstanceOrNull;
+        if (dragController == null || dragController.Boards == null)
+            return false;
+
+        foreach (var context in dragController.Boards)
+        {
+            if (context == null || context.Board == null ||
+                context.Board == _board || context.UiRect == null)
+                continue;
+
+            if (RectTransformUtility.RectangleContainsScreenPoint(
+                    context.UiRect, Input.mousePosition, null))
+                return true;
+        }
+
+        return false;
     }
 
     private bool TryGetPointerCell(out Vector2Int cell)
