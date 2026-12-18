@@ -455,7 +455,30 @@ await SendAsync(playerB, new ClientMessage
 });
 await RequireErrorAsync(playerB, "Outdated match revision");
 await AssertNoMessageAsync(playerA, "outdated-revision command");
-Console.WriteLine("Outdated match revisions were rejected.");
+
+// Request a private snapshot through a harmless same-position rack reorder.
+// It proves the rejected commands did not alter either board or the rack.
+await SendAsync(playerB, new ClientMessage
+{
+    type = GameProtocol.ReorderRack,
+    expectedRevision = revision,
+    expectedPrivateRevision = bPrivateRevisionAfterTurn,
+    rackTileId = "rack-b-2",
+    rackIndex = 0
+});
+var bAfterRejectedActions = await ReadAsync(playerB);
+bPrivateRevisionAfterTurn = bAfterRejectedActions.privateRevision;
+Require(bAfterRejectedActions.revision == revision &&
+        bAfterRejectedActions.sharedBoard.TryGetBall("ball-1", out GameBallState unchangedSharedBall) &&
+        unchangedSharedBall.x == 0 && unchangedSharedBall.y == 1 &&
+        bAfterRejectedActions.privatePlayerState.miniBoard.TryGetBall(
+            "mini-b-1", out GameBallState unchangedMiniBall) &&
+        unchangedMiniBall.x == 0 && unchangedMiniBall.y == 0 &&
+        bAfterRejectedActions.privatePlayerState.rack.Length == 2 &&
+        bAfterRejectedActions.privatePlayerState.rack[0].id == "rack-b-2",
+    "One of the rejected commands changed the match or private player state.");
+await AssertNoMessageAsync(playerA, "private snapshot after rejected actions");
+Console.WriteLine("Rejected commands left the shared board, mini board, and rack unchanged.");
 
 for (int drawIndex = 0; drawIndex < 3; drawIndex++)
 {
@@ -485,7 +508,21 @@ await SendAsync(playerB, new ClientMessage
 });
 await RequireErrorAsync(playerB, "That bag is empty");
 await AssertNoMessageAsync(playerA, "draw from an empty bag");
-Console.WriteLine("Drawing from an empty bag was rejected without a false update.");
+
+await SendAsync(playerB, new ClientMessage
+{
+    type = GameProtocol.ReorderRack,
+    expectedRevision = revision,
+    expectedPrivateRevision = bPrivateRevisionAfterTurn,
+    rackTileId = "rack-b-2",
+    rackIndex = 0
+});
+var bAfterEmptyBagRejection = await ReadAsync(playerB);
+Require(bAfterEmptyBagRejection.regularBagRemaining == 0 &&
+        bAfterEmptyBagRejection.privatePlayerState.rack.Length == 5,
+    "The rejected empty-bag draw changed the bag count or rack.");
+await AssertNoMessageAsync(playerA, "private snapshot after empty-bag rejection");
+Console.WriteLine("Drawing from an empty bag was rejected without changing state or notifying the opponent.");
 
 RunDirectCommandRejectionChecks();
 Console.WriteLine("Rack-limit and unsupported multi-ball commands were rejected without mutation.");
