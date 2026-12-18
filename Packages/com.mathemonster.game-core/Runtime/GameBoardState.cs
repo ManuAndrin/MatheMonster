@@ -37,6 +37,23 @@ namespace MatheMonster.GameCore
     {
         public string id = "";
         public string content = "";
+        // Stored as an integer so GameCore does not depend on Unity enums.
+        public int inputMode = 2;
+        public int numberValue;
+        public char variable;
+        public int variablePower;
+        public string displayedKey = "";
+        public bool isSolverOutput;
+        public bool isLockedByPlayer;
+        public bool isMonster;
+        public string monsterKey = "";
+        public bool isBagBall;
+        public bool isMultiBallMonsterPart;
+        public string monsterGroupId = "";
+        public string multiBallMonsterKey = "";
+        public int relativeX;
+        public int relativeY;
+        public int facing;
         public int x;
         public int y;
 
@@ -48,6 +65,7 @@ namespace MatheMonster.GameCore
         {
             this.id = id ?? "";
             this.content = content ?? "";
+            this.displayedKey = this.content;
             this.x = x;
             this.y = y;
         }
@@ -55,7 +73,27 @@ namespace MatheMonster.GameCore
         public GridPosition Position => new GridPosition(x, y);
 
         public GameBallState Clone()
-            => new GameBallState(id, content, x, y);
+        {
+            return new GameBallState(id, content, x, y)
+            {
+                inputMode = inputMode,
+                numberValue = numberValue,
+                variable = variable,
+                variablePower = variablePower,
+                displayedKey = displayedKey,
+                isSolverOutput = isSolverOutput,
+                isLockedByPlayer = isLockedByPlayer,
+                isMonster = isMonster,
+                monsterKey = monsterKey,
+                isBagBall = isBagBall,
+                isMultiBallMonsterPart = isMultiBallMonsterPart,
+                monsterGroupId = monsterGroupId,
+                multiBallMonsterKey = multiBallMonsterKey,
+                relativeX = relativeX,
+                relativeY = relativeY,
+                facing = facing
+            };
+        }
     }
 
     /// <summary>
