@@ -1210,6 +1210,13 @@ public class GridDragController : MonoBehaviour
             return;
         }
 
+        if (PlayModeMultiplayerClient.Instance != null &&
+            PlayModeMultiplayerClient.Instance.IsSessionActive)
+        {
+            _pendingClickBall = null;
+            return;
+        }
+
         if (_pendingClickBall != null)
         {
             var rot = _pendingClickBall.GetComponent<GridTriangleRotation>();
