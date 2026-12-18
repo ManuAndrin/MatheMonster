@@ -59,7 +59,7 @@ public static class PlayModeStateValidator
         foreach (GameBallState? ball in board?.balls ?? Array.Empty<GameBallState>())
         {
             if (ball == null || string.IsNullOrWhiteSpace(ball.id) ||
-                string.IsNullOrWhiteSpace(ball.content) ||
+                (requireBagBalls && string.IsNullOrWhiteSpace(ball.content)) ||
                 !ids.Add(ball.id) || !cells.Add((ball.x, ball.y)))
             {
                 error = $"The {label} contains a missing/duplicate ID, empty content, or occupied cell.";
