@@ -62,10 +62,10 @@ namespace MatheMonster.GameCore
             {
                 privateRevision = privateRevision
             };
-            int rackCount = rack == null ? 0 : rack.Length;
-            copy.rack = new RackTileState[rackCount];
-            for (int i = 0; i < rackCount; i++)
-                copy.rack[i] = rack[i] == null ? null : rack[i].Clone();
+            RackTileState[] sourceRack = rack ?? Array.Empty<RackTileState>();
+            copy.rack = new RackTileState[sourceRack.Length];
+            for (int i = 0; i < sourceRack.Length; i++)
+                copy.rack[i] = sourceRack[i] == null ? null! : sourceRack[i].Clone();
 
             copy.miniBoard = miniBoard == null ? new GameBoardState() : miniBoard.Clone();
             return copy;
@@ -100,7 +100,7 @@ namespace MatheMonster.GameCore
                 }
             }
 
-            player = null;
+            player = null!;
             return false;
         }
 
@@ -114,10 +114,10 @@ namespace MatheMonster.GameCore
                 revision = revision
             };
 
-            int playerCount = players == null ? 0 : players.Length;
-            copy.players = new GamePlayerState[playerCount];
-            for (int i = 0; i < playerCount; i++)
-                copy.players[i] = players[i] == null ? null : players[i].Clone();
+            GamePlayerState[] sourcePlayers = players ?? Array.Empty<GamePlayerState>();
+            copy.players = new GamePlayerState[sourcePlayers.Length];
+            for (int i = 0; i < sourcePlayers.Length; i++)
+                copy.players[i] = sourcePlayers[i] == null ? null! : sourcePlayers[i].Clone();
 
             return copy;
         }
