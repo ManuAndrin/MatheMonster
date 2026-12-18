@@ -91,9 +91,9 @@ Require(aJoined.sharedBoard.balls.Length == 3 && bJoined.sharedBoard.balls.Lengt
 Require(aJoined.privatePlayerState.playerId == aJoined.playerId, "Player A received another player's private state.");
 Require(bJoined.privatePlayerState.playerId == bJoined.playerId, "Player B received another player's private state.");
 Require(aJoined.privatePlayerState.rack.Length == 1, "The host's initial rack was not loaded.");
-Require(bJoined.privatePlayerState.rack.Length == 0, "Player B received the host's private rack.");
+Require(bJoined.privatePlayerState.rack.Length == 2 && bJoined.privatePlayerState.rack[0].id == "rack-b-1", "Player B's own initial rack was not loaded.");
 Require(aJoined.privatePlayerState.miniBoard.balls.Length == 1, "The host's mini board was not loaded.");
-Require(bJoined.privatePlayerState.miniBoard.balls.Length == 0, "Player B received the host's private mini board.");
+Require(bJoined.privatePlayerState.miniBoard.balls.Length == 1 && bJoined.privatePlayerState.miniBoard.balls[0].id == "mini-b-1", "Player B's own mini board was not loaded.");
 Require(aJoined.playerId != bJoined.playerId, "The two test clients received the same player identity.");
 Console.WriteLine("Both clients joined, received the shared board, and received only their own private player state.");
 
