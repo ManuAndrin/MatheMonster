@@ -300,8 +300,104 @@ internal sealed class GridRackDragActions
         multiBallParts.Clear();
     }
 
+    private void EndNetworkRackDrag(PlayModeMultiplayerClient multiplayer)
+    {
+        var rack = Object.FindFirstObjectByType<TileRackUI>();
+        if (isMultiBallDrag || controller.DragBall == null ||
+            controller.DragBallNumber == null || rack == null)
+        {
+            rack?.ShowTileAfterDrag();
+            if (controller.DragBall != null) Object.Destroy(controller.DragBall.gameObject);
+            CancelSourceHistory();
+            FinishRackDrag();
+            return;
+        }
+
+        bool overRegular = controller.RegularBagButtonRef != null &&
+                           controller.RegularBagButtonRef.IsMouseOver();
+        bool overMonster = controller.MonsterBagButtonRef != null &&
+                           controller.MonsterBagButtonRef.IsMouseOver();
+        if (overRegular || overMonster)
+        {
+            bool isBagBall = controller.DragBall.GetComponent<BagBallMarker>() != null;
+            bool isMonster = controller.DragBall.GetComponent<MonsterBall>() != null;
+            bool correctBag = (overRegular && isBagBall && !isMonster) ||
+                              (overMonster && isBagBall && isMonster);
+            if (correctBag)
+                multiplayer.ReturnBallToBag(
+                    "", "", controller.DragBall.BallId,
+                    isMonster ? BagKind.Monster : BagKind.Regular);
+
+            rack.ShowTileAfterDrag();
+            Object.Destroy(controller.DragBall.gameObject);
+            CancelSourceHistory();
+            FinishRackDrag();
+            return;
+        }
+
+        if (rack.IsMouseOver(Input.mousePosition))
+        {
+            int destinationIndex = rack.GetDropIndexAtScreenPos(
+                draggingTile, Input.mousePosition);
+            if (destinationIndex >= 0)
+                multiplayer.ReorderRack(controller.DragBall.BallId, destinationIndex);
+
+            rack.ShowTileAfterDrag();
+            Object.Destroy(controller.DragBall.gameObject);
+            CancelSourceHistory();
+            FinishRackDrag();
+            return;
+        }
+
+        if (!controller.FindBoardAtScreenPos(Input.mousePosition, out var context))
+        {
+            rack.ShowTileAfterDrag();
+            Object.Destroy(controller.DragBall.gameObject);
+            CancelSourceHistory();
+            FinishRackDrag();
+            return;
+        }
+
+        DropResult drop = controller.AskModeValidate(
+            controller.DragBallNumber, context.Board);
+        if (drop.Result == DropResult.Kind.Reject)
+        {
+            rack.ShowTileAfterDrag();
+            Object.Destroy(controller.DragBall.gameObject);
+            CancelSourceHistory();
+            FinishRackDrag();
+            return;
+        }
+
+        GridBoardManager destination = drop.Result == DropResult.Kind.CopyTo
+            ? drop.CopyTargetBoard
+            : context.Board;
+        string destinationId = multiplayer.GetBoardId(destination);
+        if (!string.IsNullOrEmpty(destinationId))
+        {
+            Vector3 world = controller.ScreenToWorldOnBoard(context, Input.mousePosition);
+            Vector2Int cell = destination.WorldToCell(world);
+            multiplayer.PlaceRackBall(
+                controller.DragBall.BallId, destinationId, cell.x, cell.y);
+        }
+
+        // The rack tile remains in place locally until the server sends its
+        // accepted rack/board snapshot.
+        rack.ShowTileAfterDrag();
+        Object.Destroy(controller.DragBall.gameObject);
+        CancelSourceHistory();
+        FinishRackDrag();
+    }
+
     internal void EndRackDrag()
     {
+        var multiplayer = PlayModeMultiplayerClient.Instance;
+        if (multiplayer != null && multiplayer.IsConnected)
+        {
+            EndNetworkRackDrag(multiplayer);
+            return;
+        }
+
         if (isMultiBallDrag)
         {
             EndMultiBallRackDrag();
