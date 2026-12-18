@@ -339,9 +339,12 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         if (message.type != GameProtocol.State) return;
 
         _commandPending = false;
+        bool isFirstMatchState = !HasBeenInMatch;
         HasBeenInMatch = true;
         _connectionRequested = false;
         _matchId = message.matchId;
+        if (isFirstMatchState)
+            Debug.Log("[MatheMonster Multiplayer] Match ID: " + _matchId);
         _playerId = message.playerId;
         _revision = message.revision;
         _privateRevision = message.privateRevision;
