@@ -6,9 +6,9 @@ using MatheMonster.GameCore;
 namespace MatheMonster.Server;
 
 /// <summary>
-/// Temporary in-memory match used to prove the transport and authority model.
-/// The server owns shared board state and separate private state for each player.
-/// This is not yet connected to the live Unity gameplay systems.
+/// In-memory authoritative Play Mode match. The server owns the shared board,
+/// remaining bag pools and each player's private rack and mini board. Unity
+/// clients receive public state plus only their own private player state.
 /// </summary>
 public sealed class MatchSession
 {
