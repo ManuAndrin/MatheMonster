@@ -28,8 +28,8 @@ public sealed class MatchSession
 
     public MatchSession(
         string matchId,
-        GameBoardState initialSharedBoard = null,
-        GameBagState initialBag = null)
+        GameBoardState? initialSharedBoard = null,
+        GameBagState? initialBag = null)
     {
         MatchId = matchId;
         _state = new GameMatchState
@@ -53,7 +53,7 @@ public sealed class MatchSession
         string playerId,
         string playerName,
         WebSocket socket,
-        GamePlayerState initialPrivateState = null)
+        GamePlayerState? initialPrivateState = null)
     {
         await _gate.WaitAsync();
         try
@@ -171,7 +171,7 @@ public sealed class MatchSession
                 _state.revision++;
                 await BroadcastStateAsync();
             }
-            else if (privateChanged && _players.TryGetValue(playerId, out PlayerConnection ownConnection))
+            else if (privateChanged && _players.TryGetValue(playerId, out PlayerConnection? ownConnection) && ownConnection != null)
             {
                 await SendStateToPlayerAsync(playerId, ownConnection);
             }
