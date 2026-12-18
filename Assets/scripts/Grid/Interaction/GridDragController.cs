@@ -129,10 +129,14 @@ public class GridDragController : MonoBehaviour
         if (LassoSelection.IsLassoActive) return;
         if (Boards == null || Boards.Length == 0) return;
 
+        bool multiplayerActive = PlayModeMultiplayerClient.Instance != null &&
+                                 PlayModeMultiplayerClient.Instance.IsConnected;
+
+        // Local undo history is not authoritative during a network match.
         // ---- Ctrl+Z / Ctrl+Y ----
         bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl) ||
                     Input.GetKey(KeyCode.LeftCommand) || Input.GetKey(KeyCode.RightCommand);
-        if (ctrl && !_isDragging && !IsDraggingRack &&
+        if (!multiplayerActive && ctrl && !_isDragging && !IsDraggingRack &&
             (Input.GetKeyDown(KeyCode.Z) || Input.GetKeyDown(KeyCode.Y)))
         {
             // Require the cursor to be over an actual board. If it's over UI,
@@ -161,6 +165,10 @@ public class GridDragController : MonoBehaviour
 
         if (!_isDragging)
         {
+            // Editing and manual spawning are not yet part of the multiplayer
+            // command set. Keep those local-only shortcuts from diverging state.
+            if (multiplayerActive) return;
+
             bool shiftHeld = Input.GetKey(KeyCode.LeftShift) ||
                              Input.GetKey(KeyCode.RightShift);
 
