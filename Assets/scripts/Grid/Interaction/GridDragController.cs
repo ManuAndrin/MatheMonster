@@ -478,11 +478,13 @@ public class GridDragController : MonoBehaviour
         {
             string content = _dragBallNumber.GetRawDisplayedKey();
             bool isBag = _dragBall.GetComponent<BagBallMarker>() != null;
+            string ballId = _dragBall.BallId;
 
             // Try to add the tile BEFORE destroying the ball. If the rack
             // rejects it (Play mode + non-bag ball), fall through to normal
             // drop handling instead of destroying the ball on the spot.
-            if (rack.AddTile(content, isBag, _dragBall.GetComponent<MonsterBall>() != null))
+            if (rack.AddTile(
+                content, isBag, _dragBall.GetComponent<MonsterBall>() != null, ballId))
             {
                 if (_originBoard != null)
                     _originBoard.ClearBracket(_originCell);
@@ -1162,8 +1164,9 @@ public class GridDragController : MonoBehaviour
 
     public void BeginRackDrag(
         string content, bool isBagBall, bool isMonster, bool isMultiBall,
-        GameObject tileGo, int originalIndex)
-        => RackDragActions.BeginRackDrag(content, isBagBall, isMonster, isMultiBall, tileGo, originalIndex);
+        string ballId, GameObject tileGo, int originalIndex)
+        => RackDragActions.BeginRackDrag(
+            content, isBagBall, isMonster, isMultiBall, ballId, tileGo, originalIndex);
 
     // ----------------------------------------------------------------
     // Right-click spawn
