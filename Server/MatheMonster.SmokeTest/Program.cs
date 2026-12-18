@@ -191,7 +191,10 @@ Require(aPlacedOnMini.privatePlayerState.rack.Length == 1,
     "Dropping a rack tile onto the mini board should leave the original in the rack.");
 Require(aPlacedOnMini.privatePlayerState.miniBoard.balls.Length == 2,
     "Rack-to-mini-board placement did not create a private copy.");
-Console.WriteLine("Rack-to-mini-board placement copied the tile and preserved the rack original.");
+GameBallState rackMiniCopy = aPlacedOnMini.privatePlayerState.miniBoard.balls[1];
+Require(!rackMiniCopy.isBagBall && !rackMiniCopy.isMonster,
+    "Rack-to-mini-board copy should be an ordinary non-bag ball.");
+Console.WriteLine("Rack-to-mini-board placement copied an ordinary ball and preserved the rack original.");
 
 await SendAsync(playerA, new ClientMessage
 {
@@ -213,7 +216,31 @@ Require(aCopiedToMini.sharedBoard.TryGetBall("rack-a-1", out _),
     "Copying a shared bag ball to the mini board removed the shared original.");
 Require(aCopiedToMini.privatePlayerState.miniBoard.balls.Length == 3,
     "Shared bag ball was not copied to the owner's mini board.");
-Console.WriteLine("Shared-to-mini bag-ball copy preserved the original and remained private.");
+GameBallState sharedMiniCopy = aCopiedToMini.privatePlayerState.miniBoard.balls[2];
+Require(!sharedMiniCopy.isBagBall && !sharedMiniCopy.isMonster,
+    "Shared-to-mini copy should be an ordinary non-bag ball.");
+Console.WriteLine("Shared-to-mini copy preserved the original and created a normal private ball.");
+
+await SendAsync(playerA, new ClientMessage
+{
+    type = GameProtocol.MoveBoardBall,
+    expectedRevision = revision,
+    expectedPrivateRevision = privateRevision,
+    sourceBoardId = "mini",
+    targetBoardId = "mini",
+    ballId = "mini-a-1",
+    x = 5,
+    y = 2
+});
+var aMovedMini = await ReadAsync(playerA);
+revision = aMovedMini.revision;
+privateRevision = aMovedMini.privateRevision;
+Require(aMovedMini.privatePlayerState.miniBoard.TryGetBall("mini-a-1", out GameBallState movedMini) &&
+        movedMini.x == 5 && movedMini.y == 2,
+    "Mini-board ball movement was not applied.");
+Require(aMovedMini.revision == aCopiedToMini.revision,
+    "Private mini-board movement incorrectly advanced the public revision.");
+Console.WriteLine("Private mini-board movement was accepted.");
 
 await SendAsync(playerA, new ClientMessage
 {
