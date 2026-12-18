@@ -16,7 +16,8 @@ public static class GridBallFactory
         Transform parent,
         int layerIndex = 0,
         bool isCopy = false,
-        bool isMonster = false)
+        bool isMonster = false,
+        string ballId = null)
     {
         if (board == null)
         {
@@ -59,6 +60,9 @@ public static class GridBallFactory
             Object.Destroy(go);
             return null;
         }
+
+        if (!string.IsNullOrWhiteSpace(ballId))
+            gb.SetBallId(ballId);
 
         // Common grid-side support.
         BallSides.EnsureOn(bn);
