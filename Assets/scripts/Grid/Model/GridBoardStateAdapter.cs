@@ -93,6 +93,15 @@ public static class GridBoardStateAdapter
             existingCells.Add(id, entry.Key);
         }
 
+        // Fail before mutating the live board if we need to create balls but
+        // the configured prefab cannot produce valid grid balls.
+        foreach (GameBallState target in state.balls ?? Array.Empty<GameBallState>())
+        {
+            if (!existingById.ContainsKey(target.id) && !GridBallFactory.CanSpawnBall())
+                throw new InvalidOperationException(
+                    "Cannot restore missing balls: the unified ball prefab is unavailable or incomplete.");
+        }
+
         // First free cells occupied by balls that are moving or disappearing.
         var movingOrRemoved = new List<string>();
         foreach (var pair in existingById)
@@ -189,7 +198,8 @@ public static class GridBoardStateAdapter
         else if (multiPart != null) UnityEngine.Object.Destroy(multiPart);
 
         ball.ApplySnapshotState(state.inputMode, state.numberValue, state.variable,
-            state.variablePower, state.displayedKey ?? state.content,
+            state.variablePower,
+            string.IsNullOrEmpty(state.displayedKey) ? state.content : state.displayedKey,
             state.isSolverOutput, state.isLockedByPlayer);
 
         var directional = ball.GetComponent<DirectionalOperator>();
