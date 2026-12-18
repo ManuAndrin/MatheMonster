@@ -433,7 +433,119 @@ public class GridDragController : MonoBehaviour
 
     private void EndDrag()
     {
+        var multiplayer = PlayModeMultiplayerClient.Instance;
+        if (multiplayer != null && multiplayer.IsConnected)
+        {
+            EndNetworkDrag(multiplayer);
+            return;
+        }
+
         if (_groupBalls.Count > 0) { EndGroupDrag(); return; }
+
+    private void EndNetworkDrag(PlayModeMultiplayerClient multiplayer)
+    {
+        if (_groupBalls.Count > 0)
+        {
+            EndNetworkGroupDrag(multiplayer);
+            return;
+        }
+        if (_dragBall == null || _dragBallNumber == null || _originBoard == null)
+        {
+            CancelDrag();
+            return;
+        }
+
+        bool overRegular = RegularBagButtonRef != null && RegularBagButtonRef.IsMouseOver();
+        bool overMonster = MonsterBagButtonRef != null && MonsterBagButtonRef.IsMouseOver();
+        if (overRegular || overMonster)
+        {
+            bool isBagBall = _dragBall.GetComponent<BagBallMarker>() != null;
+            bool isMonster = _dragBall.GetComponent<MonsterBall>() != null;
+            bool correctBag = (overRegular && isBagBall && !isMonster) ||
+                              (overMonster && isBagBall && isMonster);
+            if (correctBag)
+                multiplayer.ReturnBallToBag(
+                    _dragBall.BallId, multiplayer.GetBoardId(_originBoard), "",
+                    isMonster ? BagKind.Monster : BagKind.Regular);
+            CancelDrag();
+            return;
+        }
+
+        TileRackUI rack = FindFirstObjectByType<TileRackUI>();
+        if (rack != null && rack.IsMouseOver(Input.mousePosition))
+        {
+            if (_dragBall.GetComponent<BagBallMarker>() != null)
+                multiplayer.ReturnBoardBallToRack(
+                    _dragBall.BallId, multiplayer.GetBoardId(_originBoard));
+            CancelDrag();
+            return;
+        }
+
+        if (!FindBoardAtScreenPos(Input.mousePosition, out BoardContext targetContext))
+        {
+            CancelDrag();
+            return;
+        }
+
+        DropResult drop = AskModeValidate(_dragBallNumber, targetContext.Board);
+        if (drop.Result == DropResult.Kind.Reject)
+        {
+            CancelDrag();
+            return;
+        }
+
+        GridBoardManager destination = drop.Result == DropResult.Kind.CopyTo
+            ? drop.CopyTargetBoard
+            : targetContext.Board;
+        string sourceId = multiplayer.GetBoardId(_originBoard);
+        string targetId = multiplayer.GetBoardId(destination);
+        if (string.IsNullOrEmpty(sourceId) || string.IsNullOrEmpty(targetId))
+        {
+            CancelDrag();
+            return;
+        }
+
+        Vector3 world = ScreenToWorldOnBoard(targetContext, Input.mousePosition);
+        Vector2Int targetCell = destination.WorldToCell(world);
+        multiplayer.MoveBoardBall(
+            _dragBall.BallId, sourceId, targetId, targetCell.x, targetCell.y);
+        // Keep the live board at its last authoritative state until the server
+        // accepts the command and sends the replacement snapshot.
+        CancelDrag();
+    }
+
+    private void EndNetworkGroupDrag(PlayModeMultiplayerClient multiplayer)
+    {
+        if (_rigidMultiBallDrag || _groupBoard == null || _groupBalls.Count == 0)
+        {
+            CancelGroupDrag();
+            return;
+        }
+
+        if (!FindBoardAtScreenPos(Input.mousePosition, out BoardContext targetContext) ||
+            targetContext.Board != _groupBoard)
+        {
+            CancelGroupDrag();
+            return;
+        }
+
+        Vector3 world = ScreenToWorldOnBoard(targetContext, Input.mousePosition);
+        Vector2Int targetAnchor = _groupBoard.WorldToCell(world);
+        Vector2Int delta = targetAnchor - _groupGrabCell;
+        var ids = new string[_groupBalls.Count];
+        for (int i = 0; i < _groupBalls.Count; i++)
+            ids[i] = _groupBalls[i].gb.BallId;
+
+        string boardId = multiplayer.GetBoardId(_groupBoard);
+        if (!string.IsNullOrEmpty(boardId))
+        {
+            Vector2Int commandAnchor = _groupBalls[0].cell + delta;
+            multiplayer.MoveBallGroup(ids, boardId, commandAnchor.x, commandAnchor.y);
+        }
+
+        LassoSelection.Clear();
+        CancelGroupDrag();
+    }
         if (_dragBall == null) { CancelDrag(); return; }
 
                 // Dropped over a bag button?
