@@ -131,7 +131,7 @@ static async Task<string?> ReceiveTextAsync(WebSocket socket, CancellationToken 
 
     while (true)
     {
-        var result = await socket.ReceiveAsync(buffer, cancellationToken);
+        var result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), cancellationToken);
         if (result.MessageType == WebSocketMessageType.Close)
             return null;
 
@@ -158,8 +158,9 @@ static Task SendErrorAsync(
         type = GameProtocol.Error,
         message
     };
+    var bytes = JsonSerializer.SerializeToUtf8Bytes(response, options);
     return socket.SendAsync(
-        JsonSerializer.SerializeToUtf8Bytes(response, options),
+        new ArraySegment<byte>(bytes),
         WebSocketMessageType.Text,
         true,
         cancellationToken);
