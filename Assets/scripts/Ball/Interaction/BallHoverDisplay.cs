@@ -57,7 +57,8 @@ public sealed class BallHoverDisplay : MonoBehaviour
         if (instance == null) return;
         instance.hoveredBall = null;
         instance.lastContent = content ?? string.Empty;
-        if (instance.contentText != null) instance.contentText.text = instance.lastContent;
+        if (instance.contentText != null)
+            instance.contentText.text = FormatExactConstantValue(instance.lastContent);
         if (instance.ballImage != null)
         {
             instance.ballImage.sprite = sprite;
@@ -66,7 +67,7 @@ public sealed class BallHoverDisplay : MonoBehaviour
         }
         if (instance.ballLabelText != null)
         {
-            instance.ballLabelText.text = content ?? string.Empty;
+            instance.ballLabelText.text = BallShapes.DisplayGlyph(content ?? string.Empty);
             float luminance = tint.r * 0.299f + tint.g * 0.587f + tint.b * 0.114f;
             instance.ballLabelText.color = luminance < 0.55f ? Color.white : new Color(0.05f, 0.05f, 0.05f, 1f);
         }
@@ -104,6 +105,17 @@ public sealed class BallHoverDisplay : MonoBehaviour
         RefreshText();
     }
 
+    private static string FormatExactConstantValue(string content)
+    {
+        string token = BallShapes.Normalize(content);
+        return token switch
+        {
+            "pi" or "π" => "3.141592653589793",
+            "e" => "2.718281828459045",
+            _ => content ?? string.Empty
+        };
+    }
+
     private void RefreshText()
     {
         if (hoveredBall == null || contentText == null)
@@ -114,7 +126,7 @@ public sealed class BallHoverDisplay : MonoBehaviour
             return;
 
         lastContent = fullContent;
-        contentText.text = fullContent;
+        contentText.text = FormatExactConstantValue(fullContent);
         RefreshBallImage();
         RefreshBallLabel();
     }
@@ -238,7 +250,7 @@ public sealed class BallHoverDisplay : MonoBehaviour
         contentText.color = TextColor;
         contentText.alignment = TextAlignmentOptions.Center;
         contentText.verticalAlignment = VerticalAlignmentOptions.Middle;
-        contentText.textWrappingMode = TextWrappingModes.Normal;
+        contentText.textWrappingMode = TextWrappingModes.NoWrap;
         contentText.overflowMode = TextOverflowModes.Ellipsis;
         contentText.raycastTarget = false;
     }
