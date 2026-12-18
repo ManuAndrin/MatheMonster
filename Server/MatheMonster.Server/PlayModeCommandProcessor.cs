@@ -281,8 +281,11 @@ public static class PlayModeCommandProcessor
             tile.content, command.x, command.y)
         {
             displayedKey = tile.content,
-            isBagBall = tile.isBagBall,
-            isMonster = tile.isMonster
+            // A mini-board placement is a normal, independent copy. The rack
+            // tile remains a bag tile; the copy must not inherit bag coloring
+            // or monster/bag return behavior.
+            isBagBall = !copyToMiniBoard && tile.isBagBall,
+            isMonster = !copyToMiniBoard && tile.isMonster
         };
 
         if (!board.TryPlaceBall(placed))
@@ -346,6 +349,11 @@ public static class PlayModeCommandProcessor
             copy.id = Guid.NewGuid().ToString("N");
             copy.x = command.x;
             copy.y = command.y;
+            // Match the local Play Mode copy behavior: the mini-board copy
+            // keeps the ball's content, but is no longer a bag/monster ball.
+            copy.isBagBall = false;
+            copy.isMonster = false;
+            copy.monsterKey = "";
             return target.TryPlaceBall(copy) || SetError(out error, "Could not copy the ball to the mini board.");
         }
 
