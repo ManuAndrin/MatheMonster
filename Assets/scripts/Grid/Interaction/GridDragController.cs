@@ -151,6 +151,12 @@ public class GridDragController : MonoBehaviour
             return;
         }
 
+        if (!IsPointerHeldByPiece &&
+            PlayModeMultiplayerClient.Instance != null &&
+            PlayModeMultiplayerClient.Instance.IsPointerOverPanel(Input.mousePosition) &&
+            (Input.GetMouseButtonDown(0) || Input.GetMouseButton(0) || Input.GetMouseButtonDown(1)))
+            return;
+
         if (IsDraggingRack)
         {
             if (Input.GetMouseButtonUp(0)) RackDragActions.EndRackDrag();
