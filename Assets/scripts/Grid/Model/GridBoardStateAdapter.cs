@@ -209,6 +209,9 @@ public static class GridBoardStateAdapter
         var directional = ball.GetComponent<DirectionalOperator>();
         if (directional != null)
             directional.SetFacingRaw((DirectionalOperator.Facing)Mathf.Clamp(state.facing, 0, 3));
+
+        var rotation = ball.GetComponent<GridTriangleRotation>();
+        if (rotation != null) rotation.CancelPending();
     }
 
     private static void ValidateSnapshot(GameBoardState state)
