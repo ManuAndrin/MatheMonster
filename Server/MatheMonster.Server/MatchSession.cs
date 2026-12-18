@@ -22,24 +22,32 @@ public sealed class MatchSession
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<string, PlayerConnection> _players = new();
 
-    private readonly GameMatchState _state = new()
-    {
-        sharedBoard = new GameBoardState
-        {
-            balls = new[]
-            {
-                new GameBallState("ball-1", "2", 0, 0),
-                new GameBallState("ball-2", "+", 1, 0),
-                new GameBallState("ball-3", "3", 2, 0)
-            }
-        }
-    };
+    private readonly GameMatchState _state;
 
     public string MatchId { get; }
 
-    public MatchSession(string matchId) => MatchId = matchId;
+    public MatchSession(
+        string matchId,
+        GameBoardState initialSharedBoard = null,
+        GameBagState initialBag = null)
+    {
+        MatchId = matchId;
+        _state = new GameMatchState
+        {
+            sharedBoard = initialSharedBoard == null
+                ? new GameBoardState()
+                : initialSharedBoard.Clone(),
+            bag = initialBag == null
+                ? new GameBagState()
+                : initialBag.Clone()
+        };
+    }
 
-    public async Task<bool> JoinAsync(string playerId, string playerName, WebSocket socket)
+    public async Task<bool> JoinAsync(
+        string playerId,
+        string playerName,
+        WebSocket socket,
+        GamePlayerState initialPrivateState = null)
     {
         await _gate.WaitAsync();
         try
@@ -62,7 +70,11 @@ public sealed class MatchSession
             };
 
             var playerStates = _state.players?.ToList() ?? new List<GamePlayerState>();
-            playerStates.Add(new GamePlayerState(playerId));
+            GamePlayerState playerState = initialPrivateState == null
+                ? new GamePlayerState(playerId)
+                : initialPrivateState.Clone();
+            playerState.playerId = playerId;
+            playerStates.Add(playerState);
             _state.players = playerStates.ToArray();
 
             if (string.IsNullOrEmpty(_state.activePlayerId))
