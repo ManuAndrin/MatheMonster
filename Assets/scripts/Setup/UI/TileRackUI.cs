@@ -141,6 +141,10 @@ public class TileRackUI : MonoBehaviour
             var rect = entry.GameObject.GetComponent<RectTransform>();
             if (rect != null)
                 rect.anchoredPosition = GetSlotPosition(i, count);
+
+            // Keep the visual draw order aligned with the hand order when
+            // cards overlap at larger hand sizes.
+            entry.GameObject.transform.SetSiblingIndex(i);
         }
     }
 
@@ -362,6 +366,10 @@ public class TileRackUI : MonoBehaviour
         insertionIndex = Mathf.Clamp(insertionIndex, 0, previewCount - 1);
         _previewInsertionIndex = insertionIndex;
 
+        // The hidden source tile is not part of the visible hand layout.
+        if (draggedTile != null)
+            draggedTile.transform.SetAsLastSibling();
+
         int visualIndex = 0;
         for (int i = 0; i < MaxHandSize; i++)
         {
@@ -380,6 +388,9 @@ public class TileRackUI : MonoBehaviour
             if (rect != null)
                 rect.anchoredPosition = GetSlotPosition(slot, previewCount);
 
+            if (entry.GameObject != null)
+                entry.GameObject.transform.SetSiblingIndex(slot);
+
             visualIndex++;
         }
 
@@ -389,7 +400,7 @@ public class TileRackUI : MonoBehaviour
             if (previewRect != null)
                 previewRect.anchoredPosition =
                     GetSlotPosition(insertionIndex, previewCount);
-            _insertionPreview.transform.SetAsLastSibling();
+            _insertionPreview.transform.SetSiblingIndex(insertionIndex);
         }
     }
 
