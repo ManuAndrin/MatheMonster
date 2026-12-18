@@ -21,7 +21,6 @@ public class BallHoverRouter : MonoBehaviour
         if (TileRackUI.IsPointerOverRack(Input.mousePosition))
         {
             ClearHoveredBall();
-            BallHoverDisplay.ClearHovered(null);
             return;
         }
 
