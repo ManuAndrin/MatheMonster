@@ -159,6 +159,8 @@ public class GridRenderer : MonoBehaviour
         // The rack is a screen-space interaction layer above every board.
         // Do not create new hover glow while the pointer is over it.
         bool pointerOverRack = TileRackUI.IsPointerOverRack(Input.mousePosition);
+        if (pointerOverRack)
+            _hoverGlow.Clear();
 
         // Add a soft radial falloff around the cell currently under the pointer.
         if (!pointerOverRack && TryGetPointerCell(out Vector2Int hoveredCell))
