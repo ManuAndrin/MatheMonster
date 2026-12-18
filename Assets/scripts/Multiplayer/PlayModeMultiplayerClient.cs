@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using MatheMonster.GameCore;
 using MatheMonster.Multiplayer;
 using UnityEngine;
+using UnityEngine.UI;
 
 /// <summary>
 /// Unity-side WebSocket client for the authoritative Play Mode server.
@@ -35,6 +36,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private bool _commandPending;
     private bool _connectionRequested;
     private bool _showPanel = true;
+    private bool _lastLocalActionsEnabled = true;
     public bool HasBeenInMatch { get; private set; }
     public bool IsSessionActive => _busy || _connectionRequested || IsConnected || HasBeenInMatch;
     private Rect _window = new Rect(12f, 12f, 360f, 260f);
@@ -72,6 +74,22 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         BagPanelUI bagPanel = FindFirstObjectByType<BagPanelUI>();
         if (bagPanel != null && bagPanel.enabled != !IsSessionActive)
             bagPanel.enabled = !IsSessionActive;
+
+        bool localActionsEnabled = !IsSessionActive;
+        if (_lastLocalActionsEnabled != localActionsEnabled)
+        {
+            _lastLocalActionsEnabled = localActionsEnabled;
+            if (_context.PlayLayerCanvasRoot != null)
+            {
+                string[] localActionNames = { "ClearMain", "ClearMini", "ClearRack", "ResetBag" };
+                foreach (string actionName in localActionNames)
+                {
+                    Transform action = _context.PlayLayerCanvasRoot.Find(actionName);
+                    Button button = action != null ? action.GetComponent<Button>() : null;
+                    if (button != null) button.interactable = localActionsEnabled;
+                }
+            }
+        }
     }
 
     private void OnGUI()
