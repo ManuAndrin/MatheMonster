@@ -191,6 +191,60 @@ public class TileRackUI : MonoBehaviour
         return true;
     }
 
+    /// <summary>
+    /// Adds a group of board balls as one atomic rack operation. Capacity and
+    /// mode restrictions are checked for the entire group before any tile is
+    /// created, so a failed transfer can never leave a partial group in hand.
+    /// </summary>
+    public bool AddTiles(IList<(string content, bool isBagBall, bool isMonster)> tiles)
+    {
+        if (tiles == null || tiles.Count == 0) return false;
+        if (CountEntries() + tiles.Count > MaxHandSize) return false;
+
+        for (int i = 0; i < tiles.Count; i++)
+        {
+            if (!tiles[i].isBagBall && IsRackRestrictedToBagBalls())
+                return false;
+        }
+
+        var addedEntries = new List<RackEntry>(tiles.Count);
+        foreach (var tile in tiles)
+        {
+            bool isMultiBall = tile.isMonster &&
+                MultiBallMonsterFactory.FindDefinition(tile.content) != null;
+            GameObject tileGo = BuildTile(
+                tile.content, tile.isBagBall, tile.isMonster, isMultiBall,
+                isPreview: false);
+            if (tileGo == null)
+            {
+                foreach (var added in addedEntries)
+                    if (added.GameObject != null) Destroy(added.GameObject);
+                return false;
+            }
+
+            addedEntries.Add(new RackEntry
+            {
+                Content = tile.content,
+                IsBagBall = tile.isBagBall,
+                IsMonster = tile.isMonster,
+                IsMultiBall = isMultiBall,
+                GameObject = tileGo
+            });
+        }
+
+        var entries = GetEntries();
+        int insertionIndex = entries.Count;
+        if (IsMouseOver(Input.mousePosition))
+            insertionIndex = GetInsertionIndex(
+                Input.mousePosition, entries.Count + addedEntries.Count);
+
+        entries.InsertRange(Mathf.Clamp(insertionIndex, 0, entries.Count), addedEntries);
+        SetEntries(entries);
+        ClearInsertionPreview(false);
+        UpdateLayout();
+        return true;
+    }
+
     private GameObject BuildTile(
         string content, bool isBagBall, bool isMonster, bool isMultiBall, bool isPreview)
     {
