@@ -13,6 +13,7 @@ public sealed class BallHoverDisplay : MonoBehaviour
     private CanvasGroup canvasGroup;
     private TextMeshProUGUI contentText;
     private Image ballImage;
+    private TextMeshProUGUI ballLabelText;
     private BallNumber hoveredBall;
     private string lastContent;
 
@@ -47,6 +48,7 @@ public sealed class BallHoverDisplay : MonoBehaviour
         instance.hoveredBall = ball;
         instance.RefreshText();
         instance.RefreshBallImage();
+        instance.RefreshBallLabel();
         instance.Show();
     }
 
@@ -61,6 +63,12 @@ public sealed class BallHoverDisplay : MonoBehaviour
             instance.ballImage.sprite = sprite;
             instance.ballImage.color = tint;
             instance.ballImage.enabled = sprite != null;
+        }
+        if (instance.ballLabelText != null)
+        {
+            instance.ballLabelText.text = content ?? string.Empty;
+            float luminance = tint.r * 0.299f + tint.g * 0.587f + tint.b * 0.114f;
+            instance.ballLabelText.color = luminance < 0.55f ? Color.white : new Color(0.05f, 0.05f, 0.05f, 1f);
         }
         instance.Show();
     }
@@ -108,6 +116,7 @@ public sealed class BallHoverDisplay : MonoBehaviour
         lastContent = fullContent;
         contentText.text = fullContent;
         RefreshBallImage();
+        RefreshBallLabel();
     }
 
     private void RefreshBallImage()
@@ -117,6 +126,21 @@ public sealed class BallHoverDisplay : MonoBehaviour
         ballImage.sprite = renderer != null ? renderer.sprite : null;
         ballImage.color = renderer != null ? renderer.color : Color.white;
         ballImage.enabled = ballImage.sprite != null;
+    }
+
+    private void RefreshBallLabel()
+    {
+        if (hoveredBall == null || ballLabelText == null) return;
+        var sourceLabel = hoveredBall.GetComponentInChildren<TextMeshPro>();
+        if (sourceLabel == null)
+        {
+            ballLabelText.text = hoveredBall.GetFullContentForHover();
+            ballLabelText.color = new Color(0.05f, 0.05f, 0.05f, 1f);
+            return;
+        }
+        ballLabelText.text = sourceLabel.text;
+        ballLabelText.color = sourceLabel.color;
+        if (sourceLabel.font != null) ballLabelText.font = sourceLabel.font;
     }
 
     private void Show()
@@ -156,7 +180,7 @@ public sealed class BallHoverDisplay : MonoBehaviour
         panelRect.anchorMax = new Vector2(1f, 1f);
         panelRect.pivot = new Vector2(1f, 1f);
         panelRect.anchoredPosition = new Vector2(-24f, -24f);
-        panelRect.sizeDelta = new Vector2(300f, 250f);
+        panelRect.sizeDelta = new Vector2(320f, 300f);
 
         Image panelImage = panelObject.GetComponent<Image>();
         panelImage.color = PanelColor;
@@ -173,15 +197,50 @@ public sealed class BallHoverDisplay : MonoBehaviour
         ballRect.anchorMax = new Vector2(0.5f, 1f);
         ballRect.pivot = new Vector2(0.5f, 1f);
         ballRect.anchoredPosition = new Vector2(0f, -14f);
-        ballRect.sizeDelta = new Vector2(132f, 132f);
+        ballRect.sizeDelta = new Vector2(156f, 156f);
         ballImage = ballObject.GetComponent<Image>();
         ballImage.preserveAspect = true;
         ballImage.raycastTarget = false;
 
-        CreateText(panelRect, string.Empty, new Vector2(14f, 14f), new Vector2(-14f, -158f),
-            23f, TextColor, TextAlignmentOptions.Center, out contentText);
+        var labelObject = new GameObject("Ball Number Label",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        labelObject.transform.SetParent(ballRect, false);
+        RectTransform labelRect = labelObject.GetComponent<RectTransform>();
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = new Vector2(8f, 8f);
+        labelRect.offsetMax = new Vector2(-8f, -8f);
+        ballLabelText = labelObject.GetComponent<TextMeshProUGUI>();
+        ballLabelText.font = BallFontAssetProvider.Load("Ball Number");
+        ballLabelText.fontSize = 48f;
+        ballLabelText.fontStyle = FontStyles.Normal;
+        ballLabelText.alignment = TextAlignmentOptions.Center;
+        ballLabelText.verticalAlignment = VerticalAlignmentOptions.Middle;
+        ballLabelText.textWrappingMode = TextWrappingModes.NoWrap;
+        ballLabelText.overflowMode = TextOverflowModes.Ellipsis;
+        ballLabelText.enableAutoSizing = true;
+        ballLabelText.fontSizeMin = 20f;
+        ballLabelText.fontSizeMax = 48f;
+        ballLabelText.raycastTarget = false;
+
+        var contentObject = new GameObject("Full Content",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        contentObject.transform.SetParent(panelRect, false);
+        RectTransform contentRect = contentObject.GetComponent<RectTransform>();
+        contentRect.anchorMin = new Vector2(0f, 0f);
+        contentRect.anchorMax = new Vector2(1f, 0f);
+        contentRect.pivot = new Vector2(0.5f, 0f);
+        contentRect.anchoredPosition = new Vector2(0f, 12f);
+        contentRect.sizeDelta = new Vector2(-28f, 104f);
+        contentText = contentObject.GetComponent<TextMeshProUGUI>();
+        contentText.font = BallFontAssetProvider.Load("Formula Content");
+        contentText.fontSize = 25f;
+        contentText.color = TextColor;
+        contentText.alignment = TextAlignmentOptions.Center;
+        contentText.verticalAlignment = VerticalAlignmentOptions.Middle;
         contentText.textWrappingMode = TextWrappingModes.Normal;
         contentText.overflowMode = TextOverflowModes.Ellipsis;
+        contentText.raycastTarget = false;
     }
 
     private static void CreateText(RectTransform parent, string value,
