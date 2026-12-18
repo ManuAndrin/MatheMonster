@@ -56,6 +56,8 @@ namespace MatheMonster.Multiplayer
         public long revision;
         public string activePlayerId = "";
         public string message = "";
+        public int regularBagRemaining;
+        public int monsterBagRemaining;
         public string[] players = new string[0];
         public BallState[] balls = new BallState[0];
         public MatheMonster.GameCore.GameBoardState sharedBoard = new MatheMonster.GameCore.GameBoardState();
