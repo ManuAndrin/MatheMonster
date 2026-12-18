@@ -96,12 +96,6 @@ public class BagButton : MonoBehaviour
 
     public void OnClick()
     {
-        if (BagManager.Instance == null)
-        {
-            Debug.LogWarning("[BagButton] BagManager not present.");
-            return;
-        }
-
         if (tileRack == null)
             tileRack = FindFirstObjectByType<TileRackUI>();
 
@@ -111,10 +105,24 @@ public class BagButton : MonoBehaviour
             return;
         }
 
+        // In a network match, the server chooses the tile and sends the
+        // owner's updated private rack. Never draw locally in parallel.
+        if (PlayModeMultiplayerClient.Instance != null &&
+            PlayModeMultiplayerClient.Instance.IsConnected)
+        {
+            PlayModeMultiplayerClient.Instance.DrawFromBag(Kind);
+            return;
+        }
+
+        if (BagManager.Instance == null)
+        {
+            Debug.LogWarning("[BagButton] BagManager not present.");
+            return;
+        }
+
         BagManager.Instance.RequestDraw(Kind, content =>
         {
             if (string.IsNullOrEmpty(content)) return;
-
             tileRack.AddTile(content, true, Kind == BagKind.Monster);
         });
     }
