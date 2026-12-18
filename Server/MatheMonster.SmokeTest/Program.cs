@@ -528,11 +528,11 @@ await SendAsync(playerB, new ClientMessage
     expectedRevision = revision,
     expectedPrivateRevision = bPrivateRevisionAfterTurn
 });
-var aAfterRejectedActions = await ReadAsync(playerA);
-var bAfterRejectedActions = await ReadAsync(playerB);
-Require(aAfterRejectedActions.revision == revision + 1 &&
-        bAfterRejectedActions.revision == aAfterRejectedActions.revision &&
-        aAfterRejectedActions.activePlayerId == firstPlayerId,
+var aTurnAfterRejectedActions = await ReadAsync(playerA);
+var bTurnAfterRejectedActions = await ReadAsync(playerB);
+Require(aTurnAfterRejectedActions.revision == revision + 1 &&
+        bTurnAfterRejectedActions.revision == aTurnAfterRejectedActions.revision &&
+        aTurnAfterRejectedActions.activePlayerId == firstPlayerId,
     "A rejected action unexpectedly broadcast a state update or changed the turn.");
 Console.WriteLine("Drawing from an empty bag was rejected without changing state or notifying the opponent.");
 
