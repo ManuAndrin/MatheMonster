@@ -73,7 +73,7 @@ namespace MatheMonster.GameCore
                 if (roll < entry.count)
                 {
                     content = entry.content ?? "";
-                    if (string.IsNullOrWhiteSpace(content))
+                    if (string.IsNullOrEmpty(content))
                         return false;
 
                     entry.count--;
@@ -89,7 +89,7 @@ namespace MatheMonster.GameCore
 
         public void Return(GameBagKind kind, string content)
         {
-            if (string.IsNullOrWhiteSpace(content)) return;
+            if (string.IsNullOrEmpty(content)) return;
 
             BagEntryState[] entries = GetEntries(kind);
             if (entries == null)
