@@ -17,24 +17,81 @@ public class BagButton : MonoBehaviour
 
     private Button _button;
     private RectTransform _rect;
+    private Text _remainingCountText;
+    private int _serverRemainingOverride = -1;
 
     private void Awake()
     {
         Instance = this;
         _rect = GetComponent<RectTransform>();
         if (_button == null) _button = GetComponent<Button>();
+        EnsureRemainingCountLabel();
+        RefreshRemainingCount();
     }
 
     private void Update()
     {
         if (_button == null) _button = GetComponent<Button>();
+        RefreshRemainingCount();
+    }
 
-        if (_button != null && BagManager.Instance != null)
+    /// <summary>
+    /// Multiplayer state updates can set the server-authoritative public count.
+    /// Pass a negative value to return to the local BagManager count.
+    /// </summary>
+    public void SetServerRemainingCount(int count)
+    {
+        _serverRemainingOverride = count;
+        RefreshRemainingCount();
+    }
+
+    private int GetRemainingCount()
+    {
+        if (_serverRemainingOverride >= 0)
+            return _serverRemainingOverride;
+        return BagManager.Instance != null
+            ? BagManager.Instance.RemainingCount(Kind)
+            : 0;
+    }
+
+    private void RefreshRemainingCount()
+    {
+        int remaining = GetRemainingCount();
+        if (_remainingCountText != null)
+            _remainingCountText.text = remaining.ToString();
+
+        if (_button != null && _button.interactable != (remaining > 0))
+            _button.interactable = remaining > 0;
+    }
+
+    private void EnsureRemainingCountLabel()
+    {
+        if (_rect == null) return;
+
+        Transform existing = transform.Find("RemainingCount");
+        if (existing != null)
         {
-            bool interactable = !BagManager.Instance.IsEmpty();
-            if (_button.interactable != interactable)
-                _button.interactable = interactable;
+            _remainingCountText = existing.GetComponent<Text>();
+            return;
         }
+
+        var labelObject = new GameObject("RemainingCount", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+        labelObject.transform.SetParent(transform, false);
+        var labelRect = labelObject.GetComponent<RectTransform>();
+        labelRect.anchorMin = new Vector2(0.5f, 0.5f);
+        labelRect.anchorMax = new Vector2(0.5f, 0.5f);
+        labelRect.pivot = new Vector2(0.5f, 0.5f);
+        labelRect.anchoredPosition = new Vector2(0f, -_rect.rect.height * 0.5f - 14f);
+        labelRect.sizeDelta = new Vector2(Mathf.Max(72f, _rect.rect.width + 24f), 26f);
+
+        _remainingCountText = labelObject.GetComponent<Text>();
+        _remainingCountText.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        _remainingCountText.fontSize = 18;
+        _remainingCountText.fontStyle = FontStyle.Bold;
+        _remainingCountText.alignment = TextAnchor.MiddleCenter;
+        _remainingCountText.color = Color.white;
+        _remainingCountText.raycastTarget = false;
+        _remainingCountText.text = GetRemainingCount().ToString();
     }
 
     public void OnClick()
