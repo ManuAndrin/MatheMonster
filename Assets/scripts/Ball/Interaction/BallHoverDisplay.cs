@@ -57,9 +57,9 @@ public sealed class BallHoverDisplay : MonoBehaviour
         if (instance == null) return;
         instance.hoveredBall = null;
         instance.lastContent = content ?? string.Empty;
+        // Keep the full value underneath the preview tile, as before.
         if (instance.contentText != null)
-            instance.contentText.text = BallLabelFormatter.ToDisplayString(
-                FormatExactConstantValue(instance.lastContent));
+            instance.contentText.text = FormatExactConstantValue(instance.lastContent);
         if (instance.ballImage != null)
         {
             instance.ballImage.sprite = sprite;
@@ -68,6 +68,7 @@ public sealed class BallHoverDisplay : MonoBehaviour
         }
         if (instance.ballLabelText != null)
         {
+            // Only the text inside the preview tile uses the compact board format.
             instance.ballLabelText.text = BallLabelFormatter.ToDisplayString(
                 BallShapes.DisplayGlyph(content ?? string.Empty));
             float luminance = tint.r * 0.299f + tint.g * 0.587f + tint.b * 0.114f;
