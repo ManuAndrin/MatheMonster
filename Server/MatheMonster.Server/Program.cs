@@ -156,7 +156,7 @@ static Task SendErrorAsync(
     var response = new ServerMessage
     {
         type = GameProtocol.Error,
-        message
+        message = message
     };
     var bytes = JsonSerializer.SerializeToUtf8Bytes(response, options);
     return socket.SendAsync(
