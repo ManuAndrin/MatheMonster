@@ -20,8 +20,9 @@ namespace MatheMonster.Multiplayer
         public int rackIndex = -1;
         public int bagKind;
 
-        // Board actions. "shared" is the public main board; "mini" is the
-        // sender's private mini board where a command supports boardId.
+        // Board actions use "shared" for the public main board or "mini"
+        // for the sender's private mini board. For group moves, ballIds[0]
+        // is the anchor and x/y is its destination; all other offsets remain.
         public string boardId = "shared";
         public string ballId = "";
         public string[] ballIds = new string[0];
@@ -68,6 +69,7 @@ namespace MatheMonster.Multiplayer
         public const string DrawFromBag = "draw-from-bag";
         public const string ReorderRack = "reorder-rack";
         public const string PlaceRackBall = "place-rack-ball";
+        public const string SpawnBall = "spawn-ball";
         public const string MoveBoardBall = "move-board-ball";
         // Legacy prototype command retained until all older clients are migrated.
         public const string MoveBall = "move-ball";
@@ -79,8 +81,6 @@ namespace MatheMonster.Multiplayer
         public const string DeleteBall = "delete-ball";
         public const string SetBracketLevel = "set-bracket-level";
         public const string SetBallFacing = "set-ball-facing";
-        public const string MoveMiniBoardBall = "move-mini-board-ball";
-        public const string EditMiniBoardBall = "edit-mini-board-ball";
         public const string EndTurn = "end-turn";
 
         public const string State = "state";
