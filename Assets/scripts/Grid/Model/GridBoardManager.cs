@@ -213,6 +213,18 @@ public void ForceSolve()
         if (repartition || _proposals.Count == 0 || !ProposalsMatchBoard(active))
             _proposals = Repartition(active);
 
+        // Reset derived solver state before rebuilding this frame's equations.
+        // This prevents old classifications and tints surviving after content changes.
+        foreach (var b in active)
+        {
+            if (b == null) continue;
+            b.ClearVariableCandidates();
+            b.ClearVariableClassification();
+            b.ClearResolvedVariable();
+            b.SetSolveTint(BallAppearance.SolveTint.None);
+            b.SetAmbiguousOperand(false);
+        }
+
         // Phase A + B: iterative substitution walk. Propose, reconcile,
         // repeat until no variables change. This lets chains like
         //   4+4=x  ->  x+z=4  ->  z+w=...
