@@ -165,14 +165,19 @@ public static class PlayModeCommandProcessor
             return false;
         }
 
-        if (board.IsOccupied(command.x, command.y))
+        bool copyToMiniBoard = command.targetBoardId == "mini";
+        if (copyToMiniBoard)
         {
-            if (command.targetBoardId == "mini")
+            if (board.IsOccupied(command.x, command.y))
             {
                 error = "The mini-board destination is occupied.";
                 return false;
             }
-
+            // Play Mode treats a bag tile dropped from the rack onto the mini
+            // board as a copy: the rack tile remains and the mini copy gets a new ID.
+        }
+        else if (board.IsOccupied(command.x, command.y))
+        {
             GameBallState occupant = FindAt(board, command.x, command.y);
             if (occupant == null || !occupant.isBagBall || occupant.isMultiBallMonsterPart)
             {
@@ -195,7 +200,9 @@ public static class PlayModeCommandProcessor
             player.rack = RemoveAt(rack, index);
         }
 
-        var placed = new GameBallState(tile.id, tile.content, command.x, command.y)
+        var placed = new GameBallState(
+            copyToMiniBoard ? Guid.NewGuid().ToString("N") : tile.id,
+            tile.content, command.x, command.y)
         {
             displayedKey = tile.content,
             isBagBall = tile.isBagBall,
