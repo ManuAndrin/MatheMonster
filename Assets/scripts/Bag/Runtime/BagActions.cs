@@ -11,8 +11,13 @@ using UnityEngine;
 /// </summary>
 public static class BagActions
 {
+    private static bool IsMultiplayerActive()
+        => PlayModeMultiplayerClient.Instance != null &&
+           PlayModeMultiplayerClient.Instance.IsConnected;
+
     /// <summary>Delete every non-bag ball from the main board.</summary>
     public static void ClearMainBoard()
+        if (IsMultiplayerActive()) return;
     {
         var ctx = GameModeHost.CurrentContext;
         if (ctx == null || ctx.MainBoard == null) return;
@@ -21,6 +26,7 @@ public static class BagActions
 
     /// <summary>Delete every non-bag ball from the mini board.</summary>
     public static void ClearMiniBoard()
+        if (IsMultiplayerActive()) return;
     {
         var ctx = GameModeHost.CurrentContext;
         if (ctx == null || ctx.MiniBoard == null) return;
@@ -32,6 +38,7 @@ public static class BagActions
     /// then every tile is destroyed.
     /// </summary>
     public static void ClearRack()
+        if (IsMultiplayerActive()) return;
     {
         var rack = Object.FindFirstObjectByType<TileRackUI>();
         if (rack == null) return;
@@ -44,6 +51,7 @@ public static class BagActions
     /// bag tiles (the pool was just reset — returning would double-count).
     /// </summary>
     public static void ResetBag()
+        if (IsMultiplayerActive()) return;
     {
         var bagManager = BagManager.Instance;
         var dc = GridDragController.InstanceOrNull;
