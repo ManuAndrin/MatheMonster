@@ -120,6 +120,11 @@ public static class ModeLayerBuilder
 
         BuildBagButtons(ctx, canvasRoot.transform);
         BuildActionStrip(ctx, canvasRoot.transform);
+
+        // The multiplayer client exists only in Play Mode. Dev and Build remain
+        // local-only and do not create a network session UI.
+        var multiplayerClient = canvasRoot.AddComponent<PlayModeMultiplayerClient>();
+        multiplayerClient.Initialize(ctx);
         return canvasRoot;
     }
 
