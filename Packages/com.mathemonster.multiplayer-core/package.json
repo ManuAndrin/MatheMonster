@@ -1,0 +1,7 @@
+{
+  "name": "com.mathemonster.multiplayer-core",
+  "version": "0.1.0",
+  "displayName": "MatheMonster Multiplayer Core",
+  "description": "Unity-independent message contracts shared by the MatheMonster client and dedicated server.",
+  "unity": "6000.0"
+}
