@@ -78,10 +78,10 @@ public class BagButton : MonoBehaviour
         var labelObject = new GameObject("RemainingCount", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
         labelObject.transform.SetParent(transform, false);
         var labelRect = labelObject.GetComponent<RectTransform>();
-        labelRect.anchorMin = new Vector2(0.5f, 0.5f);
-        labelRect.anchorMax = new Vector2(0.5f, 0.5f);
-        labelRect.pivot = new Vector2(0.5f, 0.5f);
-        labelRect.anchoredPosition = new Vector2(0f, -_rect.rect.height * 0.5f - 14f);
+        labelRect.anchorMin = new Vector2(0.5f, 0f);
+        labelRect.anchorMax = new Vector2(0.5f, 0f);
+        labelRect.pivot = new Vector2(0.5f, 1f);
+        labelRect.anchoredPosition = new Vector2(0f, -4f);
         labelRect.sizeDelta = new Vector2(Mathf.Max(72f, _rect.rect.width + 24f), 26f);
 
         _remainingCountText = labelObject.GetComponent<Text>();
