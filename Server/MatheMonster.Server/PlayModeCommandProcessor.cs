@@ -253,7 +253,7 @@ public static class PlayModeCommandProcessor
         }
         else if (board.IsOccupied(command.x, command.y))
         {
-            GameBallState occupant = FindAt(board, command.x, command.y);
+            GameBallState? occupant = FindAt(board, command.x, command.y);
             if (occupant == null || !occupant.isBagBall || occupant.isMultiBallMonsterPart)
             {
                 error = "The occupied shared-board cell cannot be returned to your rack.";
@@ -368,7 +368,7 @@ public static class PlayModeCommandProcessor
             return false;
         }
 
-        GameBallState occupant = FindAt(target, command.x, command.y);
+        GameBallState? occupant = FindAt(target, command.x, command.y);
         if (occupant != null)
         {
             if (command.targetBoardId == "shared" &&
@@ -415,7 +415,7 @@ public static class PlayModeCommandProcessor
         error = "";
         if (ball.x == x && ball.y == y) return true;
 
-        GameBallState occupant = FindAt(board, x, y);
+        GameBallState? occupant = FindAt(board, x, y);
         if (occupant != null)
         {
             int oldX = ball.x;
