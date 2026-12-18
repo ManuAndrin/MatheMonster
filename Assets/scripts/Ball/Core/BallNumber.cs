@@ -512,6 +512,24 @@ public class BallNumber : MonoBehaviour
     /// <summary>Returns the complete underlying content, never the shortened ball label.</summary>
     public string GetFullContentForHover() => GetContentForAvailability();
 
+    /// <summary>Returns the resolved value and solve meaning shown beneath a variable preview.</summary>
+    public string GetHoverValueDisplay()
+    {
+        if (!IsPureVariableBall(out _))
+            return GetFullContentForHover();
+
+        if (!HasResolvedVariable)
+            return "No resolved value";
+
+        string value = ResolvedVariableValue.ToString("G", CultureInfo.InvariantCulture);
+        return VariableTint switch
+        {
+            BallAppearance.SolveTint.LightGreen => $"{value}\n2 or more solutions",
+            BallAppearance.SolveTint.DarkGreen => "Any number satisfies",
+            _ => $"{value}\n1 solution"
+        };
+    }
+
     public string GetContentForAvailability()
         => inputMode == BallInputMode.DisplayKey ? displayedKey : FormatNumber();
 
