@@ -69,7 +69,19 @@ await SendAsync(playerB, new ClientMessage
 {
     type = GameProtocol.JoinMatch,
     matchId = initial.matchId,
-    playerName = "Test Player B"
+    playerName = "Test Player B",
+    initialPrivatePlayerState = new GamePlayerState
+    {
+        rack = new[]
+        {
+            new RackTileState("rack-b-1", "7", true, false, false),
+            new RackTileState("rack-b-2", "8", true, false, false)
+        },
+        miniBoard = new GameBoardState
+        {
+            balls = new[] { new GameBallState("mini-b-1", "y", 0, 0) }
+        }
+    }
 });
 
 var aJoined = await ReadAsync(playerA);
@@ -88,6 +100,48 @@ Console.WriteLine("Both clients joined, received the shared board, and received 
 var firstPlayerId = aJoined.activePlayerId;
 long revision = aJoined.revision;
 long privateRevision = aJoined.privateRevision;
+
+// Player B is not active yet, but private rack/mini-board organization
+// should still be accepted and must not change the public match revision.
+long bPrivateRevision = bJoined.privateRevision;
+await SendAsync(playerB, new ClientMessage
+{
+    type = GameProtocol.ReorderRack,
+    expectedRevision = revision,
+    expectedPrivateRevision = bPrivateRevision,
+    rackTileId = "rack-b-2",
+    rackIndex = 0
+});
+var bReorderedOutOfTurn = await ReadAsync(playerB);
+bPrivateRevision = bReorderedOutOfTurn.privateRevision;
+Require(bReorderedOutOfTurn.activePlayerId == firstPlayerId,
+    "A private rack reorder unexpectedly changed the active player.");
+Require(bReorderedOutOfTurn.revision == revision,
+    "An out-of-turn private rack reorder changed the public revision.");
+Require(bReorderedOutOfTurn.privatePlayerState.rack[0].id == "rack-b-2",
+    "Out-of-turn rack reorder was not applied.");
+
+await SendAsync(playerB, new ClientMessage
+{
+    type = GameProtocol.MoveBoardBall,
+    expectedRevision = revision,
+    expectedPrivateRevision = bPrivateRevision,
+    sourceBoardId = "mini",
+    targetBoardId = "mini",
+    ballId = "mini-b-1",
+    x = 1,
+    y = 0
+});
+var bMovedMiniOutOfTurn = await ReadAsync(playerB);
+Require(bMovedMiniOutOfTurn.activePlayerId == firstPlayerId,
+    "An out-of-turn mini-board move unexpectedly changed the active player.");
+Require(bMovedMiniOutOfTurn.revision == revision,
+    "An out-of-turn mini-board move changed the public revision.");
+Require(bMovedMiniOutOfTurn.privatePlayerState.miniBoard.TryGetBall(
+            "mini-b-1", out GameBallState bMiniMoved) &&
+        bMiniMoved.x == 1 && bMiniMoved.y == 0,
+    "Out-of-turn mini-board movement was not applied.");
+Console.WriteLine("Out-of-turn rack and mini-board organization was accepted privately.");
 
 await SendAsync(playerA, new ClientMessage
 {
