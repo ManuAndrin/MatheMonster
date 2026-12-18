@@ -471,11 +471,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private ClientMessage CreateCommand(string type)
     {
         if (!IsConnected || _commandPending || _busy) return null;
-        if (_playerId != _activePlayerId)
-        {
-            _status = "It is not your turn.";
-            return null;
-        }
+
         return new ClientMessage
         {
             type = type,
@@ -489,6 +485,11 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private bool SendGameplayCommand(ClientMessage command)
     {
         if (command == null || _commandPending) return false;
+        if (_playerId != _activePlayerId && !GameProtocol.IsPrivateTurnAction(command))
+        {
+            _status = "It is not your turn.";
+            return false;
+        }
         _commandPending = true;
         SendCommandAsync(command);
         return true;
