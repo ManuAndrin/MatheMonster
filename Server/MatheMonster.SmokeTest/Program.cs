@@ -34,7 +34,28 @@ await playerB.ConnectAsync(new Uri(endpoint), CancellationToken.None);
 await SendAsync(playerA, new ClientMessage
 {
     type = GameProtocol.CreateMatch,
-    playerName = "Test Player A"
+    playerName = "Test Player A",
+    initialSharedBoard = new GameBoardState
+    {
+        balls = new[]
+        {
+            new GameBallState("ball-1", "2", 0, 0),
+            new GameBallState("ball-2", "+", 1, 0),
+            new GameBallState("ball-3", "3", 2, 0)
+        }
+    },
+    initialPrivatePlayerState = new GamePlayerState
+    {
+        rack = new[]
+        {
+            new RackTileState("rack-a-1", "5", true, false, false)
+        }
+    },
+    initialBag = new GameBagState
+    {
+        regularEntries = new[] { new BagEntryState("5", 3) },
+        monsterEntries = new[] { new BagEntryState("Goblin", 2) }
+    }
 });
 var initial = await ReadAsync(playerA);
 Require(initial.type == GameProtocol.State, "Player A did not receive the created match.");
@@ -53,6 +74,8 @@ Require(aJoined.players.Length == 2 && bJoined.players.Length == 2, "Both client
 Require(aJoined.sharedBoard.balls.Length == 3 && bJoined.sharedBoard.balls.Length == 3, "Shared board snapshot was not sent to both players.");
 Require(aJoined.privatePlayerState.playerId == aJoined.playerId, "Player A received another player's private state.");
 Require(bJoined.privatePlayerState.playerId == bJoined.playerId, "Player B received another player's private state.");
+Require(aJoined.privatePlayerState.rack.Length == 1, "The host's initial rack was not loaded.");
+Require(bJoined.privatePlayerState.rack.Length == 0, "Player B received the host's private rack.");
 Require(aJoined.playerId != bJoined.playerId, "The two test clients received the same player identity.");
 Console.WriteLine("Both clients joined, received the shared board, and received only their own private player state.");
 
