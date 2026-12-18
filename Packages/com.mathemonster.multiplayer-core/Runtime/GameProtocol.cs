@@ -21,9 +21,12 @@ namespace MatheMonster.Multiplayer
         public int bagKind;
 
         // Board actions use "shared" for the public main board or "mini"
-        // for the sender's private mini board. For group moves, ballIds[0]
-        // is the anchor and x/y is its destination; all other offsets remain.
+        // for the sender's private mini board. Move commands specify both
+        // ends because Play Mode can move or copy a ball between the boards.
+        // For group moves, ballIds[0] is the anchor and x/y is its destination.
         public string boardId = "shared";
+        public string sourceBoardId = "shared";
+        public string targetBoardId = "shared";
         public string ballId = "";
         public string[] ballIds = new string[0];
         public int x;
