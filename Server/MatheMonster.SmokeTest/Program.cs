@@ -222,6 +222,21 @@ Require(bSawReturn.privatePlayerState.rack.Length == 0,
     "Opponent received the owner's returned rack tile.");
 Console.WriteLine("Board-to-rack transfer preserved the private rack boundary.");
 
+await SendAsync(playerA, new ClientMessage
+{
+    type = GameProtocol.ReturnBallToBag,
+    expectedRevision = revision,
+    rackTileId = "rack-a-1"
+});
+var aReturnedToBag = await ReadAsync(playerA);
+var bSawBagReturn = await ReadAsync(playerB);
+revision = aReturnedToBag.revision;
+Require(aReturnedToBag.regularBagRemaining == 3 &&
+        bSawBagReturn.regularBagRemaining == 3,
+    "Returning a rack tile did not update the public bag count.");
+Require(aReturnedToBag.privatePlayerState.rack.Length == 1,
+    "Returning a rack tile to the bag did not remove it from the owner's rack.");
+Console.WriteLine("Returning a rack tile restored the server-owned bag count.");
 
 await SendAsync(playerA, new ClientMessage
 {
