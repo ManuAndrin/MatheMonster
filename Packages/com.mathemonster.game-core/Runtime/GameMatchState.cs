@@ -77,6 +77,7 @@ namespace MatheMonster.GameCore
     public sealed class GameMatchState
     {
         public GameBoardState sharedBoard = new GameBoardState();
+        public GameBagState bag = new GameBagState();
         public GamePlayerState[] players = new GamePlayerState[0];
         public string activePlayerId = "";
         public long revision;
@@ -104,6 +105,7 @@ namespace MatheMonster.GameCore
             var copy = new GameMatchState
             {
                 sharedBoard = sharedBoard == null ? new GameBoardState() : sharedBoard.Clone(),
+                bag = bag == null ? new GameBagState() : bag.Clone(),
                 activePlayerId = activePlayerId,
                 revision = revision
             };
