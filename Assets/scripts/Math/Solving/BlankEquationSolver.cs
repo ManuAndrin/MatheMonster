@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using UnityEngine;
 
 // Solves for the shared unknown alpha that represents every blank ball in
 // a single cluster. Blanks in one cluster all become the same alpha. The
@@ -100,6 +101,10 @@ public static class BlankEquationSolver
 
                 string eqStr = a + "=" + b;
                 var cls = MathEquationSolver.ClassifyAndSolve(eqStr, EmptyVars, out string solStr);
+#if UNITY_EDITOR
+                if (cls == MathEquationSolver.SolveClassification.Identity)
+                    Debug.Log($"[BlankIdentity] equation={eqStr}; selected default=0 unless another equation supplies a finite value.");
+#endif
 
                 if (cls == MathEquationSolver.SolveClassification.NoSolution)
                 {
@@ -153,6 +158,12 @@ public static class BlankEquationSolver
         }
 
         result.classification = worst;
+#if UNITY_EDITOR
+        if (worst == MathEquationSolver.SolveClassification.Identity)
+            Debug.Log($"[BlankIdentityResult] blanks={blankBalls.Count}, filled={result.filled.Count}, " +
+                $"value={(result.filled.Count > 0 ? result.filled.Values.GetEnumerator().MoveNext().ToString() : "none")}, " +
+                $"finiteRoots={alphaSolutions.Count}");
+#endif
         return result;
     }
 
