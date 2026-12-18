@@ -1,0 +1,7 @@
+{
+  "name": "com.mathemonster.game-core",
+  "version": "0.1.0",
+  "displayName": "MatheMonster Game Core",
+  "description": "Unity-independent board and ball state shared by the game client and dedicated server.",
+  "unity": "6000.0"
+}
