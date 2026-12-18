@@ -4,11 +4,6 @@ using System.Text.Json;
 using MatheMonster.Multiplayer;
 
 const string endpoint = "ws://localhost:5080/ws";
-var jsonOptions = new JsonSerializerOptions
-{
-    PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-    IncludeFields = true
-};
 
 using var playerA = new ClientWebSocket();
 using var playerB = new ClientWebSocket();
@@ -38,14 +33,7 @@ var bJoined = await ReadAsync(playerB);
 Require(aJoined.players.Length == 2 && bJoined.players.Length == 2, "Both clients did not receive the two-player state.");
 Console.WriteLine("Both clients joined and received the same initial board.");
 
-var activePlayerId = aJoined.activePlayerId;
-var playerAId = initial.playerId;
-if (string.IsNullOrEmpty(playerAId))
-{
-    // The initial join snapshot is also sent to the joining client; identify
-    // the first player as the active player from the server's authoritative state.
-    playerAId = activePlayerId;
-}
+var firstPlayerId = aJoined.activePlayerId;
 
 await SendAsync(playerA, new ClientMessage
 {
@@ -70,7 +58,7 @@ await SendAsync(playerA, new ClientMessage
 
 var aTurnEnded = await ReadAsync(playerA);
 var bTurnEnded = await ReadAsync(playerB);
-Require(aTurnEnded.activePlayerId != activePlayerId, "The active player did not change.");
+Require(aTurnEnded.activePlayerId != firstPlayerId, "The active player did not change.");
 Require(aTurnEnded.revision == bTurnEnded.revision, "Turn update was not synchronized.");
 Console.WriteLine("Turn passed and both clients received the new active player.");
 
@@ -85,7 +73,7 @@ static async Task SendAsync(ClientWebSocket socket, ClientMessage message)
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         IncludeFields = true
     });
-    await socket.SendAsync(bytes, WebSocketMessageType.Text, true, CancellationToken.None);
+    await socket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, CancellationToken.None);
 }
 
 static async Task<ServerMessage> ReadAsync(ClientWebSocket socket)
@@ -94,7 +82,7 @@ static async Task<ServerMessage> ReadAsync(ClientWebSocket socket)
     using var stream = new MemoryStream();
     while (true)
     {
-        var result = await socket.ReceiveAsync(buffer, CancellationToken.None);
+        var result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
         if (result.MessageType == WebSocketMessageType.Close)
             throw new InvalidOperationException("Server closed the connection unexpectedly.");
         stream.Write(buffer, 0, result.Count);
