@@ -7,7 +7,7 @@
 /// </summary>
 public static class PendingGameLaunch
 {
-    public enum LaunchMode { Play, Dev, Build }
+    public enum LaunchMode { Play, Multiplayer, Dev, Build }
 
     public static LaunchMode Mode = LaunchMode.Play;
 
