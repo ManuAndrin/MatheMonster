@@ -79,7 +79,7 @@ namespace MatheMonster.GameCore
         {
             if (!string.IsNullOrEmpty(variableText))
                 variable = variableText[0];
-            else if (variable != '\\0')
+            else if (variable != '\0')
                 variableText = variable.ToString();
         }
 
