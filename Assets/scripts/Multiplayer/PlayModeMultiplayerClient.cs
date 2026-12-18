@@ -26,6 +26,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private string _joinMatchId = "";
     private string _matchId = "";
     private string _playerId = "";
+    private string _activePlayerId = "";
     private string _status = "Not connected";
     private string _lastError = "";
     private long _revision = -1;
@@ -41,6 +42,14 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     public string PlayerId => _playerId;
     public long Revision => _revision;
     public long PrivateRevision => _privateRevision;
+    public bool IsMyTurn => IsConnected && _playerId == _activePlayerId;
+
+    public bool IsPointerOverPanel(Vector2 screenPosition)
+    {
+        Vector2 guiPosition = new Vector2(screenPosition.x, Screen.height - screenPosition.y);
+        Rect panel = _showPanel ? _window : new Rect(12f, 12f, 110f, 28f);
+        return panel.Contains(guiPosition);
+    }
 
     public void Initialize(GameModeContext context)
     {
@@ -81,6 +90,9 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             GUILayout.Label("Match ID: " + _matchId);
             GUILayout.Label("Player ID: " + _playerId);
             GUILayout.Label("Revision: " + _revision + " / private " + _privateRevision);
+            GUILayout.Label(IsMyTurn ? "It is your turn." : "Waiting for the other player.");
+            if (IsMyTurn && GUILayout.Button("End Turn"))
+                EndTurn();
             if (GUILayout.Button("Copy Match ID"))
                 GUIUtility.systemCopyBuffer = _matchId;
             if (GUILayout.Button("Disconnect"))
@@ -279,6 +291,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         _playerId = message.playerId;
         _revision = message.revision;
         _privateRevision = message.privateRevision;
+        _activePlayerId = message.activePlayerId;
         _status = "In match. Players: " +
                   (message.players == null ? 0 : message.players.Length);
 
@@ -310,6 +323,12 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             _status = "State synchronization failed.";
             Debug.LogException(exception);
         }
+    }
+
+    public bool EndTurn()
+    {
+        var command = CreateCommand(GameProtocol.EndTurn);
+        return SendGameplayCommand(command);
     }
 
     public bool DrawFromBag(BagKind kind)
@@ -395,6 +414,11 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private ClientMessage CreateCommand(string type)
     {
         if (!IsConnected || _commandPending || _busy) return null;
+        if (_playerId != _activePlayerId)
+        {
+            _status = "It is not your turn.";
+            return null;
+        }
         return new ClientMessage
         {
             type = type,
@@ -440,6 +464,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         _ = DisposeSocketAsync();
         _matchId = "";
         _playerId = "";
+        _activePlayerId = "";
         _revision = -1;
         _privateRevision = -1;
         _commandPending = false;
