@@ -87,6 +87,11 @@ public static class VariableSolver
             // that candidate still wins.
             bool hasFiniteIntersection = intersection != null && intersection.Count > 0;
             bool identityOnly = !anyCandidates && anyIdentity;
+#if UNITY_EDITOR
+            if (anyIdentity)
+                Debug.Log($"[VariableIdentityResolve] letter={kv.Key}, candidates={anyCandidates}, " +
+                    $"blocked={anyBlocked}, finiteIntersection={hasFiniteIntersection}, identityOnly={identityOnly}");
+#endif
             bool resolved = !anyBlocked && (hasFiniteIntersection || identityOnly);
 
             if (resolved)
