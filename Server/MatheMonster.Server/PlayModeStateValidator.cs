@@ -59,7 +59,7 @@ public static class PlayModeStateValidator
         foreach (GameBallState? ball in board?.balls ?? Array.Empty<GameBallState>())
         {
             if (ball == null || string.IsNullOrWhiteSpace(ball.id) ||
-                (requireBagBalls && string.IsNullOrWhiteSpace(ball.content)) ||
+                (requireBagBalls && string.IsNullOrEmpty(ball.content)) ||
                 !ids.Add(ball.id) || !cells.Add((ball.x, ball.y)))
             {
                 error = $"The {label} contains a missing/duplicate ID, empty content, or occupied cell.";
@@ -90,7 +90,7 @@ public static class PlayModeStateValidator
         foreach (RackTileState? tile in rack)
         {
             if (tile == null || string.IsNullOrWhiteSpace(tile.id) ||
-                string.IsNullOrWhiteSpace(tile.content) || !ids.Add(tile.id))
+                string.IsNullOrEmpty(tile.content) || !ids.Add(tile.id))
             {
                 error = "The initial rack contains a missing/duplicate ID or empty content.";
                 return false;
@@ -112,7 +112,7 @@ public static class PlayModeStateValidator
         foreach (BagEntryState? entry in (bag?.regularEntries ?? Array.Empty<BagEntryState>())
                      .Concat(bag?.monsterEntries ?? Array.Empty<BagEntryState>()))
         {
-            if (entry == null || string.IsNullOrWhiteSpace(entry.content) || entry.count < 0)
+            if (entry == null || string.IsNullOrEmpty(entry.content) || entry.count < 0)
             {
                 error = "The initial bag contains an invalid entry.";
                 return false;
