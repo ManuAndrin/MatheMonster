@@ -73,9 +73,12 @@ namespace MatheMonster.GameCore
                 if (roll < entry.count)
                 {
                     content = entry.content ?? "";
+                    if (string.IsNullOrWhiteSpace(content))
+                        return false;
+
                     entry.count--;
                     Compact(kind);
-                    return !string.IsNullOrEmpty(content);
+                    return true;
                 }
 
                 roll -= entry.count;
