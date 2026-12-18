@@ -393,6 +393,7 @@ var aTurnEnded = await ReadAsync(playerA);
 var bTurnEnded = await ReadAsync(playerB);
 Require(aTurnEnded.activePlayerId != firstPlayerId, "The active player did not change.");
 Require(aTurnEnded.revision == bTurnEnded.revision, "Turn update was not synchronized.");
+revision = aTurnEnded.revision;
 Console.WriteLine("Turn passed and both clients received the new active player.");
 
 // Invalid commands must return an error without changing state or notifying
