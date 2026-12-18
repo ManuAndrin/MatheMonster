@@ -80,6 +80,8 @@ public static class BallShapes
                 
         switch (t)
         {
+            case "/": return "\u00F7";           // ÷ (keeps the directional triangle shape)
+            case "*": return "\u00D7";           // × (optically centred multiplication glyph)
             case "pi": return "\u03C0";          // π
 
             case "out":
