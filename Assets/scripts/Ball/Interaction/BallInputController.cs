@@ -26,6 +26,9 @@ public class BallInputController : MonoBehaviour
 
     private void Update()
     {
+        if (PlayModeMultiplayerClient.Instance != null &&
+            PlayModeMultiplayerClient.Instance.IsSessionActive)
+            return;
         if (!IsEditing || activeEditor != this || ball == null) return;
         if (lastInputFrame == Time.frameCount) return;
 
@@ -49,6 +52,9 @@ public class BallInputController : MonoBehaviour
     {
         if (ball == null) return;
         BallHoverDisplay.SetHovered(ball);
+        if (PlayModeMultiplayerClient.Instance != null &&
+            PlayModeMultiplayerClient.Instance.IsSessionActive)
+            return;
         if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
         {
             // Triangles re-enter their "just placed" rotation mode so the
@@ -103,6 +109,9 @@ public class BallInputController : MonoBehaviour
     public void HandleUnhover()
     {
         BallHoverDisplay.ClearHovered(ball);
+        if (PlayModeMultiplayerClient.Instance != null &&
+            PlayModeMultiplayerClient.Instance.IsSessionActive)
+            return;
         if (IsEditing) FinishEditing();
     }
 
