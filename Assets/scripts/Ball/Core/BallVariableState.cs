@@ -59,9 +59,12 @@ internal sealed class BallVariableState
     private static int Rank(MathEquationSolver.SolveClassification classification) =>
         classification switch
         {
+            // A finite solution takes precedence over an identity equation
+            // touching the same variable. Identity is only the final class
+            // when no equation supplies a finite root.
             MathEquationSolver.SolveClassification.MultipleSolutions => 3,
-            MathEquationSolver.SolveClassification.Identity => 2,
-            MathEquationSolver.SolveClassification.UniqueSolution => 1,
+            MathEquationSolver.SolveClassification.UniqueSolution => 2,
+            MathEquationSolver.SolveClassification.Identity => 1,
             _ => 0,
         };
 
