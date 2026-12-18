@@ -253,6 +253,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
                         result = await _socket.ReceiveAsync(new ArraySegment<byte>(buffer), token);
                         if (result.MessageType == WebSocketMessageType.Close)
                         {
+                            if (!HasBeenInMatch) _connectionRequested = false;
                             _status = "Server closed the connection.";
                             return;
                         }
@@ -276,6 +277,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         }
         catch (Exception exception)
         {
+            if (!HasBeenInMatch) _connectionRequested = false;
             _lastError = exception.Message;
             _status = "Connection interrupted.";
         }
@@ -293,6 +295,11 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         if (message.type == GameProtocol.Error)
         {
             _commandPending = false;
+            if (!HasBeenInMatch)
+            {
+                _connectionRequested = false;
+                _ = DisposeSocketAsync();
+            }
             _lastError = message.message;
             _status = "Server rejected the request.";
             return;
