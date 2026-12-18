@@ -61,6 +61,7 @@ private static readonly Color DarkGreenColor =
     private bool isAmbiguousOperand;
     private bool _isEqualsBall;
     private SolveTint _solveTint = SolveTint.None;
+    public SolveTint CurrentSolveTint => _solveTint;
     private float _ghostAlpha = 1f;
 
         private bool _isBagBall;
