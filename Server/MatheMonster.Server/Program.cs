@@ -127,7 +127,9 @@ app.Map("/ws", async context =>
                         break;
                     }
 
-                    if (!await session.JoinAsync(playerId, message.playerName, socket))
+                    if (!await session.JoinAsync(
+                            playerId, message.playerName, socket,
+                            message.initialPrivatePlayerState))
                         session = null;
                     break;
 
