@@ -87,6 +87,14 @@ public static class GridBallFactory
         return go;
     }
 
+    public static bool CanSpawnBall()
+    {
+        GameObject source = ResolvePrefab();
+        return source != null &&
+               source.GetComponent<BallNumber>() != null &&
+               source.GetComponent<GridBall>() != null;
+    }
+
     private static GameObject ResolvePrefab()
     {
         var holder = GridBallPrefabs.Instance;
