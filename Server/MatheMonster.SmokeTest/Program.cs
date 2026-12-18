@@ -514,6 +514,7 @@ await SendAsync(playerB, new ClientMessage
     rackIndex = 0
 });
 var bAfterEmptyBagRejection = await ReadAsync(playerB);
+bPrivateRevisionAfterTurn = bAfterEmptyBagRejection.privateRevision;
 Require(bAfterEmptyBagRejection.regularBagRemaining == 0 &&
         bAfterEmptyBagRejection.privatePlayerState.rack.Length == 5,
     "The rejected empty-bag draw changed the bag count or rack.");
