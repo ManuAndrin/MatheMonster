@@ -87,16 +87,19 @@ Console.WriteLine("Both clients joined, received the shared board, and received 
 
 var firstPlayerId = aJoined.activePlayerId;
 long revision = aJoined.revision;
+long privateRevision = aJoined.privateRevision;
 
 await SendAsync(playerA, new ClientMessage
 {
     type = GameProtocol.DrawFromBag,
     expectedRevision = revision,
+    expectedPrivateRevision = privateRevision,
     bagKind = (int)GameBagKind.Regular
 });
 var aDrew = await ReadAsync(playerA);
 var bSawDraw = await ReadAsync(playerB);
 revision = aDrew.revision;
+privateRevision = aDrew.privateRevision;
 Require(aDrew.regularBagRemaining == 2 && bSawDraw.regularBagRemaining == 2,
     "Public regular bag count did not update for both players.");
 Require(aDrew.privatePlayerState.rack.Length == 2, "The drawn ball was not added to the owner's rack.");
@@ -108,22 +111,22 @@ await SendAsync(playerA, new ClientMessage
 {
     type = GameProtocol.ReorderRack,
     expectedRevision = revision,
+    expectedPrivateRevision = privateRevision,
     rackTileId = drawnTileId,
     rackIndex = 0
 });
 var aReordered = await ReadAsync(playerA);
-var bSawReorder = await ReadAsync(playerB);
 revision = aReordered.revision;
+privateRevision = aReordered.privateRevision;
 Require(aReordered.privatePlayerState.rack[0].id == drawnTileId,
     "Rack reorder did not move the selected tile to the requested index.");
-Require(bSawReorder.privatePlayerState.rack.Length == 0,
-    "Opponent received rack contents after a private reorder.");
 Console.WriteLine("Rack reorder was applied privately.");
 
 await SendAsync(playerA, new ClientMessage
 {
     type = GameProtocol.MoveBallGroup,
     expectedRevision = revision,
+    expectedPrivateRevision = privateRevision,
     sourceBoardId = "shared",
     targetBoardId = "shared",
     ballIds = new[] { "ball-1", "ball-2" },
@@ -133,6 +136,7 @@ await SendAsync(playerA, new ClientMessage
 var aGroupMoved = await ReadAsync(playerA);
 var bSawGroupMove = await ReadAsync(playerB);
 revision = aGroupMoved.revision;
+privateRevision = aGroupMoved.privateRevision;
 Require(aGroupMoved.sharedBoard.TryGetBall("ball-1", out GameBallState groupOne) &&
         groupOne.x == 0 && groupOne.y == 1,
     "The group anchor did not move to the requested location.");
@@ -147,6 +151,7 @@ await SendAsync(playerA, new ClientMessage
 {
     type = GameProtocol.PlaceRackBall,
     expectedRevision = revision,
+    expectedPrivateRevision = privateRevision,
     rackTileId = "rack-a-1",
     targetBoardId = "shared",
     x = 3,
@@ -155,6 +160,7 @@ await SendAsync(playerA, new ClientMessage
 var aPlaced = await ReadAsync(playerA);
 var bSawPlacement = await ReadAsync(playerB);
 revision = aPlaced.revision;
+privateRevision = aPlaced.privateRevision;
 Require(aPlaced.sharedBoard.TryGetBall("rack-a-1", out GameBallState placed) &&
         placed.x == 3 && placed.y == 0,
     "Rack-to-main-board placement was not applied.");
@@ -168,26 +174,26 @@ await SendAsync(playerA, new ClientMessage
 {
     type = GameProtocol.PlaceRackBall,
     expectedRevision = revision,
+    expectedPrivateRevision = privateRevision,
     rackTileId = drawnTileId,
     targetBoardId = "mini",
     x = 2,
     y = 0
 });
 var aPlacedOnMini = await ReadAsync(playerA);
-var bSawPrivateRackCopy = await ReadAsync(playerB);
 revision = aPlacedOnMini.revision;
+privateRevision = aPlacedOnMini.privateRevision;
 Require(aPlacedOnMini.privatePlayerState.rack.Length == 1,
     "Dropping a rack tile onto the mini board should leave the original in the rack.");
 Require(aPlacedOnMini.privatePlayerState.miniBoard.balls.Length == 2,
     "Rack-to-mini-board placement did not create a private copy.");
-Require(bSawPrivateRackCopy.privatePlayerState.miniBoard.balls.Length == 0,
-    "Opponent received the private mini-board copy.");
 Console.WriteLine("Rack-to-mini-board placement copied the tile and preserved the rack original.");
 
 await SendAsync(playerA, new ClientMessage
 {
     type = GameProtocol.MoveBoardBall,
     expectedRevision = revision,
+    expectedPrivateRevision = privateRevision,
     sourceBoardId = "shared",
     targetBoardId = "mini",
     ballId = "rack-a-1",
@@ -195,20 +201,19 @@ await SendAsync(playerA, new ClientMessage
     y = 0
 });
 var aCopiedToMini = await ReadAsync(playerA);
-var bSawMiniCopy = await ReadAsync(playerB);
 revision = aCopiedToMini.revision;
+privateRevision = aCopiedToMini.privateRevision;
 Require(aCopiedToMini.sharedBoard.TryGetBall("rack-a-1", out _),
     "Copying a shared bag ball to the mini board removed the shared original.");
 Require(aCopiedToMini.privatePlayerState.miniBoard.balls.Length == 3,
     "Shared bag ball was not copied to the owner's mini board.");
-Require(bSawMiniCopy.privatePlayerState.miniBoard.balls.Length == 0,
-    "Opponent received the owner's private mini-board copy.");
 Console.WriteLine("Shared-to-mini bag-ball copy preserved the original and remained private.");
 
 await SendAsync(playerA, new ClientMessage
 {
     type = GameProtocol.MoveBoardBall,
     expectedRevision = revision,
+    expectedPrivateRevision = privateRevision,
     sourceBoardId = "shared",
     targetBoardId = "shared",
     ballId = "rack-a-1",
@@ -218,6 +223,7 @@ await SendAsync(playerA, new ClientMessage
 var aMoved = await ReadAsync(playerA);
 var bMoved = await ReadAsync(playerB);
 revision = aMoved.revision;
+privateRevision = aMoved.privateRevision;
 Require(aMoved.sharedBoard.TryGetBall("rack-a-1", out GameBallState moved) &&
         moved.x == 3 && moved.y == 1,
     "Board movement was not applied.");
@@ -228,12 +234,14 @@ await SendAsync(playerA, new ClientMessage
 {
     type = GameProtocol.ReturnBoardBallToRack,
     expectedRevision = revision,
+    expectedPrivateRevision = privateRevision,
     boardId = "shared",
     ballId = "rack-a-1"
 });
 var aReturned = await ReadAsync(playerA);
 var bSawReturn = await ReadAsync(playerB);
 revision = aReturned.revision;
+privateRevision = aReturned.privateRevision;
 Require(!aReturned.sharedBoard.TryGetBall("rack-a-1", out _),
     "Returned board ball remained on the shared board.");
 Require(aReturned.privatePlayerState.rack.Length == 2,
@@ -246,11 +254,13 @@ await SendAsync(playerA, new ClientMessage
 {
     type = GameProtocol.ReturnBallToBag,
     expectedRevision = revision,
+    expectedPrivateRevision = privateRevision,
     rackTileId = "rack-a-1"
 });
 var aReturnedToBag = await ReadAsync(playerA);
 var bSawBagReturn = await ReadAsync(playerB);
 revision = aReturnedToBag.revision;
+privateRevision = aReturnedToBag.privateRevision;
 Require(aReturnedToBag.regularBagRemaining == 3 &&
         bSawBagReturn.regularBagRemaining == 3,
     "Returning a rack tile did not update the public bag count.");
@@ -261,7 +271,8 @@ Console.WriteLine("Returning a rack tile restored the server-owned bag count.");
 await SendAsync(playerA, new ClientMessage
 {
     type = GameProtocol.EndTurn,
-    expectedRevision = revision
+    expectedRevision = revision,
+    expectedPrivateRevision = privateRevision
 });
 
 var aTurnEnded = await ReadAsync(playerA);
