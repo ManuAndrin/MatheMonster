@@ -2,8 +2,8 @@ using System;
 using System.IO;
 #if !UNITY_WEBGL || UNITY_EDITOR
 using System.Net.WebSockets;
-using System.Threading;
 #endif
+using System.Threading;
 using System.Text;
 using System.Threading.Tasks;
 using System.Runtime.InteropServices;
