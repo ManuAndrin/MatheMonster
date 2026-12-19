@@ -122,7 +122,7 @@ app.Map("/ws", async context =>
                     }
 
                     lock (matchesLock)
-                        matches.TryGetValue(message.matchId, out session);
+                        matches.TryGetValue((message.matchId ?? "").Trim().ToUpperInvariant(), out session);
 
                     if (session == null)
                     {
@@ -177,7 +177,7 @@ static string CreateInviteCode(Dictionary<string, MatchSession> matches, object 
         {
             var chars = new char[6];
             for (int i = 0; i < chars.Length; i++)
-                chars[i] = alphabet[System.Security.Cryptography.RandomNumberGenerator.GetInt32(alphabet.Length);
+                chars[i] = alphabet[System.Security.Cryptography.RandomNumberGenerator.GetInt32(alphabet.Length)];
             string code = new(chars);
             if (!matches.ContainsKey(code))
                 return code;
