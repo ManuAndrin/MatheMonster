@@ -202,8 +202,6 @@ static async Task JoinQuickPlayQueueAsync(
         {
             group = queue.Take(capacity).ToList();
             queue.RemoveRange(0, capacity);
-            foreach (var item in group)
-                item.Connection.QueueEntry = null;
         }
     }
 
@@ -213,6 +211,32 @@ static async Task JoinQuickPlayQueueAsync(
             "Searching for " + capacity + " players.", capacity);
         return;
     }
+
+    var disconnected = group.Where(item => item.Connection.Socket.State != WebSocketState.Open).ToList();
+    var activeGroup = group.Where(item => item.Connection.Socket.State == WebSocketState.Open).ToList();
+    foreach (var item in disconnected)
+        item.Connection.QueueEntry = null;
+
+    if (activeGroup.Count < capacity)
+    {
+        lock (queueLock)
+        {
+            foreach (var item in activeGroup)
+            {
+                if (!queue.Contains(item))
+                    queue.Add(item);
+            }
+        }
+        foreach (var item in activeGroup)
+            await SendQueueStateAsync(item.Connection.Socket,
+                item.Capacity == 2 ? GameProtocol.QuickPlayTwo : GameProtocol.QuickPlayFour,
+                "searching", "Searching for " + capacity + " players.", capacity);
+        return;
+    }
+
+    group = activeGroup;
+    foreach (var item in group)
+        item.Connection.QueueEntry = null;
 
     var first = group[0].Request;
     string matchId = Guid.NewGuid().ToString("N");
