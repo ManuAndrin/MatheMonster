@@ -33,6 +33,8 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private static extern void MMWebSocketSend(string gameObjectName, string message);
     [DllImport("__Internal")]
     private static extern void MMWebSocketClose(string gameObjectName);
+    [DllImport("__Internal")]
+    private static extern void MMWebClipboardCopy(string gameObjectName, string text);
 
     private bool _browserSocketOpen;
     private ClientMessage _pendingInitialRequest;
@@ -137,14 +139,16 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         {
             GUILayout.Space(4f);
             GUILayout.Label("Connected");
+            GUILayout.BeginHorizontal();
             GUILayout.Label("Match ID: " + _matchId);
+            if (GUILayout.Button("Copy", GUILayout.Width(60f)))
+                CopyMatchId();
+            GUILayout.EndHorizontal();
             GUILayout.Label("Player ID: " + _playerId);
             GUILayout.Label("Revision: " + _revision + " / private " + _privateRevision);
             GUILayout.Label(IsMyTurn ? "It is your turn." : "Waiting for the other player.");
             if (IsMyTurn && GUILayout.Button("End Turn"))
                 EndTurn();
-            if (GUILayout.Button("Copy Match ID"))
-                GUIUtility.systemCopyBuffer = _matchId;
             if (GUILayout.Button("Disconnect"))
                 Disconnect();
         }
@@ -174,6 +178,31 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         GUILayout.EndVertical();
         GUI.DragWindow(new Rect(0f, 0f, 10000f, 24f));
     }
+
+    private void CopyMatchId()
+    {
+        if (string.IsNullOrEmpty(_matchId)) return;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        MMWebClipboardCopy(gameObject.name, _matchId);
+#else
+        GUIUtility.systemCopyBuffer = _matchId;
+        _status = "Match ID copied to clipboard.";
+#endif
+    }
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [UnityEngine.Scripting.Preserve]
+    public void OnBrowserClipboardCopied(string unused)
+    {
+        _status = "Match ID copied to clipboard.";
+    }
+
+    [UnityEngine.Scripting.Preserve]
+    public void OnBrowserClipboardError(string detail)
+    {
+        _lastError = "Could not copy Match ID: " + detail;
+    }
+#endif
 
     public async void CreateMatch()
     {
