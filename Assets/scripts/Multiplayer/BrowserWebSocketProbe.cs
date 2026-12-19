@@ -107,7 +107,7 @@ public sealed class BrowserWebSocketProbe : MonoBehaviour
         // This intentionally asks for no match action. The server should reply
         // with its normal "Create or join a match first" protocol error.
         MMWebSocketSend(gameObject.name,
-            "{\\"protocolVersion\\":2,\\"type\\":\\"browser-transport-probe\\"}");
+            "{\"protocolVersion\":2,\"type\":\"browser-transport-probe\"}");
 #endif
     }
 
