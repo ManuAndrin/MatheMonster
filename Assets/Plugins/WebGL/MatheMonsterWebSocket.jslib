@@ -63,6 +63,53 @@ mergeInto(LibraryManager.library, {
     }
   },
 
+
+  MMWebClipboardCopy: function (gameObjectNamePtr, textPtr) {
+    var gameObjectName = UTF8ToString(gameObjectNamePtr);
+    var text = UTF8ToString(textPtr);
+
+    function reportSuccess() {
+      SendMessage(gameObjectName, "OnBrowserClipboardCopied", "");
+    }
+
+    function reportFailure(error) {
+      SendMessage(
+        gameObjectName,
+        "OnBrowserClipboardError",
+        error ? String(error) : "Clipboard access was denied."
+      );
+    }
+
+    function fallbackCopy() {
+      var textArea = document.createElement("textarea");
+      textArea.value = text;
+      textArea.setAttribute("readonly", "");
+      textArea.style.position = "fixed";
+      textArea.style.left = "-9999px";
+      document.body.appendChild(textArea);
+      textArea.select();
+
+      var copied = false;
+      try {
+        copied = document.execCommand("copy");
+      } catch (error) {
+        document.body.removeChild(textArea);
+        reportFailure(error);
+        return;
+      }
+
+      document.body.removeChild(textArea);
+      if (copied) reportSuccess();
+      else reportFailure("The browser did not allow clipboard access.");
+    }
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(reportSuccess).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
+  },
+
   MMWebSocketClose: function (gameObjectNamePtr) {
     var gameObjectName = UTF8ToString(gameObjectNamePtr);
     var sockets = window.MMWebSocketProbeSockets;
