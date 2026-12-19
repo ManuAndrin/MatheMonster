@@ -18,7 +18,7 @@ public sealed class MatchSession
     {
         public required string Name { get; init; }
         public required WebSocket Socket { get; set; }
-        public required string ResumeTokenHash { get; init; }
+        public required string ResumeTokenHash { get; set; }
         public DateTime? DisconnectedAtUtc { get; set; }
         public bool IsConnected => DisconnectedAtUtc == null && Socket.State == WebSocketState.Open;
         public SemaphoreSlim SendLock { get; } = new(1, 1);
@@ -297,14 +297,18 @@ public sealed class MatchSession
                 byte[] supplied = Convert.FromHexString(suppliedHash);
                 if (!CryptographicOperations.FixedTimeEquals(expected, supplied)) continue;
                 WebSocket previousSocket = player.Socket;
+                string rotatedResumeToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+                player.ResumeTokenHash = HashResumeToken(rotatedResumeToken);
                 player.Socket = socket;
                 player.DisconnectedAtUtc = null;
                 if (string.IsNullOrEmpty(_hostPlayerId)) _hostPlayerId = pair.Key;
                 if (string.IsNullOrEmpty(_state.activePlayerId)) _state.activePlayerId = pair.Key;
                 if (!ReferenceEquals(previousSocket, socket) && previousSocket.State == WebSocketState.Open)
                     previousSocket.Abort();
-                if (_requireLobby && !_started) await SendLobbyStateToPlayerAsync(pair.Key, player);
-                else await SendStateToPlayerAsync(pair.Key, player);
+                if (_requireLobby && !_started)
+                    await SendLobbyStateToPlayerAsync(pair.Key, player, rotatedResumeToken);
+                else
+                    await SendStateToPlayerAsync(pair.Key, player, rotatedResumeToken);
                 if (_requireLobby && !_started) await BroadcastLobbyStateAsync();
                 else await BroadcastStateAsync();
                 return pair.Key;
