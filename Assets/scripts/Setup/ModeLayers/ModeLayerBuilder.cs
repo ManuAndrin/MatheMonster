@@ -125,8 +125,14 @@ public static class ModeLayerBuilder
         // network client. Ordinary single-player Play Mode stays local.
         if (PendingGameLaunch.Mode == PendingGameLaunch.LaunchMode.Multiplayer)
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // WebGL uses the browser's native WebSocket API. Keep this isolated
+            // probe in place until the browser transport has been verified.
+            canvasRoot.AddComponent<BrowserWebSocketProbe>();
+#else
             var multiplayerClient = canvasRoot.AddComponent<PlayModeMultiplayerClient>();
             multiplayerClient.Initialize(ctx);
+#endif
         }
         return canvasRoot;
     }
