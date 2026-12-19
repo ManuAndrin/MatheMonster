@@ -299,6 +299,8 @@ public sealed class MatchSession
                 WebSocket previousSocket = player.Socket;
                 player.Socket = socket;
                 player.DisconnectedAtUtc = null;
+                if (string.IsNullOrEmpty(_hostPlayerId)) _hostPlayerId = pair.Key;
+                if (string.IsNullOrEmpty(_state.activePlayerId)) _state.activePlayerId = pair.Key;
                 if (!ReferenceEquals(previousSocket, socket) && previousSocket.State == WebSocketState.Open)
                     previousSocket.Abort();
                 if (_requireLobby && !_started) await SendLobbyStateToPlayerAsync(pair.Key, player);
