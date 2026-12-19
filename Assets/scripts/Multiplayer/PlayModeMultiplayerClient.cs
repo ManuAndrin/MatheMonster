@@ -72,6 +72,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private LobbySummary[] _customLobbies = Array.Empty<LobbySummary>();
     private Vector2 _customGamesScroll;
     private float _queueStartedAt;
+    private Button _endTurnButton;
     private bool _lastLocalActionsEnabled = true;
     public bool HasBeenInMatch { get; private set; }
     public bool IsSessionActive => _busy || _connectionRequested || IsConnected || HasBeenInMatch;
@@ -100,6 +101,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             return;
         }
         Instance = this;
+        CreateEndTurnButton();
         SetMultiplayerMenuActive(true);
 #if UNITY_WEBGL && !UNITY_EDITOR
         if (MMWebSocketHasResumeToken() != 0)
@@ -110,9 +112,43 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 #endif
     }
 
+    private void CreateEndTurnButton()
+    {
+        if (_context == null || _context.PlayLayerCanvasRoot == null || _endTurnButton != null) return;
+        var buttonObject = new GameObject("MultiplayerEndTurn", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+        buttonObject.transform.SetParent(_context.PlayLayerCanvasRoot, false);
+        var rect = buttonObject.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(1f, 0f);
+        rect.anchorMax = new Vector2(1f, 0f);
+        rect.pivot = new Vector2(1f, 0f);
+        rect.anchoredPosition = new Vector2(-20f, 680f);
+        rect.sizeDelta = new Vector2(180f, 72f);
+        var image = buttonObject.GetComponent<Image>();
+        image.color = new Color(0.12f, 0.48f, 0.42f, 1f);
+        _endTurnButton = buttonObject.GetComponent<Button>();
+        _endTurnButton.targetGraphic = image;
+        _endTurnButton.onClick.AddListener(() => EndTurn());
+
+        var labelObject = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+        labelObject.transform.SetParent(buttonObject.transform, false);
+        var labelRect = labelObject.GetComponent<RectTransform>();
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = new Vector2(4f, 4f);
+        labelRect.offsetMax = new Vector2(-4f, -4f);
+        var label = labelObject.GetComponent<Text>();
+        label.text = "END TURN";
+        label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        label.fontSize = 24;
+        label.fontStyle = FontStyle.Bold;
+        label.alignment = TextAnchor.MiddleCenter;
+        label.color = Color.white;
+    }
+
     private void SetMultiplayerMenuActive(bool active)
     {
         if (_context == null) return;
+        if (_endTurnButton != null) _endTurnButton.gameObject.SetActive(!active);
         if (_context.PlayLayerCanvasRoot != null)
         {
             CanvasGroup group = _context.PlayLayerCanvasRoot.GetComponent<CanvasGroup>();
@@ -131,6 +167,9 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
     private void Update()
     {
+        if (_endTurnButton != null)
+            _endTurnButton.interactable = IsConnected && IsMyTurn;
+
         // Bag editing changes the local BagManager, which is not authoritative
         // in a WebSocket match. Keep the local bag editor unavailable there.
         BagPanelUI bagPanel = FindFirstObjectByType<BagPanelUI>();
