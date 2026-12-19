@@ -85,7 +85,7 @@ public class BagButton : MonoBehaviour
         labelRect.sizeDelta = new Vector2(Mathf.Max(72f, _rect.rect.width + 24f), 26f);
 
         _remainingCountText = labelObject.GetComponent<Text>();
-        _remainingCountText.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        _remainingCountText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         _remainingCountText.fontSize = 18;
         _remainingCountText.fontStyle = FontStyle.Bold;
         _remainingCountText.alignment = TextAnchor.MiddleCenter;
