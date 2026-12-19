@@ -23,23 +23,31 @@ public sealed class MatchSession
     private readonly Dictionary<string, PlayerConnection> _players = new();
     private readonly List<string> _playerOrder = new();
     private readonly int _maxPlayers;
+    private readonly bool _requireLobby;
+    private readonly HashSet<string> _readyPlayers = new();
+    private string _hostPlayerId = "";
+    private bool _started;
 
     private readonly GameMatchState _state;
 
     public string MatchId { get; }
     public int MaxPlayers => _maxPlayers;
+    public bool IsStarted => _started;
 
     public MatchSession(
         string matchId,
         GameBoardState? initialSharedBoard = null,
         GameBagState? initialBag = null,
-        int maxPlayers = 2)
+        int maxPlayers = 2,
+        bool requireLobby = false)
     {
         if (maxPlayers < 2 || maxPlayers > 4)
             throw new ArgumentOutOfRangeException(nameof(maxPlayers), "Match capacity must be between 2 and 4.");
 
         MatchId = matchId;
         _maxPlayers = maxPlayers;
+        _requireLobby = requireLobby;
+        _started = !requireLobby;
         _state = new GameMatchState
         {
             sharedBoard = initialSharedBoard == null
@@ -66,13 +74,13 @@ public sealed class MatchSession
         await _gate.WaitAsync();
         try
         {
-            if (_players.Count >= _maxPlayers)
+            if (_started || _players.Count >= _maxPlayers)
             {
                 await SendDirectAsync(socket, new ServerMessage
                 {
                     type = GameProtocol.Error,
                     matchId = MatchId,
-                    message = "This match is full."
+                    message = _started ? "This match has already started." : "This match is full."
                 });
                 return false;
             }
@@ -106,10 +114,16 @@ public sealed class MatchSession
             _state.players = playerStates.ToArray();
             _playerOrder.Add(playerId);
 
+            if (string.IsNullOrEmpty(_hostPlayerId))
+                _hostPlayerId = playerId;
+
             if (string.IsNullOrEmpty(_state.activePlayerId))
                 _state.activePlayerId = playerId;
 
-            await BroadcastStateAsync();
+            if (_requireLobby)
+                await BroadcastLobbyStateAsync();
+            else
+                await BroadcastStateAsync();
             return true;
         }
         finally
@@ -125,6 +139,61 @@ public sealed class MatchSession
         {
             if (!_players.ContainsKey(playerId))
                 return;
+
+            if (command.type == GameProtocol.SetReady)
+            {
+                if (!_requireLobby || _started)
+                {
+                    await SendErrorToPlayerAsync(playerId, "The lobby is no longer accepting ready changes.");
+                    return;
+                }
+
+                if (command.ready) _readyPlayers.Add(playerId);
+                else _readyPlayers.Remove(playerId);
+                await BroadcastLobbyStateAsync();
+                return;
+            }
+
+            if (command.type == GameProtocol.StartMatch)
+            {
+                if (!_requireLobby || _started)
+                {
+                    await SendErrorToPlayerAsync(playerId, "This match cannot be started from its current state.");
+                    return;
+                }
+                if (playerId != _hostPlayerId)
+                {
+                    await SendErrorToPlayerAsync(playerId, "Only the host can start the match.");
+                    return;
+                }
+                if (_players.Count < 2)
+                {
+                    await SendErrorToPlayerAsync(playerId, "At least two players are required to start.");
+                    return;
+                }
+                if (_readyPlayers.Count != _players.Count)
+                {
+                    await SendErrorToPlayerAsync(playerId, "Everyone must be ready before the host can start.");
+                    return;
+                }
+
+                _started = true;
+                await BroadcastMatchStartedAsync();
+                await BroadcastStateAsync();
+                return;
+            }
+
+            if (command.type == GameProtocol.LeaveMatch)
+            {
+                await RemovePlayerAsync(playerId);
+                return;
+            }
+
+            if (!_started)
+            {
+                await SendErrorToPlayerAsync(playerId, "The match has not started yet.");
+                return;
+            }
 
             if (command.expectedRevision != _state.revision)
             {
@@ -200,15 +269,93 @@ public sealed class MatchSession
         await _gate.WaitAsync();
         try
         {
-            // Keep the player slot and all match data in memory for this prototype.
-            // Reconnection identity and timeouts will be added in a later step.
+            // Until reconnect tokens are added, a disconnected lobby member is
+            // removed so the host is not blocked waiting for a departed player.
             if (_players.TryGetValue(playerId, out var player))
+            {
                 player.Socket.Abort();
+                await RemovePlayerCoreAsync(playerId);
+            }
         }
         finally
         {
             _gate.Release();
         }
+    }
+
+    private async Task RemovePlayerAsync(string playerId)
+    {
+        await RemovePlayerCoreAsync(playerId);
+    }
+
+    private async Task RemovePlayerCoreAsync(string playerId)
+    {
+        if (!_players.Remove(playerId))
+            return;
+
+        _readyPlayers.Remove(playerId);
+        _playerOrder.Remove(playerId);
+        _state.players = (_state.players ?? Array.Empty<GamePlayerState>())
+            .Where(p => p.playerId != playerId).ToArray();
+
+        if (_hostPlayerId == playerId)
+            _hostPlayerId = _playerOrder.FirstOrDefault() ?? "";
+
+        if (_state.activePlayerId == playerId)
+            _state.activePlayerId = _playerOrder.FirstOrDefault() ?? "";
+
+        if (_players.Count == 0)
+            return;
+
+        if (_requireLobby && !_started)
+            await BroadcastLobbyStateAsync();
+        else
+        {
+            _state.revision++;
+            await BroadcastStateAsync();
+        }
+    }
+
+    private Task BroadcastLobbyStateAsync()
+    {
+        foreach (var pair in _players.ToArray())
+        {
+            var index = _playerOrder.IndexOf(pair.Key);
+            var message = new ServerMessage
+            {
+                type = GameProtocol.LobbyState,
+                matchId = MatchId,
+                playerId = pair.Key,
+                hostPlayerId = _hostPlayerId,
+                isHost = pair.Key == _hostPlayerId,
+                isReady = _readyPlayers.Contains(pair.Key),
+                lobbyStatus = "waiting",
+                maxPlayers = _maxPlayers,
+                players = _playerOrder.Select(id => _players.TryGetValue(id, out var p) ? p.Name : "Player").ToArray(),
+                playerIds = _playerOrder.ToArray(),
+                playerReady = _playerOrder.Select(id => _readyPlayers.Contains(id)).ToArray(),
+                revision = _state.revision
+            };
+            _ = SendDirectAsync(pair.Value.Socket, message, pair.Value.SendLock);
+        }
+        return Task.CompletedTask;
+    }
+
+    private Task BroadcastMatchStartedAsync()
+    {
+        foreach (var pair in _players.ToArray())
+        {
+            _ = SendDirectAsync(pair.Value.Socket, new ServerMessage
+            {
+                type = GameProtocol.MatchStarted,
+                matchId = MatchId,
+                playerId = pair.Key,
+                hostPlayerId = _hostPlayerId,
+                maxPlayers = _maxPlayers,
+                lobbyStatus = "started"
+            }, pair.Value.SendLock);
+        }
+        return Task.CompletedTask;
     }
 
     private static void NormalizeVariableText(GameBoardState board)
