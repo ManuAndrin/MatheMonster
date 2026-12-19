@@ -12,6 +12,8 @@ namespace MatheMonster.Multiplayer
         public string type = "";
         public string matchId = "";
         public string playerName = "";
+        // Requested player capacity for a newly created match (2-4).
+        public int maxPlayers = 2;
         public string commandId = "";
         public long expectedRevision = -1;
         public long expectedPrivateRevision = -1;
