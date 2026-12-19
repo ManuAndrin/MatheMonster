@@ -224,7 +224,7 @@ app.Lifetime.ApplicationStarted.Register(() =>
         {
             try
             {
-                await Task.Delay(TimeSpan.FromSeconds(5), app.Lifetime.ApplicationStopping);
+                await Task.Delay(TimeSpan.FromSeconds(1), app.Lifetime.ApplicationStopping);
                 foreach (var pair in matches.ToArray())
                 {
                     await pair.Value.ExpireDisconnectedPlayersAsync(DateTime.UtcNow);
