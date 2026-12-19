@@ -176,9 +176,11 @@ public sealed class MatchSession
                     await SendErrorToPlayerAsync(playerId, "Only the host can start the match.");
                     return;
                 }
-                if (_players.Count < 2 || _players.Values.Any(player => !player.IsConnected))
+                // A custom lobby may be started solo. With multiple players,
+                // every player currently in the lobby must be connected.
+                if (_players.Count < 1 || _players.Values.Any(player => !player.IsConnected))
                 {
-                    await SendErrorToPlayerAsync(playerId, "At least two players are required to start.");
+                    await SendErrorToPlayerAsync(playerId, "All players must be connected before the match can start.");
                     return;
                 }
                 _started = true;
