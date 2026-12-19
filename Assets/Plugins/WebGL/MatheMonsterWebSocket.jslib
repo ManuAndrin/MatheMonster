@@ -113,6 +113,11 @@ mergeInto(LibraryManager.library, {
   },
 
 
+  MMWebSocketHasResumeToken: function () {
+    try { return window.sessionStorage.getItem("MatheMonster.ResumeToken") ? 1 : 0; }
+    catch (e) { return 0; }
+  },
+
   MMWebSocketSaveResumeToken: function (gameObjectNamePtr, tokenPtr) {
     var token = UTF8ToString(tokenPtr);
     try {
