@@ -47,6 +47,8 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private string _playerId = "";
     private string _activePlayerId = "";
     private bool _inLobby;
+    private bool _inQueue;
+    private string _queueStatus = "";
     private bool _isHost;
     private bool _isReady;
     private string[] _lobbyPlayers = Array.Empty<string>();
@@ -187,6 +189,16 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             if (GUILayout.Button("Disconnect"))
                 Disconnect();
         }
+        else if (_inQueue)
+        {
+            GUILayout.Space(4f);
+            GUILayout.Label("Quick Play");
+            GUILayout.Label(_queueStatus);
+            GUI.enabled = !_busy;
+            if (GUILayout.Button("Cancel Search"))
+                LeaveQueue();
+            GUI.enabled = true;
+        }
         else if (HasBeenInMatch)
         {
             GUILayout.Space(4f);
@@ -207,6 +219,12 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             _joinMatchId = GUILayout.TextField(_joinMatchId);
             if (GUILayout.Button("Join Match"))
                 JoinMatch();
+            GUILayout.Space(8f);
+            GUILayout.Label("Quick Play");
+            if (GUILayout.Button("Quick Play — 2 Players"))
+                QuickPlay(2);
+            if (GUILayout.Button("Quick Play — 4 Players"))
+                QuickPlay(4);
             GUI.enabled = true;
         }
 
@@ -297,6 +315,58 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             matchId = _joinMatchId.Trim()
         };
         await ConnectAndSendAsync(request);
+    }
+
+    public async void QuickPlay(int capacity)
+    {
+        if (_busy || IsConnected || (capacity != 2 && capacity != 4)) return;
+        if (_context == null || _context.MainBoard == null || _context.MiniBoard == null ||
+            _context.Rack == null || BagManager.Instance == null)
+        {
+            _lastError = "Play Mode is not fully initialized yet.";
+            return;
+        }
+
+        try
+        {
+            var initialMatch = new GameMatchState();
+            var initialPlayer = new GamePlayerState("pending");
+            initialMatch.players = new[] { initialPlayer };
+            PlayModeStateAdapter.CaptureInto(
+                initialMatch, "pending",
+                _context.MainBoard, _context.MiniBoard, _context.Rack);
+
+            ClientMessage request = new ClientMessage
+            {
+                type = GameProtocol.JoinQueue,
+                playerName = CleanPlayerName(),
+                queueKind = capacity == 2 ? GameProtocol.QuickPlayTwo : GameProtocol.QuickPlayFour,
+                initialSharedBoard = initialMatch.sharedBoard,
+                initialPrivatePlayerState = initialPlayer,
+                initialBag = BagStateAdapter.Capture(BagManager.Instance)
+            };
+
+            await ConnectAndSendAsync(request);
+        }
+        catch (Exception exception)
+        {
+            _lastError = exception.Message;
+            _status = "Could not prepare Quick Play state.";
+        }
+    }
+
+    public void LeaveQueue()
+    {
+        if (!_inQueue) return;
+        SendLobbyCommand(new ClientMessage
+        {
+            type = GameProtocol.LeaveQueue
+        });
+        _inQueue = false;
+        _queueStatus = "";
+        _ = DisposeSocketAsync();
+        _connectionRequested = false;
+        _status = "Quick Play search cancelled.";
     }
 
     private string CleanPlayerName()
@@ -521,6 +591,19 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             return;
         }
 
+        if (message.type == GameProtocol.QueueState)
+        {
+            _queueStatus = message.message;
+            _inQueue = message.lobbyStatus == "searching";
+            if (message.lobbyStatus == "cancelled")
+            {
+                _inQueue = false;
+                _connectionRequested = false;
+            }
+            _status = message.message;
+            return;
+        }
+
         if (message.type == GameProtocol.LobbyState)
         {
             _matchId = message.matchId;
@@ -546,6 +629,8 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         if (message.type != GameProtocol.State) return;
 
         _inLobby = false;
+        _inQueue = false;
+        _queueStatus = "";
         _commandPending = false;
         bool isFirstMatchState = !HasBeenInMatch;
         HasBeenInMatch = true;
@@ -775,6 +860,8 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         _playerId = "";
         _activePlayerId = "";
         _inLobby = false;
+        _inQueue = false;
+        _queueStatus = "";
         _isHost = false;
         _isReady = false;
         _lobbyPlayers = Array.Empty<string>();
