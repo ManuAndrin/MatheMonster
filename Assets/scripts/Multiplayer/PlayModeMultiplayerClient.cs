@@ -68,14 +68,12 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private bool _busy;
     private bool _commandPending;
     private bool _connectionRequested;
-    private bool _showPanel = true;
     private bool _showCustomGames;
     private LobbySummary[] _customLobbies = Array.Empty<LobbySummary>();
     private float _queueStartedAt;
     private bool _lastLocalActionsEnabled = true;
     public bool HasBeenInMatch { get; private set; }
     public bool IsSessionActive => _busy || _connectionRequested || IsConnected || HasBeenInMatch;
-    private Rect _window = new Rect(12f, 12f, 360f, 260f);
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     public bool IsConnected => _browserSocketOpen &&
@@ -90,16 +88,12 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     public long PrivateRevision => _privateRevision;
     public bool IsMyTurn => IsConnected && _playerId == _activePlayerId;
 
-    public bool IsPointerOverPanel(Vector2 screenPosition)
-    {
-        Vector2 guiPosition = new Vector2(screenPosition.x, Screen.height - screenPosition.y);
-        Rect panel = _showPanel ? _window : new Rect(12f, 12f, 110f, 28f);
-        return panel.Contains(guiPosition);
-    }
+    public bool IsPointerOverPanel(Vector2 screenPosition) => false;
 
     public void Initialize(GameModeContext context)
     {
         _context = context;
+        SetMultiplayerMenuActive(true);
         if (Instance != null && Instance != this)
         {
             Destroy(this);
@@ -113,6 +107,25 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         if (!string.IsNullOrEmpty(PlayerPrefs.GetString("MatheMonster.ResumeToken", "")))
             _ = ConnectAndSendAsync(new ClientMessage { type = GameProtocol.ResumeMatch });
 #endif
+    }
+
+    private void SetMultiplayerMenuActive(bool active)
+    {
+        if (_context == null) return;
+        if (_context.PlayLayerCanvasRoot != null)
+        {
+            CanvasGroup group = _context.PlayLayerCanvasRoot.GetComponent<CanvasGroup>();
+            if (group == null) group = _context.PlayLayerCanvasRoot.gameObject.AddComponent<CanvasGroup>();
+            group.alpha = active ? 0f : 1f;
+            group.interactable = !active;
+            group.blocksRaycasts = !active;
+        }
+        if (_context.DragController != null) _context.DragController.enabled = !active;
+        if (_context.CameraController != null) _context.CameraController.enabled = !active;
+        KeyboardSpawner keyboard = FindFirstObjectByType<KeyboardSpawner>();
+        if (keyboard != null) keyboard.enabled = !active;
+        LassoSelection lasso = FindFirstObjectByType<LassoSelection>();
+        if (lasso != null) lasso.enabled = !active;
     }
 
     private void Update()
@@ -252,9 +265,12 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         if (_isHost)
         {
             GUILayout.Label("MAXIMUM PLAYERS");
-            int selected = Mathf.Clamp(_lobbyCapacity - 2, 0, 2);
-            int next = GUILayout.SelectionGrid(selected, new[] { "2", "3", "4" }, 3, GUILayout.Height(48f));
-            if (next + 2 != _lobbyCapacity) SetLobbyCapacity(next + 2);
+            int minimumCapacity = Mathf.Max(2, _lobbyPlayers.Length);
+            string[] capacityOptions = minimumCapacity == 2 ? new[] { "2", "3", "4" } :
+                                       minimumCapacity == 3 ? new[] { "3", "4" } : new[] { "4" };
+            int selected = Mathf.Clamp(_lobbyCapacity - minimumCapacity, 0, capacityOptions.Length - 1);
+            int next = GUILayout.SelectionGrid(selected, capacityOptions, capacityOptions.Length, GUILayout.Height(48f));
+            if (next + minimumCapacity != _lobbyCapacity) SetLobbyCapacity(next + minimumCapacity);
             GUILayout.Space(18f);
             GUI.enabled = _lobbyPlayers.Length >= 2 && _lobbyPlayers.Length <= _lobbyCapacity &&
                           _lobbyConnected.Length == _lobbyPlayers.Length &&
@@ -442,6 +458,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         }
         await DisposeSocketAsync();
         _connectionRequested = false;
+        SetMultiplayerMenuActive(true);
         _status = "Quick Play search cancelled.";
     }
 
@@ -735,6 +752,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             _lobbyReady = message.playerReady ?? Array.Empty<bool>();
             _lobbyConnected = message.playerConnected ?? Array.Empty<bool>();
             _inLobby = true;
+            SetMultiplayerMenuActive(true);
             _showCustomGames = false;
             _connectionRequested = false;
             _status = "Waiting in private lobby.";
@@ -758,6 +776,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         _commandPending = false;
         bool isFirstMatchState = !HasBeenInMatch;
         HasBeenInMatch = true;
+        SetMultiplayerMenuActive(false);
         _connectionRequested = false;
         _matchId = message.matchId;
         if (isFirstMatchState)
@@ -1020,6 +1039,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         }
         ClearResumeToken();
         await DisposeSocketAsync();
+        SetMultiplayerMenuActive(true);
         _matchId = "";
         _playerId = "";
         _activePlayerId = "";
