@@ -162,8 +162,8 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         if (_context == null) return;
         _multiplayerMenuActive = active;
         if (_endTurnButton != null) _endTurnButton.gameObject.SetActive(!active);
-        ApplyCanvasVisibility(_context.PlayLayerCanvasRoot, !active);
-        ApplyCanvasVisibility(_context.CommonUIRoot, !active);
+        ApplyCanvasVisibility(_context.PlayLayerCanvasRoot.transform, !active);
+        ApplyCanvasVisibility(_context.CommonUIRoot.transform, !active);
         if (_context.DragController != null) _context.DragController.enabled = !active;
         if (_context.CameraController != null) _context.CameraController.enabled = !active;
         KeyboardSpawner keyboard = FindFirstObjectByType<KeyboardSpawner>();
@@ -175,7 +175,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private void Update()
     {
         if (_multiplayerMenuActive && _context != null && _context.CommonUIRoot != null)
-            ApplyCanvasVisibility(_context.CommonUIRoot, false);
+            ApplyCanvasVisibility(_context.CommonUIRoot.transform, false);
 
         if (_showCustomGames && !_busy && !_connectionRequested && !IsConnected &&
             Time.realtimeSinceStartup >= _nextLobbyRefreshAt)
