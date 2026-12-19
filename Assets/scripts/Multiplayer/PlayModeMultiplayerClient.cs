@@ -56,6 +56,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private bool _isHost;
     private bool _isReady;
     private string[] _lobbyPlayers = Array.Empty<string>();
+    private PlayerRackSummary[] _playerRacks = Array.Empty<PlayerRackSummary>();
     private string[] _lobbyPlayerIds = Array.Empty<string>();
     private string _lobbyHostPlayerId = "";
     private bool[] _lobbyReady = Array.Empty<bool>();
@@ -216,8 +217,45 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
     private void OnGUI()
     {
-        if (_context == null || !(GameModeHost.CurrentMode is PlayMode) || HasBeenInMatch) return;
+        if (_context == null || !(GameModeHost.CurrentMode is PlayMode)) return;
+        if (HasBeenInMatch)
+        {
+            DrawOpponentRacks();
+            return;
+        }
         DrawMultiplayerMenu();
+    }
+
+    private void DrawOpponentRacks()
+    {
+        if (_playerRacks == null || _playerRacks.Length <= 1) return;
+
+        PlayerRackSummary[] opponents = Array.FindAll(
+            _playerRacks, rack => rack != null && rack.playerId != _playerId);
+        if (opponents.Length == 0) return;
+
+        float width = Mathf.Min(1040f, Screen.width - 24f);
+        float height = 104f;
+        Rect area = new Rect((Screen.width - width) * 0.5f, 10f, width, height);
+        GUILayout.BeginArea(area);
+        GUILayout.BeginHorizontal();
+        foreach (PlayerRackSummary opponent in opponents)
+        {
+            GUILayout.BeginVertical(GUI.skin.box, GUILayout.ExpandWidth(true), GUILayout.Height(height - 8f));
+            GUILayout.Label(opponent.playerName + "  (" +
+                (opponent.monsterBallCount + opponent.bagBallCount + opponent.regularBallCount) + " balls)",
+                CenteredLabelStyle(16));
+
+            GUI.color = new Color(1f, 0.68f, 0.32f);
+            GUILayout.Label("MONSTER  " + opponent.monsterBallCount, CenteredLabelStyle(14));
+            GUI.color = new Color(0.45f, 0.78f, 1f);
+            GUILayout.Label("BAG  " + opponent.bagBallCount, CenteredLabelStyle(14));
+            GUI.color = Color.white;
+            GUILayout.Label("REGULAR  " + opponent.regularBallCount, CenteredLabelStyle(14));
+            GUILayout.EndVertical();
+        }
+        GUILayout.EndHorizontal();
+        GUILayout.EndArea();
     }
 
     private void DrawMultiplayerMenu()
@@ -854,6 +892,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         _revision = message.revision;
         _privateRevision = message.privateRevision;
         _activePlayerId = message.activePlayerId;
+        _playerRacks = message.playerRacks ?? Array.Empty<PlayerRackSummary>();
         _status = "In match. Players: " +
                   (message.players == null ? 0 : message.players.Length);
 
@@ -1118,6 +1157,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         _isHost = false;
         _isReady = false;
         _lobbyPlayers = Array.Empty<string>();
+        _playerRacks = Array.Empty<PlayerRackSummary>();
         _lobbyPlayerIds = Array.Empty<string>();
         _lobbyHostPlayerId = "";
         _lobbyReady = Array.Empty<bool>();
