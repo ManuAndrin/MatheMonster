@@ -93,7 +93,7 @@ app.Map("/ws", async context =>
                             message.initialBag,
                             message.maxPlayers);
                     }
-                    catch (Exception ex) when (ex is ArgumentException || ex is ArgumentOutOfRangeException)
+                    catch (ArgumentException ex)
                     {
                         await SendErrorAsync(socket, ex.Message, jsonOptions, context.RequestAborted);
                         break;
