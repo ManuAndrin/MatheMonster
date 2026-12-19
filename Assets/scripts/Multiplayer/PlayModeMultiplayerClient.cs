@@ -620,6 +620,9 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             _commandPending = false;
             if (string.IsNullOrEmpty(_matchId))
             {
+                if (message.message != null &&
+                    message.message.IndexOf("reconnect token", StringComparison.OrdinalIgnoreCase) >= 0)
+                    ClearResumeToken();
                 _connectionRequested = false;
                 _ = DisposeSocketAsync();
             }
