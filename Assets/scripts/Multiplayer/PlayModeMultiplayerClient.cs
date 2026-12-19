@@ -36,6 +36,8 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     [DllImport("__Internal")]
     private static extern void MMWebSocketSaveResumeToken(string gameObjectName, string token);
     [DllImport("__Internal")]
+    private static extern int MMWebSocketHasResumeToken();
+    [DllImport("__Internal")]
     private static extern void MMWebClipboardCopy(string gameObjectName, string text);
 
     private bool _browserSocketOpen;
@@ -98,6 +100,13 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             return;
         }
         Instance = this;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        if (MMWebSocketHasResumeToken() != 0)
+            _ = ConnectAndSendAsync(new ClientMessage { type = GameProtocol.ResumeMatch });
+#else
+        if (!string.IsNullOrEmpty(PlayerPrefs.GetString("MatheMonster.ResumeToken", "")))
+            _ = ConnectAndSendAsync(new ClientMessage { type = GameProtocol.ResumeMatch });
+#endif
     }
 
     private void Update()
