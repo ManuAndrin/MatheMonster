@@ -1,9 +1,12 @@
 using System;
 using System.IO;
+#if !UNITY_WEBGL || UNITY_EDITOR
 using System.Net.WebSockets;
-using System.Text;
 using System.Threading;
+#endif
+using System.Text;
 using System.Threading.Tasks;
+using System.Runtime.InteropServices;
 using MatheMonster.GameCore;
 using MatheMonster.Multiplayer;
 using UnityEngine;
@@ -19,9 +22,21 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
     private const int ProtocolVersion = GameProtocol.CurrentVersion;
     private GameModeContext _context;
+#if !UNITY_WEBGL || UNITY_EDITOR
     private ClientWebSocket _socket;
     private CancellationTokenSource _cancellation;
     private readonly SemaphoreSlim _sendLock = new SemaphoreSlim(1, 1);
+#else
+    [DllImport("__Internal")]
+    private static extern void MMWebSocketConnect(string gameObjectName, string url);
+    [DllImport("__Internal")]
+    private static extern void MMWebSocketSend(string gameObjectName, string message);
+    [DllImport("__Internal")]
+    private static extern void MMWebSocketClose(string gameObjectName);
+
+    private bool _browserSocketOpen;
+    private ClientMessage _pendingInitialRequest;
+#endif
     private string _serverUrl = "ws://127.0.0.1:5080/ws";
     private string _playerName = "Player";
     private string _joinMatchId = "";
@@ -41,8 +56,13 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     public bool IsSessionActive => _busy || _connectionRequested || IsConnected || HasBeenInMatch;
     private Rect _window = new Rect(12f, 12f, 360f, 260f);
 
+#if UNITY_WEBGL && !UNITY_EDITOR
+    public bool IsConnected => _browserSocketOpen &&
+                               !string.IsNullOrEmpty(_matchId) && !string.IsNullOrEmpty(_playerId);
+#else
     public bool IsConnected => _socket != null && _socket.State == WebSocketState.Open &&
                                !string.IsNullOrEmpty(_matchId) && !string.IsNullOrEmpty(_playerId);
+#endif
     public string MatchId => _matchId;
     public string PlayerId => _playerId;
     public long Revision => _revision;
@@ -221,8 +241,6 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         _connectionRequested = true;
         _lastError = "";
         _status = "Connecting to server...";
-        _cancellation = new CancellationTokenSource();
-        _socket = new ClientWebSocket();
 
         try
         {
@@ -230,10 +248,20 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
                 (endpoint.Scheme != "ws" && endpoint.Scheme != "wss"))
                 throw new InvalidOperationException("Server URL must start with ws:// or wss://.");
 
+#if UNITY_WEBGL && !UNITY_EDITOR
+            _pendingInitialRequest = request;
+            _browserSocketOpen = false;
+            MMWebSocketConnect(gameObject.name, endpoint.ToString());
+            // The browser reports completion through OnBrowserWebSocketOpen/Error.
+            return;
+#else
+            _cancellation = new CancellationTokenSource();
+            _socket = new ClientWebSocket();
             await _socket.ConnectAsync(endpoint, _cancellation.Token);
             _status = "Connected to server; waiting for match state...";
             _ = ReceiveLoopAsync(_cancellation.Token);
             await SendMessageAsync(request, _cancellation.Token);
+#endif
         }
         catch (Exception exception)
         {
@@ -244,16 +272,26 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         }
         finally
         {
+#if !UNITY_WEBGL || UNITY_EDITOR
             _busy = false;
+#endif
         }
     }
 
     private async Task SendMessageAsync(ClientMessage message, CancellationToken token)
     {
+        string json = JsonUtility.ToJson(message);
+#if UNITY_WEBGL && !UNITY_EDITOR
+        if (!_browserSocketOpen)
+            throw new InvalidOperationException("Not connected to the multiplayer server.");
+
+        MMWebSocketSend(gameObject.name, json);
+        await Task.CompletedTask;
+#else
         if (_socket == null || _socket.State != WebSocketState.Open)
             throw new InvalidOperationException("Not connected to the multiplayer server.");
 
-        byte[] bytes = Encoding.UTF8.GetBytes(JsonUtility.ToJson(message));
+        byte[] bytes = Encoding.UTF8.GetBytes(json);
         await _sendLock.WaitAsync(token);
         try
         {
@@ -267,8 +305,10 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         {
             _sendLock.Release();
         }
+#endif
     }
 
+#if !UNITY_WEBGL || UNITY_EDITOR
     private async Task ReceiveLoopAsync(CancellationToken token)
     {
         byte[] buffer = new byte[8192];
@@ -313,6 +353,82 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             _status = "Connection interrupted.";
         }
     }
+#endif
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [UnityEngine.Scripting.Preserve]
+    public void OnBrowserWebSocketOpen(string unused)
+    {
+        _browserSocketOpen = true;
+        _status = "Connected to server; sending match request...";
+        ClientMessage request = _pendingInitialRequest;
+        _pendingInitialRequest = null;
+        if (request != null)
+            SendInitialBrowserRequest(request);
+        else
+            _busy = false;
+    }
+
+    private async void SendInitialBrowserRequest(ClientMessage request)
+    {
+        try
+        {
+            await SendMessageAsync(request, default);
+            _status = "Connected to server; waiting for match state...";
+        }
+        catch (Exception exception)
+        {
+            _busy = false;
+            _connectionRequested = false;
+            _lastError = exception.Message;
+            _status = "Could not send the initial match request.";
+            await DisposeSocketAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    [UnityEngine.Scripting.Preserve]
+    public void OnBrowserWebSocketMessage(string json)
+    {
+        try
+        {
+            ServerMessage message = JsonUtility.FromJson<ServerMessage>(json);
+            if (message != null)
+                HandleServerMessage(message);
+        }
+        catch (Exception exception)
+        {
+            _lastError = "Invalid server response: " + exception.Message;
+            _status = "Could not read server response.";
+        }
+    }
+
+    [UnityEngine.Scripting.Preserve]
+    public void OnBrowserWebSocketError(string detail)
+    {
+        _busy = false;
+        _browserSocketOpen = false;
+        _pendingInitialRequest = null;
+        _connectionRequested = false;
+        _lastError = detail;
+        _status = "Browser connection failed.";
+    }
+
+    [UnityEngine.Scripting.Preserve]
+    public void OnBrowserWebSocketClose(string detail)
+    {
+        _browserSocketOpen = false;
+        _busy = false;
+        if (!HasBeenInMatch)
+            _connectionRequested = false;
+        _status = string.IsNullOrEmpty(detail)
+            ? "Server closed the connection."
+            : "Connection closed: " + detail;
+    }
+#endif
 
     private void HandleServerMessage(ServerMessage message)
     {
@@ -499,7 +615,11 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     {
         try
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            await SendMessageAsync(command, default);
+#else
             await SendMessageAsync(command, _cancellation.Token);
+#endif
         }
         catch (Exception exception)
         {
@@ -534,6 +654,12 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
     private async Task DisposeSocketAsync()
     {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        _pendingInitialRequest = null;
+        _browserSocketOpen = false;
+        MMWebSocketClose(gameObject.name);
+        await Task.CompletedTask;
+#else
         if (_cancellation != null)
         {
             _cancellation.Cancel();
@@ -559,6 +685,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             _socket.Dispose();
             _socket = null;
         }
+#endif
     }
 
     private void OnDestroy()
