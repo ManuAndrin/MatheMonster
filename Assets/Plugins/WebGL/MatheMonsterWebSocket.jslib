@@ -114,15 +114,38 @@ mergeInto(LibraryManager.library, {
 
 
   MMWebSocketHasResumeToken: function () {
-    try { return window.sessionStorage.getItem("MatheMonster.ResumeToken") ? 1 : 0; }
-    catch (e) { return 0; }
+    try {
+      var token = window.sessionStorage.getItem("MatheMonster.ResumeToken") || "";
+      if (!token) return 0;
+      var disconnectedAt = parseInt(
+        window.sessionStorage.getItem("MatheMonster.ResumeDisconnectedAt") || "0", 10);
+      if (disconnectedAt > 0 && Date.now() - disconnectedAt >= 90000) {
+        window.sessionStorage.removeItem("MatheMonster.ResumeToken");
+        window.sessionStorage.removeItem("MatheMonster.ResumeDisconnectedAt");
+        return 0;
+      }
+      return 1;
+    } catch (e) { return 0; }
+  },
+
+  MMWebSocketMarkResumeDisconnected: function () {
+    try {
+      if (window.sessionStorage.getItem("MatheMonster.ResumeToken")) {
+        window.sessionStorage.setItem("MatheMonster.ResumeDisconnectedAt", String(Date.now()));
+      }
+    } catch (e) {}
   },
 
   MMWebSocketSaveResumeToken: function (gameObjectNamePtr, tokenPtr) {
     var token = UTF8ToString(tokenPtr);
     try {
-      if (token) window.sessionStorage.setItem("MatheMonster.ResumeToken", token);
-      else window.sessionStorage.removeItem("MatheMonster.ResumeToken");
+      if (token) {
+        window.sessionStorage.setItem("MatheMonster.ResumeToken", token);
+        window.sessionStorage.removeItem("MatheMonster.ResumeDisconnectedAt");
+      } else {
+        window.sessionStorage.removeItem("MatheMonster.ResumeToken");
+        window.sessionStorage.removeItem("MatheMonster.ResumeDisconnectedAt");
+      }
     } catch (e) {}
   },
   MMWebSocketClose: function (gameObjectNamePtr) {
