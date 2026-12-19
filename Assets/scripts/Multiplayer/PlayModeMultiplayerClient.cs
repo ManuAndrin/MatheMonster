@@ -1297,6 +1297,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
     private void OnDestroy()
     {
+        MarkResumeDisconnected();
         if (Instance == this) Instance = null;
         _ = DisposeSocketAsync();
     }
