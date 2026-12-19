@@ -72,6 +72,7 @@ namespace MatheMonster.Multiplayer
         public bool isReady;
         public string[] playerIds = new string[0];
         public bool[] playerReady = new bool[0];
+        public bool[] playerConnected = new bool[0];
         public int regularBagRemaining;
         public int monsterBagRemaining;
         public string[] players = new string[0];
