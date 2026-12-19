@@ -130,7 +130,6 @@ public class MainMenuUI : MonoBehaviour
             if (GUI.Button(r, text, _topButtonStyle))
             {
                 if (text == "Quit") QuitGame();
-                else if (target == MenuScreen.Multiplayer) StartGame(multiplayer: true);
                 else _screen = target;
             }
 
@@ -234,22 +233,38 @@ public class MainMenuUI : MonoBehaviour
 
     private void DrawMultiplayer()
     {
-        Rect panel = CenteredPanel(760f, 420f);
+        Rect panel = CenteredPanel(760f, 500f);
         GUI.Box(panel, GUIContent.none, _panelBoxStyle);
 
         GUI.Label(new Rect(panel.x, panel.y + 20f, panel.width, 50f),
                   "Multiplayer", _titleStyle);
 
         float cx = panel.x + panel.width * 0.5f;
-        if (GUI.Button(new Rect(cx - PanelButtonWidth * 0.5f, panel.y + 130f,
+        float y = panel.y + 120f;
+
+        if (PlayModeMultiplayerClient.HasSavedResumeToken())
+        {
+            if (GUI.Button(new Rect(cx - PanelButtonWidth * 0.5f, y,
+                                    PanelButtonWidth, PanelButtonHeight),
+                           "Reconnect to Game", _panelButtonStyle))
+                StartGame(multiplayer: true);
+            y += PanelButtonHeight + PanelButtonGap;
+
+            GUI.Label(new Rect(panel.x + 30f, y,
+                               panel.width - 60f, 48f),
+                      "Your previous game is waiting for you. Reconnect is available for up to 90 seconds after disconnecting.",
+                      _hintStyle);
+            y += 62f;
+        }
+
+        if (GUI.Button(new Rect(cx - PanelButtonWidth * 0.5f, y,
                                 PanelButtonWidth, PanelButtonHeight),
                        "Host / Join Match", _panelButtonStyle))
             StartGame(multiplayer: true);
 
-        GUI.Label(new Rect(panel.x + 30f, panel.y + 230f,
-                           panel.width - 60f, 90f),
-                  "Enter Play Mode to host a new match or join an existing one.\n" +
-                  "The multiplayer connection panel will open automatically.",
+        GUI.Label(new Rect(panel.x + 30f, panel.yMax - 115f,
+                           panel.width - 60f, 70f),
+                  "Host a new game, join a friend's match, or find an open custom game.",
                   _hintStyle);
 
         DrawBackButton(panel);
