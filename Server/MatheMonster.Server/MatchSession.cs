@@ -218,7 +218,11 @@ public sealed class MatchSession
                 return;
             }
 
-            if (command.expectedRevision != _state.revision)
+            // Out-of-turn rack and bag actions are validated against the
+            // player's private revision and the current authoritative objects.
+            // They must not fail just because another player acted moments ago.
+            if (command.expectedRevision != _state.revision &&
+                !GameProtocol.IsPrivateTurnAction(command))
             {
                 await SendErrorToPlayerAsync(playerId, "Outdated match revision. Request the latest state.");
                 return;
