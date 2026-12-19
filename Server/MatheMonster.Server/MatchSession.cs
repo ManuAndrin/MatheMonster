@@ -74,7 +74,7 @@ public sealed class MatchSession
         await _gate.WaitAsync();
         try
         {
-            if (_started || _players.Count >= _maxPlayers)
+            if ((_requireLobby && _started) || _players.Count >= _maxPlayers)
             {
                 await SendDirectAsync(socket, new ServerMessage
                 {
@@ -316,11 +316,10 @@ public sealed class MatchSession
         }
     }
 
-    private Task BroadcastLobbyStateAsync()
+    private async Task BroadcastLobbyStateAsync()
     {
         foreach (var pair in _players.ToArray())
         {
-            var index = _playerOrder.IndexOf(pair.Key);
             var message = new ServerMessage
             {
                 type = GameProtocol.LobbyState,
@@ -336,16 +335,15 @@ public sealed class MatchSession
                 playerReady = _playerOrder.Select(id => _readyPlayers.Contains(id)).ToArray(),
                 revision = _state.revision
             };
-            _ = SendDirectAsync(pair.Value.Socket, message, pair.Value.SendLock);
+            await SendDirectAsync(pair.Value.Socket, message, pair.Value.SendLock);
         }
-        return Task.CompletedTask;
     }
 
-    private Task BroadcastMatchStartedAsync()
+    private async Task BroadcastMatchStartedAsync()
     {
         foreach (var pair in _players.ToArray())
         {
-            _ = SendDirectAsync(pair.Value.Socket, new ServerMessage
+            await SendDirectAsync(pair.Value.Socket, new ServerMessage
             {
                 type = GameProtocol.MatchStarted,
                 matchId = MatchId,
@@ -355,7 +353,6 @@ public sealed class MatchSession
                 lobbyStatus = "started"
             }, pair.Value.SendLock);
         }
-        return Task.CompletedTask;
     }
 
     private static void NormalizeVariableText(GameBoardState board)
