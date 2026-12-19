@@ -162,8 +162,10 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         if (_context == null) return;
         _multiplayerMenuActive = active;
         if (_endTurnButton != null) _endTurnButton.gameObject.SetActive(!active);
-        ApplyCanvasVisibility(_context.PlayLayerCanvasRoot.transform, !active);
-        ApplyCanvasVisibility(_context.CommonUIRoot.transform, !active);
+        if (_context.PlayLayerCanvasRoot != null)
+            ApplyCanvasVisibility(_context.PlayLayerCanvasRoot.transform, !active);
+        if (_context.CommonUIRoot != null)
+            ApplyCanvasVisibility(_context.CommonUIRoot.transform, !active);
         if (_context.DragController != null) _context.DragController.enabled = !active;
         if (_context.CameraController != null) _context.CameraController.enabled = !active;
         KeyboardSpawner keyboard = FindFirstObjectByType<KeyboardSpawner>();
