@@ -205,10 +205,15 @@ public class PauseMenuDialog : MonoBehaviour
     // Actions
     // ============================================================
 
-    private void ReturnToMainMenu()
+    private async void ReturnToMainMenu()
     {
-        // Unpause time if you ever start using Time.timeScale for the pause.
+        // Close the multiplayer socket but keep its resume token so the player
+        // can reconnect to this match during the server's 90-second grace period.
         Time.timeScale = 1f;
+        PlayModeMultiplayerClient multiplayer = PlayModeMultiplayerClient.Instance;
+        if (multiplayer != null)
+            await multiplayer.DisconnectForMainMenuAsync();
+
         SceneManager.LoadScene(MainMenuSceneName);
     }
 
