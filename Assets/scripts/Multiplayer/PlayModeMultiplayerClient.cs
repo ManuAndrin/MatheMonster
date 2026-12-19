@@ -355,16 +355,29 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         }
     }
 
-    public void LeaveQueue()
+    public async void LeaveQueue()
     {
         if (!_inQueue) return;
-        SendLobbyCommand(new ClientMessage
-        {
-            type = GameProtocol.LeaveQueue
-        });
         _inQueue = false;
         _queueStatus = "";
-        _ = DisposeSocketAsync();
+        try
+        {
+            await SendMessageAsync(new ClientMessage
+            {
+                type = GameProtocol.LeaveQueue
+            },
+#if UNITY_WEBGL && !UNITY_EDITOR
+            default
+#else
+            _cancellation != null ? _cancellation.Token : CancellationToken.None
+#endif
+            );
+        }
+        catch (Exception exception)
+        {
+            _lastError = exception.Message;
+        }
+        await DisposeSocketAsync();
         _connectionRequested = false;
         _status = "Quick Play search cancelled.";
     }
@@ -464,6 +477,8 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
                         if (result.MessageType == WebSocketMessageType.Close)
                         {
                             if (!HasBeenInMatch) _connectionRequested = false;
+                            _inQueue = false;
+                            _queueStatus = "";
                             _status = "Server closed the connection.";
                             return;
                         }
@@ -488,6 +503,8 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         catch (Exception exception)
         {
             if (!HasBeenInMatch) _connectionRequested = false;
+            _inQueue = false;
+            _queueStatus = "";
             _lastError = exception.Message;
             _status = "Connection interrupted.";
         }
@@ -552,6 +569,8 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         _browserSocketOpen = false;
         _pendingInitialRequest = null;
         _connectionRequested = false;
+        _inQueue = false;
+        _queueStatus = "";
         _lastError = detail;
         _status = "Browser connection failed.";
     }
@@ -563,6 +582,8 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         _busy = false;
         if (!HasBeenInMatch)
             _connectionRequested = false;
+        _inQueue = false;
+        _queueStatus = "";
         _status = string.IsNullOrEmpty(detail)
             ? "Server closed the connection."
             : "Connection closed: " + detail;
