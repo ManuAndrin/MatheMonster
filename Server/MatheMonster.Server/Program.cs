@@ -13,6 +13,7 @@ app.UseWebSockets();
 
 var matches = new ConcurrentDictionary<string, MatchSession>();
 var queueTwo = new List<QueueEntry>();
+var queueThree = new List<QueueEntry>();
 var queueFour = new List<QueueEntry>();
 var queueLock = new object();
 var jsonOptions = new JsonSerializerOptions
@@ -98,6 +99,25 @@ app.Map("/ws", async context =>
                     }
                     break;
 
+                case GameProtocol.ListLobbies:
+                    if (connection.Session != null || connection.QueueEntry != null)
+                    {
+                        await SendErrorAsync(socket, "Leave the current match or queue before browsing custom games.", jsonOptions, context.RequestAborted);
+                        break;
+                    }
+                    var openLobbies = new List<LobbySummary>();
+                    foreach (MatchSession lobby in matches.Values)
+                    {
+                        LobbySummary? summary = await lobby.GetLobbyListingAsync();
+                        if (summary != null) openLobbies.Add(summary);
+                    }
+                    await SendDirectAsync(socket, new ServerMessage
+                    {
+                        type = GameProtocol.LobbyList,
+                        customLobbies = openLobbies.OrderBy(lobby => lobby.hostName).ToArray()
+                    }, context.RequestAborted);
+                    break;
+
                 case GameProtocol.CreateMatch:
                     if (connection.Session != null || connection.QueueEntry != null)
                     {
@@ -156,11 +176,11 @@ app.Map("/ws", async context =>
                         await SendErrorAsync(socket, "This connection already belongs to a match or queue.", jsonOptions, context.RequestAborted);
                         break;
                     }
-                    await JoinQuickPlayQueueAsync(connection, message, queueTwo, queueFour, queueLock, matches);
+                    await JoinQuickPlayQueueAsync(connection, message, queueTwo, queueThree, queueFour, queueLock, matches);
                     break;
 
                 case GameProtocol.LeaveQueue:
-                    await LeaveQuickPlayQueueAsync(connection, queueTwo, queueFour, queueLock);
+                    await LeaveQuickPlayQueueAsync(connection, queueTwo, queueThree, queueFour, queueLock);
                     break;
 
                 default:
@@ -220,20 +240,22 @@ static async Task JoinQuickPlayQueueAsync(
     PlayerConnectionContext connection,
     ClientMessage request,
     List<QueueEntry> queueTwo,
+    List<QueueEntry> queueThree,
     List<QueueEntry> queueFour,
     object queueLock,
     ConcurrentDictionary<string, MatchSession> matches)
 {
     int capacity = request.queueKind == GameProtocol.QuickPlayTwo ? 2 :
+                   request.queueKind == GameProtocol.QuickPlayThree ? 3 :
                    request.queueKind == GameProtocol.QuickPlayFour ? 4 : 0;
     if (capacity == 0)
     {
-        await SendErrorAsync(connection.Socket, "Choose a 2-player or 4-player Quick Play queue.", JsonOptions(), CancellationToken.None);
+        await SendErrorAsync(connection.Socket, "Choose a 2, 3, or 4-player Quick Play queue.", JsonOptions(), CancellationToken.None);
         return;
     }
 
     var entry = new QueueEntry(connection, request, capacity);
-    List<QueueEntry> queue = capacity == 2 ? queueTwo : queueFour;
+    List<QueueEntry> queue = capacity == 2 ? queueTwo : capacity == 3 ? queueThree : queueFour;
     List<QueueEntry>? group = null;
 
     lock (queueLock)
@@ -286,7 +308,7 @@ static async Task JoinQuickPlayQueueAsync(
         {
             foreach (var item in activeGroup)
                 await SendQueueStateAsync(item.Connection.Socket,
-                    item.Capacity == 2 ? GameProtocol.QuickPlayTwo : GameProtocol.QuickPlayFour,
+                    item.Capacity == 2 ? GameProtocol.QuickPlayTwo : item.Capacity == 3 ? GameProtocol.QuickPlayThree : GameProtocol.QuickPlayFour,
                     "searching", "Searching for " + capacity + " players.", capacity);
             return;
         }
@@ -349,6 +371,7 @@ static async Task JoinQuickPlayQueueAsync(
 static async Task LeaveQuickPlayQueueAsync(
     PlayerConnectionContext connection,
     List<QueueEntry> queueTwo,
+    List<QueueEntry> queueThree,
     List<QueueEntry> queueFour,
     object queueLock)
 {
@@ -358,7 +381,7 @@ static async Task LeaveQuickPlayQueueAsync(
     bool removed;
     lock (queueLock)
     {
-        List<QueueEntry> queue = entry.Capacity == 2 ? queueTwo : queueFour;
+        List<QueueEntry> queue = entry.Capacity == 2 ? queueTwo : entry.Capacity == 3 ? queueThree : queueFour;
         removed = queue.Remove(entry);
         if (ReferenceEquals(connection.QueueEntry, entry))
             connection.QueueEntry = null;
@@ -366,7 +389,7 @@ static async Task LeaveQuickPlayQueueAsync(
 
     if (removed && connection.Socket.State == WebSocketState.Open)
         await SendQueueStateAsync(connection.Socket,
-            entry.Capacity == 2 ? GameProtocol.QuickPlayTwo : GameProtocol.QuickPlayFour,
+            entry.Capacity == 2 ? GameProtocol.QuickPlayTwo : entry.Capacity == 3 ? GameProtocol.QuickPlayThree : GameProtocol.QuickPlayFour,
             "cancelled", "You left the Quick Play queue.", entry.Capacity);
 }
 
