@@ -61,7 +61,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private bool[] _lobbyReady = Array.Empty<bool>();
     private bool[] _lobbyConnected = Array.Empty<bool>();
     private int _lobbyCapacity = 2;
-    private string _status = "Not connected";
+    private string _status = "";
     private string _lastError = "";
     private long _revision = -1;
     private long _privateRevision = -1;
@@ -211,12 +211,16 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         GUILayout.BeginArea(new Rect(panel.x + 34f, panel.y + 24f, panel.width - 68f, panel.height - 48f));
         GUILayout.Label("MATHEMONSTER  /  MULTIPLAYER", CenteredLabelStyle(30));
         GUILayout.Space(20f);
-        GUILayout.Label("PLAYER NAME");
-        _playerName = GUILayout.TextField(_playerName, 24);
+        if (!_inLobby && !_inQueue)
+        {
+            GUILayout.Label("PLAYER NAME");
+            _playerName = GUILayout.TextField(_playerName, 24);
+        }
         GUILayout.Space(20f);
         if (_inLobby) DrawLobbyScreen();
         else if (_inQueue)
         {
+            GUILayout.Label("PLAYER: " + _playerName, CenteredLabelStyle(16));
             GUILayout.Label("QUICK PLAY", CenteredLabelStyle(26));
             GUILayout.Space(22f);
             GUILayout.Label(_queueStatus, CenteredLabelStyle(20));
