@@ -681,6 +681,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
                         result = await _socket.ReceiveAsync(new ArraySegment<byte>(buffer), token);
                         if (result.MessageType == WebSocketMessageType.Close)
                         {
+                            MarkResumeDisconnected();
                             if (!HasBeenInMatch) _connectionRequested = false;
                             _inQueue = false;
                             _queueStatus = "";
@@ -707,6 +708,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         }
         catch (Exception exception)
         {
+            MarkResumeDisconnected();
             if (!HasBeenInMatch) _connectionRequested = false;
             _inQueue = false;
             _queueStatus = "";
@@ -785,6 +787,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     [UnityEngine.Scripting.Preserve]
     public void OnBrowserWebSocketClose(string detail)
     {
+        MarkResumeDisconnected();
         _browserSocketOpen = false;
         _busy = false;
         if (!HasBeenInMatch)
@@ -1111,6 +1114,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         MMWebSocketSaveResumeToken(gameObject.name, token);
 #else
         PlayerPrefs.SetString("MatheMonster.ResumeToken", token);
+        PlayerPrefs.DeleteKey("MatheMonster.ResumeDisconnectedAt");
         PlayerPrefs.Save();
 #endif
     }
@@ -1121,8 +1125,92 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         MMWebSocketSaveResumeToken(gameObject.name, "");
 #else
         PlayerPrefs.DeleteKey("MatheMonster.ResumeToken");
+        PlayerPrefs.DeleteKey("MatheMonster.ResumeDisconnectedAt");
         PlayerPrefs.Save();
 #endif
+    }
+
+    /// <summary>
+    /// True while a saved reconnect token is still inside the server's
+    /// 90-second disconnected-player grace period.
+    /// </summary>
+    public static bool HasSavedResumeToken()
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        return MMWebSocketHasResumeToken() != 0;
+#else
+        string token = PlayerPrefs.GetString("MatheMonster.ResumeToken", "");
+        if (string.IsNullOrEmpty(token)) return false;
+
+        string disconnectedText = PlayerPrefs.GetString("MatheMonster.ResumeDisconnectedAt", "");
+        if (long.TryParse(disconnectedText, out long disconnectedAt) &&
+            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - disconnectedAt >= 90000)
+        {
+            PlayerPrefs.DeleteKey("MatheMonster.ResumeToken");
+            PlayerPrefs.DeleteKey("MatheMonster.ResumeDisconnectedAt");
+            PlayerPrefs.Save();
+            return false;
+        }
+        return true;
+#endif
+    }
+
+    private static void MarkResumeDisconnected()
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        MMWebSocketMarkResumeDisconnected();
+#else
+        if (!string.IsNullOrEmpty(PlayerPrefs.GetString("MatheMonster.ResumeToken", "")))
+        {
+            PlayerPrefs.SetString("MatheMonster.ResumeDisconnectedAt",
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString());
+            PlayerPrefs.Save();
+        }
+#endif
+    }
+
+    public async Task DisconnectForMainMenuAsync()
+    {
+        // Do not send LeaveMatch: closing the socket starts the server's
+        // 90-second reconnect grace period instead of deleting the player.
+        if (_inQueue)
+        {
+            try
+            {
+                await SendMessageAsync(new ClientMessage { type = GameProtocol.LeaveQueue },
+#if UNITY_WEBGL && !UNITY_EDITOR
+                    default
+#else
+                    _cancellation != null ? _cancellation.Token : CancellationToken.None
+#endif
+                );
+            }
+            catch { }
+        }
+
+        MarkResumeDisconnected();
+        await DisposeSocketAsync();
+        _matchId = "";
+        _playerId = "";
+        _activePlayerId = "";
+        _inLobby = false;
+        _inQueue = false;
+        _queueStatus = "";
+        _isHost = false;
+        _isReady = false;
+        _lobbyPlayers = Array.Empty<string>();
+        _playerRacks = Array.Empty<PlayerRackSummary>();
+        _lobbyPlayerIds = Array.Empty<string>();
+        _lobbyHostPlayerId = "";
+        _lobbyReady = Array.Empty<bool>();
+        _lobbyConnected = Array.Empty<bool>();
+        _revision = -1;
+        _privateRevision = -1;
+        _commandPending = false;
+        _connectionRequested = false;
+        SetBagCount(BagKind.Regular, -1);
+        SetBagCount(BagKind.Monster, -1);
+        _status = "Disconnected. Reconnect is available for 90 seconds.";
     }
 
     public async void Disconnect()
