@@ -46,6 +46,12 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private string _matchId = "";
     private string _playerId = "";
     private string _activePlayerId = "";
+    private bool _inLobby;
+    private bool _isHost;
+    private bool _isReady;
+    private string[] _lobbyPlayers = Array.Empty<string>();
+    private bool[] _lobbyReady = Array.Empty<bool>();
+    private int _lobbyCapacity = 2;
     private string _status = "Not connected";
     private string _lastError = "";
     private long _revision = -1;
@@ -145,11 +151,39 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             if (GUILayout.Button("Copy", GUILayout.Width(60f)))
                 CopyMatchId();
             GUILayout.EndHorizontal();
-            GUILayout.Label("Player ID: " + _playerId);
-            GUILayout.Label("Revision: " + _revision + " / private " + _privateRevision);
-            GUILayout.Label(IsMyTurn ? "It is your turn." : "Waiting for the other player.");
-            if (IsMyTurn && GUILayout.Button("End Turn"))
-                EndTurn();
+            if (_inLobby)
+            {
+                GUILayout.Label("Waiting room");
+                GUILayout.Label("Players: " + _lobbyPlayers.Length + " / " + _lobbyCapacity);
+                for (int i = 0; i < _lobbyPlayers.Length; i++)
+                {
+                    bool ready = i < _lobbyReady.Length && _lobbyReady[i];
+                    string role = _lobbyPlayers[i] + (i == 0 ? " (host)" : "");
+                    GUILayout.Label(role + (ready ? " — Ready" : " — Not ready"));
+                }
+
+                if (GUILayout.Button(_isReady ? "Set Not Ready" : "Ready"))
+                    SetReady(!_isReady);
+
+                bool everyoneReady = _lobbyPlayers.Length >= 2 &&
+                                     _lobbyReady.Length == _lobbyPlayers.Length &&
+                                     Array.TrueForAll(_lobbyReady, ready => ready);
+                GUI.enabled = _isHost && everyoneReady;
+                if (GUILayout.Button("Start Match"))
+                    StartMatch();
+                GUI.enabled = true;
+                GUILayout.Label(_isHost
+                    ? "You are the host."
+                    : "Waiting for the host to start.");
+            }
+            else
+            {
+                GUILayout.Label("Player ID: " + _playerId);
+                GUILayout.Label("Revision: " + _revision + " / private " + _privateRevision);
+                GUILayout.Label(IsMyTurn ? "It is your turn." : "Waiting for the other player.");
+                if (IsMyTurn && GUILayout.Button("End Turn"))
+                    EndTurn();
+            }
             if (GUILayout.Button("Disconnect"))
                 Disconnect();
         }
@@ -477,7 +511,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         if (message.type == GameProtocol.Error)
         {
             _commandPending = false;
-            if (!HasBeenInMatch)
+            if (string.IsNullOrEmpty(_matchId))
             {
                 _connectionRequested = false;
                 _ = DisposeSocketAsync();
@@ -487,8 +521,31 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             return;
         }
 
+        if (message.type == GameProtocol.LobbyState)
+        {
+            _matchId = message.matchId;
+            _playerId = message.playerId;
+            _isHost = message.isHost;
+            _isReady = message.isReady;
+            _lobbyCapacity = message.maxPlayers;
+            _lobbyPlayers = message.players ?? Array.Empty<string>();
+            _lobbyReady = message.playerReady ?? Array.Empty<bool>();
+            _inLobby = true;
+            _connectionRequested = false;
+            _status = "Waiting in private lobby.";
+            return;
+        }
+
+        if (message.type == GameProtocol.MatchStarted)
+        {
+            _inLobby = false;
+            _status = "Match starting...";
+            return;
+        }
+
         if (message.type != GameProtocol.State) return;
 
+        _inLobby = false;
         _commandPending = false;
         bool isFirstMatchState = !HasBeenInMatch;
         HasBeenInMatch = true;
@@ -530,6 +587,45 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             _lastError = "Could not apply server state: " + exception.Message;
             _status = "State synchronization failed.";
             Debug.LogException(exception);
+        }
+    }
+
+    public void SetReady(bool ready)
+    {
+        if (!_inLobby || !IsConnected) return;
+        _isReady = ready;
+        SendLobbyCommand(new ClientMessage
+        {
+            type = GameProtocol.SetReady,
+            matchId = _matchId,
+            ready = ready
+        });
+    }
+
+    public void StartMatch()
+    {
+        if (!_inLobby || !_isHost || !IsConnected) return;
+        SendLobbyCommand(new ClientMessage
+        {
+            type = GameProtocol.StartMatch,
+            matchId = _matchId
+        });
+    }
+
+    private async void SendLobbyCommand(ClientMessage command)
+    {
+        try
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            await SendMessageAsync(command, default);
+#else
+            await SendMessageAsync(command, _cancellation.Token);
+#endif
+        }
+        catch (Exception exception)
+        {
+            _lastError = exception.Message;
+            _status = "Could not send lobby command.";
         }
     }
 
@@ -678,6 +774,11 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         _matchId = "";
         _playerId = "";
         _activePlayerId = "";
+        _inLobby = false;
+        _isHost = false;
+        _isReady = false;
+        _lobbyPlayers = Array.Empty<string>();
+        _lobbyReady = Array.Empty<bool>();
         _revision = -1;
         _privateRevision = -1;
         _commandPending = false;
