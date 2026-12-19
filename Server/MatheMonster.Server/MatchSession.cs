@@ -530,6 +530,20 @@ public sealed class MatchSession
             regularBagRemaining = _state.bag?.GetRemainingCount(GameBagKind.Regular) ?? 0,
             monsterBagRemaining = _state.bag?.GetRemainingCount(GameBagKind.Monster) ?? 0,
             players = _players.Values.Select(p => p.Name).ToArray(),
+            playerRacks = _playerOrder.Select(id =>
+            {
+                _state.TryGetPlayer(id, out GamePlayerState rackOwner);
+                _players.TryGetValue(id, out PlayerConnection? rackConnection);
+                RackTileState[] rack = rackOwner?.rack ?? Array.Empty<RackTileState>();
+                return new PlayerRackSummary
+                {
+                    playerId = id,
+                    playerName = rackConnection?.Name ?? "Player",
+                    monsterBallCount = rack.Count(tile => tile != null && (tile.isMonster || tile.isMultiBall)),
+                    bagBallCount = rack.Count(tile => tile != null && tile.isBagBall && !tile.isMonster && !tile.isMultiBall),
+                    regularBallCount = rack.Count(tile => tile != null && !tile.isBagBall && !tile.isMonster && !tile.isMultiBall)
+                };
+            }).ToArray(),
             playerConnected = _playerOrder.Select(id => _players.TryGetValue(id, out var p) && p.IsConnected).ToArray(),
             sharedBoard = sharedBoard,
             privatePlayerState = ownState.Clone(),
