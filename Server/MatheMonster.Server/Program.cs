@@ -226,17 +226,35 @@ static async Task JoinQuickPlayQueueAsync(
                 if (!queue.Contains(item))
                     queue.Add(item);
             }
-        }
-        foreach (var item in activeGroup)
-            await SendQueueStateAsync(item.Connection.Socket,
-                item.Capacity == 2 ? GameProtocol.QuickPlayTwo : GameProtocol.QuickPlayFour,
-                "searching", "Searching for " + capacity + " players.", capacity);
-        return;
-    }
 
-    group = activeGroup;
-    foreach (var item in group)
-        item.Connection.QueueEntry = null;
+            if (queue.Count >= capacity)
+            {
+                group = queue.Take(capacity).ToList();
+                queue.RemoveRange(0, capacity);
+                foreach (var item in group)
+                    item.Connection.QueueEntry = null;
+            }
+            else
+            {
+                group = null;
+            }
+        }
+
+        if (group == null)
+        {
+            foreach (var item in activeGroup)
+                await SendQueueStateAsync(item.Connection.Socket,
+                    item.Capacity == 2 ? GameProtocol.QuickPlayTwo : GameProtocol.QuickPlayFour,
+                    "searching", "Searching for " + capacity + " players.", capacity);
+            return;
+        }
+    }
+    else
+    {
+        group = activeGroup;
+        foreach (var item in group)
+            item.Connection.QueueEntry = null;
+    }
 
     var first = group[0].Request;
     string matchId = Guid.NewGuid().ToString("N");
