@@ -90,9 +90,10 @@ app.Map("/ws", async context =>
                         createdSession = new MatchSession(
                             Guid.NewGuid().ToString("N"),
                             message.initialSharedBoard,
-                            message.initialBag);
+                            message.initialBag,
+                            message.maxPlayers);
                     }
-                    catch (ArgumentException ex)
+                    catch (Exception ex) when (ex is ArgumentException || ex is ArgumentOutOfRangeException)
                     {
                         await SendErrorAsync(socket, ex.Message, jsonOptions, context.RequestAborted);
                         break;
