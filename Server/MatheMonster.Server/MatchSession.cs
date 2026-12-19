@@ -27,7 +27,7 @@ public sealed class MatchSession
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<string, PlayerConnection> _players = new();
     private readonly List<string> _playerOrder = new();
-    private readonly int _maxPlayers;
+    private int _maxPlayers;
     private readonly bool _requireLobby;
     private readonly HashSet<string> _readyPlayers = new();
     private string _hostPlayerId = "";
@@ -38,6 +38,7 @@ public sealed class MatchSession
     public string MatchId { get; }
     public int MaxPlayers => _maxPlayers;
     public bool IsStarted => _started;
+    public bool IsCustomLobby => _requireLobby && !_started;
 
     public MatchSession(
         string matchId,
@@ -180,15 +181,26 @@ public sealed class MatchSession
                     await SendErrorToPlayerAsync(playerId, "At least two players are required to start.");
                     return;
                 }
-                if (_readyPlayers.Count != _players.Count)
-                {
-                    await SendErrorToPlayerAsync(playerId, "Everyone must be ready before the host can start.");
-                    return;
-                }
-
                 _started = true;
                 await BroadcastMatchStartedAsync();
                 await BroadcastStateAsync();
+                return;
+            }
+
+            if (command.type == GameProtocol.SetLobbyCapacity)
+            {
+                if (!_requireLobby || _started || playerId != _hostPlayerId)
+                {
+                    await SendErrorToPlayerAsync(playerId, "Only the host can change the capacity of an open lobby.");
+                    return;
+                }
+                if (command.maxPlayers < 2 || command.maxPlayers > 4 || command.maxPlayers < _players.Count)
+                {
+                    await SendErrorToPlayerAsync(playerId, "Lobby capacity must be 2–4 and cannot be lower than the current player count.");
+                    return;
+                }
+                _maxPlayers = command.maxPlayers;
+                await BroadcastLobbyStateAsync();
                 return;
             }
 
@@ -347,6 +359,26 @@ public sealed class MatchSession
                 utcNow - pair.Value.DisconnectedAtUtc.Value >= TimeSpan.FromSeconds(90))
                 .Select(pair => pair.Key).ToArray();
             foreach (string id in expired) await RemovePlayerCoreAsync(id);
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task<LobbySummary?> GetLobbyListingAsync()
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            if (!_requireLobby || _started || _players.Count >= _maxPlayers || _players.Count == 0)
+                return null;
+            string hostName = _players.TryGetValue(_hostPlayerId, out var host) ? host.Name : "Unknown host";
+            return new LobbySummary
+            {
+                matchId = MatchId,
+                hostName = hostName,
+                players = _playerOrder.Select(id => _players.TryGetValue(id, out var player) ? player.Name : "Player").ToArray(),
+                currentPlayers = _players.Count,
+                maxPlayers = _maxPlayers
+            };
         }
         finally { _gate.Release(); }
     }
