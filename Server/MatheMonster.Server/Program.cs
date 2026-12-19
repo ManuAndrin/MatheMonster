@@ -100,6 +100,7 @@ app.Map("/ws", async context =>
                     break;
 
                 case GameProtocol.ListLobbies:
+                {
                     if (connection.Session != null || connection.QueueEntry != null)
                     {
                         await SendErrorAsync(socket, "Leave the current match or queue before browsing custom games.", jsonOptions, context.RequestAborted);
@@ -117,6 +118,7 @@ app.Map("/ws", async context =>
                         customLobbies = openLobbies.OrderBy(lobby => lobby.hostName).ToArray()
                     }, context.RequestAborted);
                     break;
+                }
 
                 case GameProtocol.CreateMatch:
                     if (connection.Session != null || connection.QueueEntry != null)
@@ -208,7 +210,7 @@ app.Map("/ws", async context =>
     }
     finally
     {
-        await LeaveQuickPlayQueueAsync(connection, queueTwo, queueFour, queueLock);
+        await LeaveQuickPlayQueueAsync(connection, queueTwo, queueThree, queueFour, queueLock);
         if (connection.Session != null)
             await connection.Session.DisconnectAsync(connection.PlayerId, socket);
     }
@@ -356,7 +358,7 @@ static async Task JoinQuickPlayQueueAsync(
         {
             item.Connection.Session = session;
             await SendQueueStateAsync(item.Connection.Socket,
-                item.Capacity == 2 ? GameProtocol.QuickPlayTwo : GameProtocol.QuickPlayFour,
+                item.Capacity == 2 ? GameProtocol.QuickPlayTwo : item.Capacity == 3 ? GameProtocol.QuickPlayThree : GameProtocol.QuickPlayFour,
                 "matched", "Match found. Joining game...", capacity);
         }
         else
