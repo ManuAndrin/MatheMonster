@@ -44,7 +44,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private ClientMessage _pendingInitialRequest;
 #endif
     private string _serverUrl = "ws://127.0.0.1:5080/ws";
-    private string _playerName = "Player";
+    private string _playerName = "";
     private string _joinMatchId = "";
     private int _maxPlayers = 2;
     private string _matchId = "";
