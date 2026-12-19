@@ -176,8 +176,13 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
     private void Update()
     {
-        if (_multiplayerMenuActive && _context != null && _context.CommonUIRoot != null)
-            ApplyCanvasVisibility(_context.CommonUIRoot.transform, false);
+        if (_multiplayerMenuActive && _context != null)
+        {
+            if (_context.PlayLayerCanvasRoot != null)
+                ApplyCanvasVisibility(_context.PlayLayerCanvasRoot.transform, false);
+            if (_context.CommonUIRoot != null)
+                ApplyCanvasVisibility(_context.CommonUIRoot.transform, false);
+        }
 
         if (_showCustomGames && !_busy && !_connectionRequested && !IsConnected &&
             Time.realtimeSinceStartup >= _nextLobbyRefreshAt)
