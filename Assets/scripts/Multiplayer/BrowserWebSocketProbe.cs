@@ -107,7 +107,8 @@ public sealed class BrowserWebSocketProbe : MonoBehaviour
         // This intentionally asks for no match action. The server should reply
         // with its normal "Create or join a match first" protocol error.
         MMWebSocketSend(gameObject.name,
-            "{\"protocolVersion\":2,\"type\":\"browser-transport-probe\"}");
+            "{\"protocolVersion\":" + MatheMonster.Multiplayer.GameProtocol.CurrentVersion +
+            ",\"type\":\"browser-transport-probe\"}");
 #endif
     }
 
@@ -120,6 +121,7 @@ public sealed class BrowserWebSocketProbe : MonoBehaviour
     public void OnBrowserWebSocketError(string detail)
     {
         _connecting = false;
+        _connected = false;
         _status = "Browser WebSocket error: " + detail;
     }
 
