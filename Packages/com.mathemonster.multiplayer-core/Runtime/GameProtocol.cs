@@ -77,6 +77,8 @@ namespace MatheMonster.Multiplayer
         public int regularBagRemaining;
         public int monsterBagRemaining;
         public string[] players = new string[0];
+        // Public rack metadata only: never include opponents' tile contents or IDs.
+        public PlayerRackSummary[] playerRacks = new PlayerRackSummary[0];
         public BallState[] balls = new BallState[0];
         public MatheMonster.GameCore.GameBoardState sharedBoard = new MatheMonster.GameCore.GameBoardState();
         public MatheMonster.GameCore.GamePlayerState privatePlayerState = new MatheMonster.GameCore.GamePlayerState();
@@ -93,6 +95,16 @@ namespace MatheMonster.Multiplayer
     }
 
     [System.Serializable]
+    public sealed class PlayerRackSummary
+    {
+        public string playerId = "";
+        public string playerName = "";
+        public int monsterBallCount;
+        public int bagBallCount;
+        public int regularBallCount;
+    }
+
+    [System.Serializable]
     public sealed class BallState
     {
         public string id = "";
@@ -104,9 +116,9 @@ namespace MatheMonster.Multiplayer
     public static class GameProtocol
     {
         /// <summary>
-        /// Private rack/mini-board organization is allowed outside the active
-        /// player's turn. Any command that reads from or writes to the shared
-        /// main board remains turn-gated.
+        /// Private rack/mini-board organization, bag draws, and returns to bags
+        /// are allowed outside the active player's turn. Main-board edits remain
+        /// turn-gated except returning a ball to a bag.
         /// </summary>
         public static bool IsPrivateTurnAction(ClientMessage command)
         {
@@ -114,6 +126,8 @@ namespace MatheMonster.Multiplayer
 
             switch (command.type)
             {
+                case DrawFromBag:
+                case ReturnBallToBag:
                 case ReorderRack:
                     return true;
 
