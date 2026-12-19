@@ -57,6 +57,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private bool _isReady;
     private string[] _lobbyPlayers = Array.Empty<string>();
     private bool[] _lobbyReady = Array.Empty<bool>();
+    private bool[] _lobbyConnected = Array.Empty<bool>();
     private int _lobbyCapacity = 2;
     private string _status = "Not connected";
     private string _lastError = "";
@@ -171,8 +172,9 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
                 for (int i = 0; i < _lobbyPlayers.Length; i++)
                 {
                     bool ready = i < _lobbyReady.Length && _lobbyReady[i];
-                    string role = _lobbyPlayers[i] + (i == 0 ? " (host)" : "");
-                    GUILayout.Label(role + (ready ? " — Ready" : " — Not ready"));
+                    bool connected = i >= _lobbyConnected.Length || _lobbyConnected[i];
+                    string role = _lobbyPlayers[i] + (i < _lobbyPlayers.Length && i < _lobbyReady.Length && _lobbyReady.Length > 0 && _isHost && i == 0 ? " (host)" : "");
+                    GUILayout.Label(role + (connected ? (ready ? " — Ready" : " — Not ready") : " — Disconnected (90s to reconnect)"));
                 }
 
                 if (GUILayout.Button(_isReady ? "Set Not Ready" : "Ready"))
@@ -654,6 +656,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             _lobbyCapacity = message.maxPlayers;
             _lobbyPlayers = message.players ?? Array.Empty<string>();
             _lobbyReady = message.playerReady ?? Array.Empty<bool>();
+            _lobbyConnected = message.playerConnected ?? Array.Empty<bool>();
             _inLobby = true;
             _connectionRequested = false;
             _status = "Waiting in private lobby.";
@@ -948,6 +951,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         _isReady = false;
         _lobbyPlayers = Array.Empty<string>();
         _lobbyReady = Array.Empty<bool>();
+        _lobbyConnected = Array.Empty<bool>();
         _revision = -1;
         _privateRevision = -1;
         _commandPending = false;
