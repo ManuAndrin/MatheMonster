@@ -130,7 +130,8 @@ public class MainMenuUI : MonoBehaviour
             if (GUI.Button(r, text, _topButtonStyle))
             {
                 if (text == "Quit") QuitGame();
-                else                _screen = target;
+                else if (target == MenuScreen.Multiplayer) StartGame(multiplayer: true);
+                else _screen = target;
             }
 
             if (isActive) GUI.backgroundColor = Color.white;
