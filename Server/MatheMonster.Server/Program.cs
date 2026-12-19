@@ -87,11 +87,13 @@ app.Map("/ws", async context =>
                     MatchSession createdSession;
                     try
                     {
+                        string inviteCode = CreateInviteCode(matches, matchesLock);
                         createdSession = new MatchSession(
-                            Guid.NewGuid().ToString("N"),
+                            inviteCode,
                             message.initialSharedBoard,
                             message.initialBag,
-                            message.maxPlayers);
+                            message.maxPlayers,
+                            requireLobby: true);
                     }
                     catch (ArgumentException ex)
                     {
@@ -136,9 +138,15 @@ app.Map("/ws", async context =>
 
                 default:
                     if (session == null)
+                    {
                         await SendErrorAsync(socket, "Create or join a match first.", jsonOptions, context.RequestAborted);
+                    }
                     else
+                    {
                         await session.HandleCommandAsync(playerId, message);
+                        if (message.type == GameProtocol.LeaveMatch)
+                            session = null;
+                    }
                     break;
             }
         }
@@ -159,6 +167,25 @@ app.Map("/ws", async context =>
 });
 
 app.Run();
+
+static string CreateInviteCode(Dictionary<string, MatchSession> matches, object matchesLock)
+{
+    const string alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    lock (matchesLock)
+    {
+        for (int attempt = 0; attempt < 100; attempt++)
+        {
+            var chars = new char[6];
+            for (int i = 0; i < chars.Length; i++)
+                chars[i] = alphabet[System.Security.Cryptography.RandomNumberGenerator.GetInt32(alphabet.Length);
+            string code = new(chars);
+            if (!matches.ContainsKey(code))
+                return code;
+        }
+    }
+
+    throw new InvalidOperationException("Could not allocate a unique match invitation code.");
+}
 
 static async Task<string?> ReceiveTextAsync(WebSocket socket, CancellationToken cancellationToken)
 {
