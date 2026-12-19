@@ -273,24 +273,85 @@ public sealed class MatchSession
         }
     }
 
-    public async Task DisconnectAsync(string playerId)
+    public async Task<string?> ResumeAsync(string resumeToken, WebSocket socket)
+    {
+        if (string.IsNullOrWhiteSpace(resumeToken)) return null;
+        string suppliedHash = HashResumeToken(resumeToken);
+        await _gate.WaitAsync();
+        try
+        {
+            foreach (var pair in _players)
+            {
+                PlayerConnection player = pair.Value;
+                if (!player.DisconnectedAtUtc.HasValue ||
+                    DateTime.UtcNow - player.DisconnectedAtUtc.Value >= TimeSpan.FromSeconds(90))
+                    continue;
+                byte[] expected = Convert.FromHexString(player.ResumeTokenHash);
+                byte[] supplied = Convert.FromHexString(suppliedHash);
+                if (!CryptographicOperations.FixedTimeEquals(expected, supplied)) continue;
+                player.Socket = socket;
+                player.DisconnectedAtUtc = null;
+                if (_requireLobby && !_started) await SendLobbyStateToPlayerAsync(pair.Key, player);
+                else await SendStateToPlayerAsync(pair.Key, player);
+                if (_requireLobby && !_started) await BroadcastLobbyStateAsync();
+                else await BroadcastStateAsync();
+                return pair.Key;
+            }
+            return null;
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task DisconnectAsync(string playerId, WebSocket socket)
     {
         await _gate.WaitAsync();
         try
         {
-            // Until reconnect tokens are added, a disconnected lobby member is
-            // removed so the host is not blocked waiting for a departed player.
-            if (_players.TryGetValue(playerId, out var player))
-            {
-                player.Socket.Abort();
-                await RemovePlayerCoreAsync(playerId);
-            }
+            if (!_players.TryGetValue(playerId, out var player) ||
+                !ReferenceEquals(player.Socket, socket) || player.DisconnectedAtUtc.HasValue)
+                return;
+            player.DisconnectedAtUtc = DateTime.UtcNow;
+            if (_hostPlayerId == playerId)
+                _hostPlayerId = _playerOrder.FirstOrDefault(id =>
+                    _players.TryGetValue(id, out var candidate) && candidate.IsConnected) ?? "";
+            if (_state.activePlayerId == playerId) AdvancePastDisconnectedPlayer(playerId);
+            if (_requireLobby && !_started) await BroadcastLobbyStateAsync();
+            else { _state.revision++; await BroadcastStateAsync(); }
         }
-        finally
-        {
-            _gate.Release();
-        }
+        finally { _gate.Release(); }
     }
+
+    public async Task ExpireDisconnectedPlayersAsync(DateTime utcNow)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            string[] expired = _players.Where(pair =>
+                pair.Value.DisconnectedAtUtc.HasValue &&
+                utcNow - pair.Value.DisconnectedAtUtc.Value >= TimeSpan.FromSeconds(90))
+                .Select(pair => pair.Key).ToArray();
+            foreach (string id in expired) await RemovePlayerCoreAsync(id);
+        }
+        finally { _gate.Release(); }
+    }
+
+    public bool IsEmpty => _players.Count == 0;
+
+    private void AdvancePastDisconnectedPlayer(string disconnectedPlayerId)
+    {
+        int start = _playerOrder.IndexOf(disconnectedPlayerId);
+        for (int offset = 1; offset <= _playerOrder.Count; offset++)
+        {
+            if (_playerOrder.Count == 0) break;
+            string id = _playerOrder[(Math.Max(start, 0) + offset) % _playerOrder.Count];
+            if (_players.TryGetValue(id, out var candidate) && candidate.IsConnected)
+            { _state.activePlayerId = id; return; }
+        }
+        _state.activePlayerId = "";
+    }
+
+    private static string HashResumeToken(string token) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
     private async Task RemovePlayerAsync(string playerId)
     {
