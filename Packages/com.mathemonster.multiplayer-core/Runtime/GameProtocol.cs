@@ -14,6 +14,9 @@ namespace MatheMonster.Multiplayer
         public string playerName = "";
         // Requested player capacity for a newly created match (2-4).
         public int maxPlayers = 2;
+        public string resumeToken = "";
+        public string queueKind = "";
+        public bool ready;
         public string commandId = "";
         public long expectedRevision = -1;
         public long expectedPrivateRevision = -1;
@@ -60,6 +63,15 @@ namespace MatheMonster.Multiplayer
         public long privateRevision;
         public string activePlayerId = "";
         public string message = "";
+        public string hostPlayerId = "";
+        public string resumeToken = "";
+        public string lobbyStatus = "";
+        public string queueKind = "";
+        public int maxPlayers;
+        public bool isHost;
+        public bool isReady;
+        public string[] playerIds = new string[0];
+        public bool[] playerReady = new bool[0];
         public int regularBagRemaining;
         public int monsterBagRemaining;
         public string[] players = new string[0];
@@ -117,6 +129,15 @@ namespace MatheMonster.Multiplayer
 
         public const string CreateMatch = "create-match";
         public const string JoinMatch = "join-match";
+        public const string SetReady = "set-ready";
+        public const string StartMatch = "start-match";
+        public const string LeaveMatch = "leave-match";
+        public const string JoinQueue = "join-queue";
+        public const string LeaveQueue = "leave-queue";
+        public const string ResumeMatch = "resume-match";
+        public const string LobbyState = "lobby-state";
+        public const string QueueState = "queue-state";
+        public const string MatchStarted = "match-started";
 
         public const string DrawFromBag = "draw-from-bag";
         public const string ReorderRack = "reorder-rack";
