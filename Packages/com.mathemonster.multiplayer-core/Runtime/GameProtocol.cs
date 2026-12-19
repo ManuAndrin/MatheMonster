@@ -17,6 +17,7 @@ namespace MatheMonster.Multiplayer
         public string resumeToken = "";
         public string queueKind = "";
         public bool ready;
+        public string[] playerConnected = new string[0];
         public string commandId = "";
         public long expectedRevision = -1;
         public long expectedPrivateRevision = -1;
@@ -70,6 +71,7 @@ namespace MatheMonster.Multiplayer
         public int maxPlayers;
         public bool isHost;
         public bool isReady;
+        public LobbySummary[] customLobbies = new LobbySummary[0];
         public string[] playerIds = new string[0];
         public bool[] playerReady = new bool[0];
         public bool[] playerConnected = new bool[0];
@@ -79,6 +81,16 @@ namespace MatheMonster.Multiplayer
         public BallState[] balls = new BallState[0];
         public MatheMonster.GameCore.GameBoardState sharedBoard = new MatheMonster.GameCore.GameBoardState();
         public MatheMonster.GameCore.GamePlayerState privatePlayerState = new MatheMonster.GameCore.GamePlayerState();
+    }
+
+    [System.Serializable]
+    public sealed class LobbySummary
+    {
+        public string matchId = "";
+        public string hostName = "";
+        public string[] players = new string[0];
+        public int currentPlayers;
+        public int maxPlayers;
     }
 
     [System.Serializable]
@@ -136,10 +148,14 @@ namespace MatheMonster.Multiplayer
         public const string JoinQueue = "join-queue";
         public const string LeaveQueue = "leave-queue";
         public const string ResumeMatch = "resume-match";
+        public const string ListLobbies = "list-lobbies";
+        public const string LobbyList = "lobby-list";
+        public const string SetLobbyCapacity = "set-lobby-capacity";
         public const string LobbyState = "lobby-state";
         public const string QueueState = "queue-state";
         public const string MatchStarted = "match-started";
         public const string QuickPlayTwo = "2";
+        public const string QuickPlayThree = "3";
         public const string QuickPlayFour = "4";
 
         public const string DrawFromBag = "draw-from-bag";
