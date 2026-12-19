@@ -38,6 +38,8 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     [DllImport("__Internal")]
     private static extern int MMWebSocketHasResumeToken();
     [DllImport("__Internal")]
+    private static extern void MMWebSocketMarkResumeDisconnected();
+    [DllImport("__Internal")]
     private static extern void MMWebClipboardCopy(string gameObjectName, string text);
 
     private bool _browserSocketOpen;
