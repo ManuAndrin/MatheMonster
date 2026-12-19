@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -10,8 +11,10 @@ builder.WebHost.UseUrls("http://0.0.0.0:5080");
 var app = builder.Build();
 app.UseWebSockets();
 
-var matches = new Dictionary<string, MatchSession>();
-var matchesLock = new object();
+var matches = new ConcurrentDictionary<string, MatchSession>();
+var queueTwo = new List<QueueEntry>();
+var queueFour = new List<QueueEntry>();
+var queueLock = new object();
 var jsonOptions = new JsonSerializerOptions
 {
     PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -37,8 +40,7 @@ app.Map("/ws", async context =>
     }
 
     using var socket = await context.WebSockets.AcceptWebSocketAsync();
-    var playerId = Guid.NewGuid().ToString("N");
-    MatchSession? session = null;
+    var connection = new PlayerConnectionContext(Guid.NewGuid().ToString("N"), socket);
 
     try
     {
@@ -47,14 +49,11 @@ app.Map("/ws", async context =>
             var text = await ReceiveTextAsync(socket, context.RequestAborted);
             if (text == null)
             {
-                // Complete the WebSocket close handshake before disposing the connection.
                 if (socket.State == WebSocketState.CloseReceived)
-                {
                     await socket.CloseOutputAsync(
                         socket.CloseStatus ?? WebSocketCloseStatus.NormalClosure,
                         socket.CloseStatusDescription,
                         CancellationToken.None);
-                }
                 break;
             }
 
@@ -78,74 +77,80 @@ app.Map("/ws", async context =>
             switch (message.type)
             {
                 case GameProtocol.CreateMatch:
-                    if (session != null)
+                    if (connection.Session != null || connection.QueueEntry != null)
                     {
-                        await SendErrorAsync(socket, "This connection already belongs to a match.", jsonOptions, context.RequestAborted);
+                        await SendErrorAsync(socket, "This connection already belongs to a match or queue.", jsonOptions, context.RequestAborted);
                         break;
                     }
 
-                    MatchSession createdSession;
                     try
                     {
-                        string inviteCode = CreateInviteCode(matches, matchesLock);
-                        createdSession = new MatchSession(
+                        string inviteCode = CreateInviteCode(matches);
+                        var created = new MatchSession(
                             inviteCode,
                             message.initialSharedBoard,
                             message.initialBag,
                             message.maxPlayers,
                             requireLobby: true);
+                        if (!matches.TryAdd(inviteCode, created))
+                            throw new InvalidOperationException("Could not reserve the invitation code.");
+
+                        if (await created.JoinAsync(
+                                connection.PlayerId, message.playerName, socket,
+                                message.initialPrivatePlayerState))
+                            connection.Session = created;
+                        else
+                            matches.TryRemove(inviteCode, out _);
                     }
                     catch (ArgumentException ex)
                     {
                         await SendErrorAsync(socket, ex.Message, jsonOptions, context.RequestAborted);
-                        break;
-                    }
-
-                    lock (matchesLock) matches.Add(createdSession.MatchId, createdSession);
-                    if (await createdSession.JoinAsync(
-                            playerId, message.playerName, socket,
-                            message.initialPrivatePlayerState))
-                    {
-                        session = createdSession;
-                    }
-                    else
-                    {
-                        lock (matchesLock) matches.Remove(createdSession.MatchId);
                     }
                     break;
 
                 case GameProtocol.JoinMatch:
-                    if (session != null)
+                    if (connection.Session != null || connection.QueueEntry != null)
                     {
-                        await SendErrorAsync(socket, "This connection already belongs to a match.", jsonOptions, context.RequestAborted);
+                        await SendErrorAsync(socket, "This connection already belongs to a match or queue.", jsonOptions, context.RequestAborted);
                         break;
                     }
 
-                    lock (matchesLock)
-                        matches.TryGetValue((message.matchId ?? "").Trim().ToUpperInvariant(), out session);
-
-                    if (session == null)
+                    string invite = (message.matchId ?? "").Trim().ToUpperInvariant();
+                    if (!matches.TryGetValue(invite, out var existing))
                     {
                         await SendErrorAsync(socket, "Match not found.", jsonOptions, context.RequestAborted);
                         break;
                     }
 
-                    if (!await session.JoinAsync(
-                            playerId, message.playerName, socket,
+                    if (await existing.JoinAsync(
+                            connection.PlayerId, message.playerName, socket,
                             message.initialPrivatePlayerState))
-                        session = null;
+                        connection.Session = existing;
+                    break;
+
+                case GameProtocol.JoinQueue:
+                    if (connection.Session != null || connection.QueueEntry != null)
+                    {
+                        await SendErrorAsync(socket, "This connection already belongs to a match or queue.", jsonOptions, context.RequestAborted);
+                        break;
+                    }
+                    await JoinQuickPlayQueueAsync(connection, message, queueTwo, queueFour, queueLock, matches);
+                    break;
+
+                case GameProtocol.LeaveQueue:
+                    await LeaveQuickPlayQueueAsync(connection, queueTwo, queueFour, queueLock);
                     break;
 
                 default:
-                    if (session == null)
+                    if (connection.Session == null)
                     {
                         await SendErrorAsync(socket, "Create or join a match first.", jsonOptions, context.RequestAborted);
                     }
                     else
                     {
-                        await session.HandleCommandAsync(playerId, message);
+                        await connection.Session.HandleCommandAsync(connection.PlayerId, message);
                         if (message.type == GameProtocol.LeaveMatch)
-                            session = null;
+                            connection.Session = null;
                     }
                     break;
             }
@@ -157,74 +162,225 @@ app.Map("/ws", async context =>
     }
     catch (WebSocketException)
     {
-        // The connection was interrupted. The session keeps its match state in memory.
+        // The connection was interrupted; cleanup below removes queue membership.
     }
     finally
     {
-        if (session != null)
-            await session.DisconnectAsync(playerId);
+        await LeaveQuickPlayQueueAsync(connection, queueTwo, queueFour, queueLock);
+        if (connection.Session != null)
+            await connection.Session.DisconnectAsync(connection.PlayerId);
     }
 });
 
 app.Run();
 
-static string CreateInviteCode(Dictionary<string, MatchSession> matches, object matchesLock)
+static async Task JoinQuickPlayQueueAsync(
+    PlayerConnectionContext connection,
+    ClientMessage request,
+    List<QueueEntry> queueTwo,
+    List<QueueEntry> queueFour,
+    object queueLock,
+    ConcurrentDictionary<string, MatchSession> matches)
 {
-    const string alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    lock (matchesLock)
+    int capacity = request.queueKind == GameProtocol.QuickPlayTwo ? 2 :
+                   request.queueKind == GameProtocol.QuickPlayFour ? 4 : 0;
+    if (capacity == 0)
     {
-        for (int attempt = 0; attempt < 100; attempt++)
+        await SendErrorAsync(connection.Socket, "Choose a 2-player or 4-player Quick Play queue.", JsonOptions(), CancellationToken.None);
+        return;
+    }
+
+    var entry = new QueueEntry(connection, request, capacity);
+    List<QueueEntry> queue = capacity == 2 ? queueTwo : queueFour;
+    List<QueueEntry>? group = null;
+
+    lock (queueLock)
+    {
+        queue.Add(entry);
+        connection.QueueEntry = entry;
+        if (queue.Count >= capacity)
         {
-            var chars = new char[6];
-            for (int i = 0; i < chars.Length; i++)
-                chars[i] = alphabet[System.Security.Cryptography.RandomNumberGenerator.GetInt32(alphabet.Length)];
-            string code = new(chars);
-            if (!matches.ContainsKey(code))
-                return code;
+            group = queue.Take(capacity).ToList();
+            queue.RemoveRange(0, capacity);
+            foreach (var item in group)
+                item.Connection.QueueEntry = null;
         }
     }
 
+    if (group == null)
+    {
+        await SendQueueStateAsync(connection.Socket, request.queueKind, "searching",
+            "Searching for " + capacity + " players.", capacity);
+        return;
+    }
+
+    var first = group[0].Request;
+    string matchId = Guid.NewGuid().ToString("N");
+    MatchSession session;
+    try
+    {
+        session = new MatchSession(
+            matchId,
+            first.initialSharedBoard,
+            first.initialBag,
+            capacity,
+            requireLobby: false);
+        matches.TryAdd(matchId, session);
+    }
+    catch (Exception ex)
+    {
+        foreach (var item in group)
+        {
+            await SendErrorAsync(item.Connection.Socket,
+                "Could not create Quick Play match: " + ex.Message,
+                JsonOptions(), CancellationToken.None);
+        }
+        return;
+    }
+
+    foreach (var item in group)
+    {
+        bool joined = await session.JoinAsync(
+            item.Connection.PlayerId,
+            item.Request.playerName,
+            item.Connection.Socket,
+            item.Request.initialPrivatePlayerState);
+
+        if (joined)
+        {
+            item.Connection.Session = session;
+            await SendQueueStateAsync(item.Connection.Socket,
+                item.Capacity == 2 ? GameProtocol.QuickPlayTwo : GameProtocol.QuickPlayFour,
+                "matched", "Match found. Joining game...", capacity);
+        }
+        else
+        {
+            await SendErrorAsync(item.Connection.Socket,
+                "Could not join the Quick Play match.",
+                JsonOptions(), CancellationToken.None);
+        }
+    }
+}
+
+static async Task LeaveQuickPlayQueueAsync(
+    PlayerConnectionContext connection,
+    List<QueueEntry> queueTwo,
+    List<QueueEntry> queueFour,
+    object queueLock)
+{
+    QueueEntry? entry = connection.QueueEntry;
+    if (entry == null) return;
+
+    bool removed;
+    lock (queueLock)
+    {
+        List<QueueEntry> queue = entry.Capacity == 2 ? queueTwo : queueFour;
+        removed = queue.Remove(entry);
+        if (ReferenceEquals(connection.QueueEntry, entry))
+            connection.QueueEntry = null;
+    }
+
+    if (removed && connection.Socket.State == WebSocketState.Open)
+        await SendQueueStateAsync(connection.Socket,
+            entry.Capacity == 2 ? GameProtocol.QuickPlayTwo : GameProtocol.QuickPlayFour,
+            "cancelled", "You left the Quick Play queue.", entry.Capacity);
+}
+
+static Task SendQueueStateAsync(
+    WebSocket socket, string queueKind, string status, string message, int capacity)
+{
+    return SendDirectAsync(socket, new ServerMessage
+    {
+        type = GameProtocol.QueueState,
+        queueKind = queueKind,
+        lobbyStatus = status,
+        maxPlayers = capacity,
+        message = message
+    });
+}
+
+static string CreateInviteCode(ConcurrentDictionary<string, MatchSession> matches)
+{
+    const string alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    for (int attempt = 0; attempt < 100; attempt++)
+    {
+        var chars = new char[6];
+        for (int i = 0; i < chars.Length; i++)
+            chars[i] = alphabet[System.Security.Cryptography.RandomNumberGenerator.GetInt32(alphabet.Length)];
+        string code = new(chars);
+        if (!matches.ContainsKey(code))
+            return code;
+    }
     throw new InvalidOperationException("Could not allocate a unique match invitation code.");
 }
+
+static JsonSerializerOptions JsonOptions() => new()
+{
+    PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    IncludeFields = true
+};
 
 static async Task<string?> ReceiveTextAsync(WebSocket socket, CancellationToken cancellationToken)
 {
     var buffer = new byte[4096];
     using var stream = new MemoryStream();
-
     while (true)
     {
         var result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), cancellationToken);
         if (result.MessageType == WebSocketMessageType.Close)
             return null;
-
         if (result.MessageType != WebSocketMessageType.Text)
             throw new WebSocketException("Only text messages are supported.");
-
         stream.Write(buffer, 0, result.Count);
         if (stream.Length > 64 * 1024)
             throw new WebSocketException("Message exceeds the 64 KB limit.");
-
         if (result.EndOfMessage)
             return Encoding.UTF8.GetString(stream.ToArray());
     }
 }
 
 static Task SendErrorAsync(
-    WebSocket socket,
-    string message,
-    JsonSerializerOptions options,
-    CancellationToken cancellationToken)
+    WebSocket socket, string message, JsonSerializerOptions options, CancellationToken cancellationToken)
 {
-    var response = new ServerMessage
+    return SendDirectAsync(socket, new ServerMessage
     {
         type = GameProtocol.Error,
         message = message
-    };
-    var bytes = JsonSerializer.SerializeToUtf8Bytes(response, options);
-    return socket.SendAsync(
-        new ArraySegment<byte>(bytes),
-        WebSocketMessageType.Text,
-        true,
-        cancellationToken);
+    }, cancellationToken);
+}
+
+static async Task SendDirectAsync(
+    WebSocket socket, ServerMessage message, CancellationToken cancellationToken = default)
+{
+    if (socket.State != WebSocketState.Open) return;
+    var bytes = JsonSerializer.SerializeToUtf8Bytes(message, JsonOptions());
+    await socket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, cancellationToken);
+}
+
+sealed class PlayerConnectionContext
+{
+    public string PlayerId { get; }
+    public WebSocket Socket { get; }
+    public MatchSession? Session { get; set; }
+    public QueueEntry? QueueEntry { get; set; }
+
+    public PlayerConnectionContext(string playerId, WebSocket socket)
+    {
+        PlayerId = playerId;
+        Socket = socket;
+    }
+}
+
+sealed class QueueEntry
+{
+    public PlayerConnectionContext Connection { get; }
+    public ClientMessage Request { get; }
+    public int Capacity { get; }
+
+    public QueueEntry(PlayerConnectionContext connection, ClientMessage request, int capacity)
+    {
+        Connection = connection;
+        Request = request;
+        Capacity = capacity;
+    }
 }
