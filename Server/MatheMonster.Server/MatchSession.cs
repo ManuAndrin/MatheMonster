@@ -390,6 +390,7 @@ public sealed class MatchSession
     {
         foreach (var pair in _players.ToArray())
         {
+            if (!pair.Value.IsConnected) continue;
             var message = new ServerMessage
             {
                 type = GameProtocol.LobbyState,
@@ -403,6 +404,7 @@ public sealed class MatchSession
                 players = _playerOrder.Select(id => _players.TryGetValue(id, out var p) ? p.Name : "Player").ToArray(),
                 playerIds = _playerOrder.ToArray(),
                 playerReady = _playerOrder.Select(id => _readyPlayers.Contains(id)).ToArray(),
+                playerConnected = _playerOrder.Select(id => _players.TryGetValue(id, out var p) && p.IsConnected).ToArray(),
                 revision = _state.revision
             };
             await SendDirectAsync(pair.Value.Socket, message, pair.Value.SendLock);
@@ -413,6 +415,7 @@ public sealed class MatchSession
     {
         foreach (var pair in _players.ToArray())
         {
+            if (!pair.Value.IsConnected) continue;
             await SendDirectAsync(pair.Value.Socket, new ServerMessage
             {
                 type = GameProtocol.MatchStarted,
@@ -436,6 +439,7 @@ public sealed class MatchSession
     {
         foreach (var pair in _players.ToArray())
         {
+            if (!pair.Value.IsConnected) continue;
             if (_state.TryGetPlayer(pair.Key, out GamePlayerState ownState))
                 await SendStateToPlayerAsync(pair.Key, pair.Value, ownState);
         }
@@ -449,8 +453,14 @@ public sealed class MatchSession
         return SendStateToPlayerAsync(playerId, connection, ownState);
     }
 
+    private Task SendStateToPlayerAsync(string playerId, PlayerConnection connection, string resumeToken)
+    {
+        if (!_state.TryGetPlayer(playerId, out GamePlayerState ownState)) return Task.CompletedTask;
+        return SendStateToPlayerAsync(playerId, connection, ownState, resumeToken);
+    }
+
     private Task SendStateToPlayerAsync(
-        string playerId, PlayerConnection connection, GamePlayerState ownState)
+        string playerId, PlayerConnection connection, GamePlayerState ownState, string resumeToken = "")
     {
         var sharedBoard = _state.sharedBoard?.Clone() ?? new GameBoardState();
         var message = new ServerMessage
@@ -458,12 +468,14 @@ public sealed class MatchSession
             type = GameProtocol.State,
             matchId = MatchId,
             playerId = playerId,
+            resumeToken = resumeToken,
             revision = _state.revision,
             privateRevision = ownState.privateRevision,
             activePlayerId = _state.activePlayerId,
             regularBagRemaining = _state.bag?.GetRemainingCount(GameBagKind.Regular) ?? 0,
             monsterBagRemaining = _state.bag?.GetRemainingCount(GameBagKind.Monster) ?? 0,
             players = _players.Values.Select(p => p.Name).ToArray(),
+            playerConnected = _playerOrder.Select(id => _players.TryGetValue(id, out var p) && p.IsConnected).ToArray(),
             sharedBoard = sharedBoard,
             privatePlayerState = ownState.Clone(),
             // Legacy compatibility: this mirrors only the public board.
@@ -479,6 +491,27 @@ public sealed class MatchSession
         };
 
         return SendDirectAsync(connection.Socket, message, connection.SendLock);
+    }
+
+    private async Task SendLobbyStateToPlayerAsync(string playerId, PlayerConnection connection, string resumeToken = "")
+    {
+        await SendDirectAsync(connection.Socket, new ServerMessage
+        {
+            type = GameProtocol.LobbyState,
+            matchId = MatchId,
+            playerId = playerId,
+            resumeToken = resumeToken,
+            hostPlayerId = _hostPlayerId,
+            isHost = playerId == _hostPlayerId,
+            isReady = _readyPlayers.Contains(playerId),
+            lobbyStatus = "waiting",
+            maxPlayers = _maxPlayers,
+            players = _playerOrder.Select(id => _players.TryGetValue(id, out var p) ? p.Name : "Player").ToArray(),
+            playerIds = _playerOrder.ToArray(),
+            playerReady = _playerOrder.Select(id => _readyPlayers.Contains(id)).ToArray(),
+            playerConnected = _playerOrder.Select(id => _players.TryGetValue(id, out var p) && p.IsConnected).ToArray(),
+            revision = _state.revision
+        }, connection.SendLock);
     }
 
     private Task SendErrorToPlayerAsync(string playerId, string message)
