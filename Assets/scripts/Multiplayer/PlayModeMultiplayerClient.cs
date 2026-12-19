@@ -339,7 +339,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             int next = GUILayout.SelectionGrid(selected, capacityOptions, capacityOptions.Length, GUILayout.Height(48f));
             if (next + minimumCapacity != _lobbyCapacity) SetLobbyCapacity(next + minimumCapacity);
             GUILayout.Space(18f);
-            GUI.enabled = _lobbyPlayers.Length >= 2 && _lobbyPlayers.Length <= _lobbyCapacity &&
+            GUI.enabled = _lobbyPlayers.Length >= 1 && _lobbyPlayers.Length <= _lobbyCapacity &&
                           _lobbyConnected.Length == _lobbyPlayers.Length &&
                           Array.TrueForAll(_lobbyConnected, connected => connected);
             if (GUILayout.Button("START GAME", GUILayout.Height(64f))) StartMatch();
