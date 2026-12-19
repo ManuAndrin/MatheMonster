@@ -1,5 +1,7 @@
 using System.Net.WebSockets;
 using System.Text.Json;
+using System.Security.Cryptography;
+using System.Text;
 using MatheMonster.Multiplayer;
 using MatheMonster.GameCore;
 
@@ -15,7 +17,10 @@ public sealed class MatchSession
     private sealed class PlayerConnection
     {
         public required string Name { get; init; }
-        public required WebSocket Socket { get; init; }
+        public required WebSocket Socket { get; set; }
+        public required string ResumeTokenHash { get; init; }
+        public DateTime? DisconnectedAtUtc { get; set; }
+        public bool IsConnected => DisconnectedAtUtc == null && Socket.State == WebSocketState.Open;
         public SemaphoreSlim SendLock { get; } = new(1, 1);
     }
 
@@ -104,10 +109,12 @@ public sealed class MatchSession
                 return false;
             }
 
+            string resumeToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
             _players[playerId] = new PlayerConnection
             {
                 Name = string.IsNullOrWhiteSpace(playerName) ? "Player" : playerName.Trim(),
-                Socket = socket
+                Socket = socket,
+                ResumeTokenHash = HashResumeToken(resumeToken)
             };
 
             playerStates.Add(playerState);
@@ -121,9 +128,11 @@ public sealed class MatchSession
                 _state.activePlayerId = playerId;
 
             if (_requireLobby)
-                await BroadcastLobbyStateAsync();
+                await SendLobbyStateToPlayerAsync(playerId, _players[playerId], resumeToken);
             else
-                await BroadcastStateAsync();
+                await SendStateToPlayerAsync(playerId, _players[playerId], resumeToken);
+            if (_requireLobby) await BroadcastLobbyStateAsync();
+            else await BroadcastStateAsync();
             return true;
         }
         finally
