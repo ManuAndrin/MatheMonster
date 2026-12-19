@@ -23,7 +23,9 @@ mergeInto(LibraryManager.library, {
     window.MMWebSocketProbeSockets[gameObjectName] = socket;
 
     socket.onopen = function () {
-      SendMessage(gameObjectName, "OnBrowserWebSocketOpen", "");
+      var savedToken = "";
+      try { savedToken = window.sessionStorage.getItem("MatheMonster.ResumeToken") || ""; } catch (e) {}
+      SendMessage(gameObjectName, "OnBrowserWebSocketOpen", savedToken);
     };
 
     socket.onmessage = function (event) {
@@ -110,6 +112,14 @@ mergeInto(LibraryManager.library, {
     }
   },
 
+
+  MMWebSocketSaveResumeToken: function (gameObjectNamePtr, tokenPtr) {
+    var token = UTF8ToString(tokenPtr);
+    try {
+      if (token) window.sessionStorage.setItem("MatheMonster.ResumeToken", token);
+      else window.sessionStorage.removeItem("MatheMonster.ResumeToken");
+    } catch (e) {}
+  },
   MMWebSocketClose: function (gameObjectNamePtr) {
     var gameObjectName = UTF8ToString(gameObjectNamePtr);
     var sockets = window.MMWebSocketProbeSockets;
