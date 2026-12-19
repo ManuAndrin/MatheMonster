@@ -70,6 +70,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private bool _connectionRequested;
     private bool _showCustomGames;
     private LobbySummary[] _customLobbies = Array.Empty<LobbySummary>();
+    private Vector2 _customGamesScroll;
     private float _queueStartedAt;
     private bool _lastLocalActionsEnabled = true;
     public bool HasBeenInMatch { get; private set; }
@@ -93,13 +94,13 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     public void Initialize(GameModeContext context)
     {
         _context = context;
-        SetMultiplayerMenuActive(true);
         if (Instance != null && Instance != this)
         {
             Destroy(this);
             return;
         }
         Instance = this;
+        SetMultiplayerMenuActive(true);
 #if UNITY_WEBGL && !UNITY_EDITOR
         if (MMWebSocketHasResumeToken() != 0)
             _ = ConnectAndSendAsync(new ClientMessage { type = GameProtocol.ResumeMatch });
@@ -234,6 +235,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         }
         else
         {
+            _customGamesScroll = GUILayout.BeginScrollView(_customGamesScroll, GUILayout.ExpandHeight(true));
             foreach (LobbySummary lobby in _customLobbies)
             {
                 if (lobby == null) continue;
@@ -244,6 +246,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
                 GUILayout.EndVertical();
                 GUILayout.Space(8f);
             }
+            GUILayout.EndScrollView();
         }
         GUILayout.FlexibleSpace();
         if (GUILayout.Button("Back", GUILayout.Height(48f))) _showCustomGames = false;
