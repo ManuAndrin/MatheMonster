@@ -56,6 +56,8 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private bool _isHost;
     private bool _isReady;
     private string[] _lobbyPlayers = Array.Empty<string>();
+    private string[] _lobbyPlayerIds = Array.Empty<string>();
+    private string _lobbyHostPlayerId = "";
     private bool[] _lobbyReady = Array.Empty<bool>();
     private bool[] _lobbyConnected = Array.Empty<bool>();
     private int _lobbyCapacity = 2;
@@ -173,7 +175,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
                 {
                     bool ready = i < _lobbyReady.Length && _lobbyReady[i];
                     bool connected = i >= _lobbyConnected.Length || _lobbyConnected[i];
-                    string role = _lobbyPlayers[i] + (i < _lobbyPlayers.Length && i < _lobbyReady.Length && _lobbyReady.Length > 0 && _isHost && i == 0 ? " (host)" : "");
+                    string role = _lobbyPlayers[i] + (i < _lobbyPlayerIds.Length && _lobbyPlayerIds[i] == _lobbyHostPlayerId ? " (host)" : "");
                     GUILayout.Label(role + (connected ? (ready ? " — Ready" : " — Not ready") : " — Disconnected (90s to reconnect)"));
                 }
 
@@ -655,6 +657,8 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             _isReady = message.isReady;
             _lobbyCapacity = message.maxPlayers;
             _lobbyPlayers = message.players ?? Array.Empty<string>();
+            _lobbyPlayerIds = message.playerIds ?? Array.Empty<string>();
+            _lobbyHostPlayerId = message.hostPlayerId;
             _lobbyReady = message.playerReady ?? Array.Empty<bool>();
             _lobbyConnected = message.playerConnected ?? Array.Empty<bool>();
             _inLobby = true;
@@ -950,6 +954,8 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         _isHost = false;
         _isReady = false;
         _lobbyPlayers = Array.Empty<string>();
+        _lobbyPlayerIds = Array.Empty<string>();
+        _lobbyHostPlayerId = "";
         _lobbyReady = Array.Empty<bool>();
         _lobbyConnected = Array.Empty<bool>();
         _revision = -1;
