@@ -246,7 +246,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         }
         GUILayout.Space(12f);
         if (_busy) GUILayout.Label("Connecting...", CenteredLabelStyle(14));
-        if (!string.IsNullOrEmpty(_status)) GUILayout.Label(_status, CenteredLabelStyle(14));
+        if (!_inQueue && !_inLobby && !string.IsNullOrEmpty(_status)) GUILayout.Label(_status, CenteredLabelStyle(14));
         if (!string.IsNullOrEmpty(_lastError))
         {
             GUI.color = new Color(1f, 0.55f, 0.45f);
