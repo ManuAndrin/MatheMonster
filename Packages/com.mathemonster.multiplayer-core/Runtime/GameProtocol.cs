@@ -17,7 +17,6 @@ namespace MatheMonster.Multiplayer
         public string resumeToken = "";
         public string queueKind = "";
         public bool ready;
-        public string[] playerConnected = new string[0];
         public string commandId = "";
         public long expectedRevision = -1;
         public long expectedPrivateRevision = -1;
