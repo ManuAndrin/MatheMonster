@@ -42,6 +42,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private string _serverUrl = "ws://127.0.0.1:5080/ws";
     private string _playerName = "Player";
     private string _joinMatchId = "";
+    private int _maxPlayers = 2;
     private string _matchId = "";
     private string _playerId = "";
     private string _activePlayerId = "";
@@ -161,6 +162,10 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         else
         {
             GUILayout.Space(4f);
+            GUILayout.Label("Players in private match");
+            int selectedCapacity = _maxPlayers - 2;
+            selectedCapacity = GUILayout.SelectionGrid(selectedCapacity, new[] { "2", "3", "4" }, 3);
+            _maxPlayers = selectedCapacity + 2;
             GUI.enabled = !_busy;
             if (GUILayout.Button("Create Match"))
                 CreateMatch();
@@ -227,6 +232,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             {
                 type = GameProtocol.CreateMatch,
                 playerName = CleanPlayerName(),
+                maxPlayers = _maxPlayers,
                 initialSharedBoard = initialMatch.sharedBoard,
                 initialPrivatePlayerState = initialPlayer,
                 initialBag = BagStateAdapter.Capture(BagManager.Instance)
