@@ -72,6 +72,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private LobbySummary[] _customLobbies = Array.Empty<LobbySummary>();
     private Vector2 _customGamesScroll;
     private float _queueStartedAt;
+    private float _nextLobbyRefreshAt;
     private Button _endTurnButton;
     private bool _lastLocalActionsEnabled = true;
     public bool HasBeenInMatch { get; private set; }
@@ -167,6 +168,10 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
     private void Update()
     {
+        if (_showCustomGames && !_busy && !_connectionRequested && !IsConnected &&
+            Time.realtimeSinceStartup >= _nextLobbyRefreshAt)
+            RequestCustomLobbies();
+
         if (_endTurnButton != null)
             _endTurnButton.interactable = IsConnected && IsMyTurn;
 
@@ -360,7 +365,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
     public async void CreateMatch()
     {
-        if (_busy || IsConnected) return;
+        if (_busy || _connectionRequested || IsConnected) return;
         if (_context == null || _context.MainBoard == null || _context.MiniBoard == null ||
             _context.Rack == null || BagManager.Instance == null)
         {
@@ -416,7 +421,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
     public async void QuickPlay(int capacity)
     {
-        if (_busy || IsConnected || (capacity != 2 && capacity != 3 && capacity != 4)) return;
+        if (_busy || _connectionRequested || IsConnected || (capacity != 2 && capacity != 3 && capacity != 4)) return;
         if (_context == null || _context.MainBoard == null || _context.MiniBoard == null ||
             _context.Rack == null || BagManager.Instance == null)
         {
@@ -457,6 +462,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     {
         if (_busy || IsConnected) return;
         _showCustomGames = true;
+        _nextLobbyRefreshAt = Time.realtimeSinceStartup + 5f;
         _customLobbies = Array.Empty<LobbySummary>();
         await ConnectAndSendAsync(new ClientMessage { type = GameProtocol.ListLobbies });
     }
@@ -470,7 +476,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
     public async void JoinCustomLobby(string matchId)
     {
-        if (_busy || IsConnected || string.IsNullOrWhiteSpace(matchId)) return;
+        if (_busy || _connectionRequested || IsConnected || string.IsNullOrWhiteSpace(matchId)) return;
         await ConnectAndSendAsync(new ClientMessage { type = GameProtocol.JoinMatch, playerName = CleanPlayerName(), matchId = matchId });
     }
 
@@ -767,6 +773,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             _customLobbies = message.customLobbies ?? Array.Empty<LobbySummary>();
             _showCustomGames = true;
             _connectionRequested = false;
+            _nextLobbyRefreshAt = Time.realtimeSinceStartup + 5f;
             _status = "Open custom games: " + _customLobbies.Length;
             return;
         }
