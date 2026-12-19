@@ -74,6 +74,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private float _queueStartedAt;
     private float _nextLobbyRefreshAt;
     private Button _endTurnButton;
+    private bool _multiplayerMenuActive = true;
     private bool _lastLocalActionsEnabled = true;
     public bool HasBeenInMatch { get; private set; }
     public bool IsSessionActive => _busy || _connectionRequested || IsConnected || HasBeenInMatch;
@@ -146,18 +147,23 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         label.color = Color.white;
     }
 
+    private void ApplyCanvasVisibility(Transform root, bool visible)
+    {
+        if (root == null) return;
+        CanvasGroup group = root.GetComponent<CanvasGroup>();
+        if (group == null) group = root.gameObject.AddComponent<CanvasGroup>();
+        group.alpha = visible ? 1f : 0f;
+        group.interactable = visible;
+        group.blocksRaycasts = visible;
+    }
+
     private void SetMultiplayerMenuActive(bool active)
     {
         if (_context == null) return;
+        _multiplayerMenuActive = active;
         if (_endTurnButton != null) _endTurnButton.gameObject.SetActive(!active);
-        if (_context.PlayLayerCanvasRoot != null)
-        {
-            CanvasGroup group = _context.PlayLayerCanvasRoot.GetComponent<CanvasGroup>();
-            if (group == null) group = _context.PlayLayerCanvasRoot.gameObject.AddComponent<CanvasGroup>();
-            group.alpha = active ? 0f : 1f;
-            group.interactable = !active;
-            group.blocksRaycasts = !active;
-        }
+        ApplyCanvasVisibility(_context.PlayLayerCanvasRoot, !active);
+        ApplyCanvasVisibility(_context.CommonUIRoot, !active);
         if (_context.DragController != null) _context.DragController.enabled = !active;
         if (_context.CameraController != null) _context.CameraController.enabled = !active;
         KeyboardSpawner keyboard = FindFirstObjectByType<KeyboardSpawner>();
@@ -168,6 +174,9 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
     private void Update()
     {
+        if (_multiplayerMenuActive && _context != null && _context.CommonUIRoot != null)
+            ApplyCanvasVisibility(_context.CommonUIRoot, false);
+
         if (_showCustomGames && !_busy && !_connectionRequested && !IsConnected &&
             Time.realtimeSinceStartup >= _nextLobbyRefreshAt)
             RequestCustomLobbies();
