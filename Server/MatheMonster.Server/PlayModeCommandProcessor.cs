@@ -105,12 +105,9 @@ public static class PlayModeCommandProcessor
                 break;
 
             case GameProtocol.ReturnBoardBallToRack:
-                if (command.boardId == "shared")
-                {
-                    publicChanged = true;
-                    privateChanged = true;
-                }
-                else privateChanged = true;
+                // Returning a mini-board ball also changes the public rack count.
+                publicChanged = true;
+                privateChanged = true;
                 break;
 
             case GameProtocol.ReturnBallToBag:
