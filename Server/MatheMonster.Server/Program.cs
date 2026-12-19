@@ -76,6 +76,28 @@ app.Map("/ws", async context =>
 
             switch (message.type)
             {
+                case GameProtocol.ResumeMatch:
+                    if (connection.Session != null || connection.QueueEntry != null)
+                    {
+                        await SendErrorAsync(socket, "This connection already belongs to a match or queue.", jsonOptions, context.RequestAborted);
+                        break;
+                    }
+                    MatchSession? resumedSession = null;
+                    string? resumedPlayerId = null;
+                    foreach (MatchSession candidate in matches.Values)
+                    {
+                        resumedPlayerId = await candidate.ResumeAsync(message.resumeToken, socket);
+                        if (resumedPlayerId != null) { resumedSession = candidate; break; }
+                    }
+                    if (resumedSession == null || resumedPlayerId == null)
+                        await SendErrorAsync(socket, "This reconnect token is invalid or its 90-second window has expired.", jsonOptions, context.RequestAborted);
+                    else
+                    {
+                        connection.PlayerId = resumedPlayerId;
+                        connection.Session = resumedSession;
+                    }
+                    break;
+
                 case GameProtocol.CreateMatch:
                     if (connection.Session != null || connection.QueueEntry != null)
                     {
@@ -168,8 +190,28 @@ app.Map("/ws", async context =>
     {
         await LeaveQuickPlayQueueAsync(connection, queueTwo, queueFour, queueLock);
         if (connection.Session != null)
-            await connection.Session.DisconnectAsync(connection.PlayerId);
+            await connection.Session.DisconnectAsync(connection.PlayerId, socket);
     }
+});
+
+app.Lifetime.ApplicationStarted.Register(() =>
+{
+    _ = Task.Run(async () =>
+    {
+        while (!app.Lifetime.ApplicationStopping.IsCancellationRequested)
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(5), app.Lifetime.ApplicationStopping);
+                foreach (var pair in matches.ToArray())
+                {
+                    await pair.Value.ExpireDisconnectedPlayersAsync(DateTime.UtcNow);
+                    if (pair.Value.IsEmpty) matches.TryRemove(pair.Key, out _);
+                }
+            }
+            catch (OperationCanceledException) { break; }
+        }
+    });
 });
 
 app.Run();
@@ -401,7 +443,7 @@ static async Task SendDirectAsync(
 
 sealed class PlayerConnectionContext
 {
-    public string PlayerId { get; }
+    public string PlayerId { get; set; }
     public WebSocket Socket { get; }
     public MatchSession? Session { get; set; }
     public QueueEntry? QueueEntry { get; set; }
