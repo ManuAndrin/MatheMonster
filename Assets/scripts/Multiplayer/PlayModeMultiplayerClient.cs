@@ -34,6 +34,8 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     [DllImport("__Internal")]
     private static extern void MMWebSocketClose(string gameObjectName);
     [DllImport("__Internal")]
+    private static extern void MMWebSocketSaveResumeToken(string gameObjectName, string token);
+    [DllImport("__Internal")]
     private static extern void MMWebClipboardCopy(string gameObjectName, string text);
 
     private bool _browserSocketOpen;
@@ -412,6 +414,9 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             await _socket.ConnectAsync(endpoint, _cancellation.Token);
             _status = "Connected to server; waiting for match state...";
             _ = ReceiveLoopAsync(_cancellation.Token);
+            string savedResumeToken = PlayerPrefs.GetString("MatheMonster.ResumeToken", "");
+            if (!string.IsNullOrEmpty(savedResumeToken))
+                request = new ClientMessage { type = GameProtocol.ResumeMatch, resumeToken = savedResumeToken };
             await SendMessageAsync(request, _cancellation.Token);
 #endif
         }
@@ -513,12 +518,14 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [UnityEngine.Scripting.Preserve]
-    public void OnBrowserWebSocketOpen(string unused)
+    public void OnBrowserWebSocketOpen(string savedResumeToken)
     {
         _browserSocketOpen = true;
         _status = "Connected to server; sending match request...";
         ClientMessage request = _pendingInitialRequest;
         _pendingInitialRequest = null;
+        if (!string.IsNullOrEmpty(savedResumeToken))
+            request = new ClientMessage { type = GameProtocol.ResumeMatch, resumeToken = savedResumeToken };
         if (request != null)
             SendInitialBrowserRequest(request);
         else
@@ -627,6 +634,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
         if (message.type == GameProtocol.LobbyState)
         {
+            SaveResumeToken(message.resumeToken);
             _matchId = message.matchId;
             _playerId = message.playerId;
             _isHost = message.isHost;
@@ -649,6 +657,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
         if (message.type != GameProtocol.State) return;
 
+        SaveResumeToken(message.resumeToken);
         _inLobby = false;
         _inQueue = false;
         _queueStatus = "";
@@ -874,8 +883,30 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
                 button.SetServerRemainingCount(count);
     }
 
+    private void SaveResumeToken(string token)
+    {
+        if (string.IsNullOrEmpty(token)) return;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        MMWebSocketSaveResumeToken(gameObject.name, token);
+#else
+        PlayerPrefs.SetString("MatheMonster.ResumeToken", token);
+        PlayerPrefs.Save();
+#endif
+    }
+
+    private void ClearResumeToken()
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        MMWebSocketSaveResumeToken(gameObject.name, "");
+#else
+        PlayerPrefs.DeleteKey("MatheMonster.ResumeToken");
+        PlayerPrefs.Save();
+#endif
+    }
+
     public void Disconnect()
     {
+        ClearResumeToken();
         _ = DisposeSocketAsync();
         _matchId = "";
         _playerId = "";
@@ -935,6 +966,6 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private void OnDestroy()
     {
         if (Instance == this) Instance = null;
-        Disconnect();
+        _ = DisposeSocketAsync();
     }
 }
