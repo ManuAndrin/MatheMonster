@@ -246,9 +246,12 @@ public sealed class MatchSession
 
             if (command.type == GameProtocol.EndTurn)
             {
-                if (_playerOrder.Count < 2)
+                // In a solo custom match, ending a turn simply begins the
+                // next turn for the same player.
+                if (_playerOrder.Count == 0 || !_players.TryGetValue(playerId, out var endingPlayer) ||
+                    !endingPlayer.IsConnected)
                 {
-                    await SendErrorToPlayerAsync(playerId, "Waiting for another player to join.");
+                    await SendErrorToPlayerAsync(playerId, "No active player is available to end the turn.");
                     return;
                 }
 
