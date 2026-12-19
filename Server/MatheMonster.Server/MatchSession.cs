@@ -350,10 +350,11 @@ public sealed class MatchSession
     private void AdvancePastDisconnectedPlayer(string disconnectedPlayerId)
     {
         int start = _playerOrder.IndexOf(disconnectedPlayerId);
+        int baseIndex = start >= 0 ? start : -1;
         for (int offset = 1; offset <= _playerOrder.Count; offset++)
         {
             if (_playerOrder.Count == 0) break;
-            string id = _playerOrder[(Math.Max(start, 0) + offset) % _playerOrder.Count];
+            string id = _playerOrder[(baseIndex + offset) % _playerOrder.Count];
             if (_players.TryGetValue(id, out var candidate) && candidate.IsConnected)
             { _state.activePlayerId = id; return; }
         }
