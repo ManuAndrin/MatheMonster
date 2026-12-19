@@ -21,17 +21,25 @@ public sealed class MatchSession
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<string, PlayerConnection> _players = new();
+    private readonly List<string> _playerOrder = new();
+    private readonly int _maxPlayers;
 
     private readonly GameMatchState _state;
 
     public string MatchId { get; }
+    public int MaxPlayers => _maxPlayers;
 
     public MatchSession(
         string matchId,
         GameBoardState? initialSharedBoard = null,
-        GameBagState? initialBag = null)
+        GameBagState? initialBag = null,
+        int maxPlayers = 2)
     {
+        if (maxPlayers < 2 || maxPlayers > 4)
+            throw new ArgumentOutOfRangeException(nameof(maxPlayers), "Match capacity must be between 2 and 4.");
+
         MatchId = matchId;
+        _maxPlayers = maxPlayers;
         _state = new GameMatchState
         {
             sharedBoard = initialSharedBoard == null
@@ -58,13 +66,13 @@ public sealed class MatchSession
         await _gate.WaitAsync();
         try
         {
-            if (_players.Count >= 2)
+            if (_players.Count >= _maxPlayers)
             {
                 await SendDirectAsync(socket, new ServerMessage
                 {
                     type = GameProtocol.Error,
                     matchId = MatchId,
-                    message = "This test match already has two players."
+                    message = "This match is full."
                 });
                 return false;
             }
@@ -96,6 +104,7 @@ public sealed class MatchSession
 
             playerStates.Add(playerState);
             _state.players = playerStates.ToArray();
+            _playerOrder.Add(playerId);
 
             if (string.IsNullOrEmpty(_state.activePlayerId))
                 _state.activePlayerId = playerId;
@@ -145,14 +154,18 @@ public sealed class MatchSession
 
             if (command.type == GameProtocol.EndTurn)
             {
-                var nextPlayer = _players.Keys.FirstOrDefault(id => id != _state.activePlayerId);
-                if (nextPlayer == null)
+                if (_playerOrder.Count < 2)
                 {
                     await SendErrorToPlayerAsync(playerId, "Waiting for another player to join.");
                     return;
                 }
 
-                _state.activePlayerId = nextPlayer;
+                int activeIndex = _playerOrder.IndexOf(_state.activePlayerId);
+                if (activeIndex < 0)
+                    activeIndex = _playerOrder.IndexOf(playerId);
+
+                int nextIndex = (activeIndex + 1) % _playerOrder.Count;
+                _state.activePlayerId = _playerOrder[nextIndex];
                 publicChanged = true;
             }
             else if (!PlayModeCommandProcessor.TryApply(
