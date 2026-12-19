@@ -138,6 +138,8 @@ namespace MatheMonster.Multiplayer
         public const string LobbyState = "lobby-state";
         public const string QueueState = "queue-state";
         public const string MatchStarted = "match-started";
+        public const string QuickPlayTwo = "2";
+        public const string QuickPlayFour = "4";
 
         public const string DrawFromBag = "draw-from-bag";
         public const string ReorderRack = "reorder-rack";
