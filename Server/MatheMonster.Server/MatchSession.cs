@@ -175,7 +175,7 @@ public sealed class MatchSession
                     await SendErrorToPlayerAsync(playerId, "Only the host can start the match.");
                     return;
                 }
-                if (_players.Count < 2)
+                if (_players.Count < 2 || _players.Values.Any(player => !player.IsConnected))
                 {
                     await SendErrorToPlayerAsync(playerId, "At least two players are required to start.");
                     return;
@@ -242,8 +242,15 @@ public sealed class MatchSession
                 if (activeIndex < 0)
                     activeIndex = _playerOrder.IndexOf(playerId);
 
-                int nextIndex = (activeIndex + 1) % _playerOrder.Count;
-                _state.activePlayerId = _playerOrder[nextIndex];
+                for (int offset = 1; offset <= _playerOrder.Count; offset++)
+                {
+                    string candidateId = _playerOrder[(activeIndex + offset) % _playerOrder.Count];
+                    if (_players.TryGetValue(candidateId, out var candidate) && candidate.IsConnected)
+                    {
+                        _state.activePlayerId = candidateId;
+                        break;
+                    }
+                }
                 publicChanged = true;
             }
             else if (!PlayModeCommandProcessor.TryApply(
@@ -283,14 +290,17 @@ public sealed class MatchSession
             foreach (var pair in _players)
             {
                 PlayerConnection player = pair.Value;
-                if (!player.DisconnectedAtUtc.HasValue ||
+                if (player.DisconnectedAtUtc.HasValue &&
                     DateTime.UtcNow - player.DisconnectedAtUtc.Value >= TimeSpan.FromSeconds(90))
                     continue;
                 byte[] expected = Convert.FromHexString(player.ResumeTokenHash);
                 byte[] supplied = Convert.FromHexString(suppliedHash);
                 if (!CryptographicOperations.FixedTimeEquals(expected, supplied)) continue;
+                WebSocket previousSocket = player.Socket;
                 player.Socket = socket;
                 player.DisconnectedAtUtc = null;
+                if (!ReferenceEquals(previousSocket, socket) && previousSocket.State == WebSocketState.Open)
+                    previousSocket.Abort();
                 if (_requireLobby && !_started) await SendLobbyStateToPlayerAsync(pair.Key, player);
                 else await SendStateToPlayerAsync(pair.Key, player);
                 if (_requireLobby && !_started) await BroadcastLobbyStateAsync();
@@ -369,10 +379,11 @@ public sealed class MatchSession
             .Where(p => p.playerId != playerId).ToArray();
 
         if (_hostPlayerId == playerId)
-            _hostPlayerId = _playerOrder.FirstOrDefault() ?? "";
+            _hostPlayerId = _playerOrder.FirstOrDefault(id =>
+                _players.TryGetValue(id, out var candidate) && candidate.IsConnected) ?? "";
 
         if (_state.activePlayerId == playerId)
-            _state.activePlayerId = _playerOrder.FirstOrDefault() ?? "";
+            AdvancePastDisconnectedPlayer(playerId);
 
         if (_players.Count == 0)
             return;
