@@ -916,10 +916,28 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 #endif
     }
 
-    public void Disconnect()
+    public async void Disconnect()
     {
+        if (IsConnected)
+        {
+            try
+            {
+                await SendMessageAsync(new ClientMessage
+                {
+                    type = GameProtocol.LeaveMatch,
+                    matchId = _matchId
+                },
+#if UNITY_WEBGL && !UNITY_EDITOR
+                default
+#else
+                _cancellation != null ? _cancellation.Token : CancellationToken.None
+#endif
+                );
+            }
+            catch { }
+        }
         ClearResumeToken();
-        _ = DisposeSocketAsync();
+        await DisposeSocketAsync();
         _matchId = "";
         _playerId = "";
         _activePlayerId = "";
