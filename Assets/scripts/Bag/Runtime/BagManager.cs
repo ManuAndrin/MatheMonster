@@ -50,6 +50,8 @@ public class BagManager : NetworkBehaviour
 
     private int _regularOfflineIndex = 0;
     private int _monsterOfflineIndex = 0;
+    private string _regularCustomBagId = "";
+    private string _monsterCustomBagId = "";
 
     // Which bag the editor is currently operating on (offline UX only).
     // Set by BagPanelUI.Open(kind). Defaults to Regular.
@@ -110,6 +112,8 @@ public class BagManager : NetworkBehaviour
                 PlayerPrefs.GetInt("MonsterBagIndex", 0), 0,
                 monsterLibrary != null && monsterLibrary.Count > 0 ? monsterLibrary.Count - 1 : 0);
 
+            _regularCustomBagId = PlayerPrefs.GetString("RegularCustomBagId", "");
+            _monsterCustomBagId = PlayerPrefs.GetString("MonsterCustomBagId", "");
             ResetOffline(BagKind.Regular);
             ResetOffline(BagKind.Monster);
         }
@@ -203,10 +207,19 @@ public class BagManager : NetworkBehaviour
 
         if (!IsOnline)
         {
-            if (kind == BagKind.Regular) _regularOfflineIndex = index;
-            else                          _monsterOfflineIndex = index;
+            if (kind == BagKind.Regular)
+            {
+                _regularOfflineIndex = index;
+                _regularCustomBagId = "";
+            }
+            else
+            {
+                _monsterOfflineIndex = index;
+                _monsterCustomBagId = "";
+            }
 
             PlayerPrefs.SetInt(kind == BagKind.Regular ? "RegularBagIndex" : "MonsterBagIndex", index);
+            PlayerPrefs.DeleteKey(kind == BagKind.Regular ? "RegularCustomBagId" : "MonsterCustomBagId");
             PlayerPrefs.Save();
             ResetOffline(kind);
             return;
@@ -215,6 +228,29 @@ public class BagManager : NetworkBehaviour
         if (IsServer) { SelectBagServerSide(kind, index); return; }
         RequestSelectBagServerRpc(kind, (byte)index);
     }
+
+    /// <summary>
+    /// Selects one of this device's custom bags for offline play. Custom bag
+    /// definitions are local data and are deliberately not replicated by NGO.
+    /// Multiplayer lobby bag snapshots use the WebSocket match protocol instead.
+    /// </summary>
+    public bool RequestSelectCustomBag(BagKind kind, string customBagId)
+    {
+        if (IsOnline) return false;
+        var bag = CustomBagLibraryStore.Find(customBagId);
+        if (bag == null || bag.kind != kind) return false;
+
+        if (kind == BagKind.Regular) _regularCustomBagId = customBagId;
+        else _monsterCustomBagId = customBagId;
+
+        PlayerPrefs.SetString(kind == BagKind.Regular ? "RegularCustomBagId" : "MonsterCustomBagId", customBagId);
+        PlayerPrefs.Save();
+        ResetOffline(kind);
+        return true;
+    }
+
+    public string GetActiveCustomBagId(BagKind kind) =>
+        kind == BagKind.Regular ? _regularCustomBagId : _monsterCustomBagId;
 
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     private void RequestSelectBagServerRpc(BagKind kind, byte index, RpcParams rpcParams = default)
@@ -552,6 +588,25 @@ public class BagManager : NetworkBehaviour
     {
         var pool = GetOfflinePool(kind);
         pool.Clear();
+
+        string customId = kind == BagKind.Regular ? _regularCustomBagId : _monsterCustomBagId;
+        if (!string.IsNullOrEmpty(customId))
+        {
+            var customBag = CustomBagLibraryStore.Find(customId);
+            if (customBag != null && customBag.kind == kind)
+            {
+                foreach (var entry in customBag.entries)
+                    if (entry != null && !string.IsNullOrEmpty(entry.content) && entry.count > 0)
+                        pool.Add(new BagEntryState { Content = entry.content, Count = entry.count });
+                return;
+            }
+
+            if (kind == BagKind.Regular) _regularCustomBagId = "";
+            else _monsterCustomBagId = "";
+            PlayerPrefs.DeleteKey(kind == BagKind.Regular ? "RegularCustomBagId" : "MonsterCustomBagId");
+            PlayerPrefs.Save();
+        }
+
         var def = ActiveDefinition(kind);
         if (def == null) return;
         foreach (var e in def.entries)
