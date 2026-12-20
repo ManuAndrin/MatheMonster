@@ -47,6 +47,10 @@ public class MainMenuUI : MonoBehaviour
     private Rect _monsterBagDropScreenRect;
     private string _regularBagDropCustomId = "";
     private string _monsterBagDropCustomId = "";
+    private string _regularBagDropReference = "";
+    private string _monsterBagDropReference = "";
+    private string _regularBagDropSetId = "";
+    private string _monsterBagDropSetId = "";
     private Vector2 _numberBagEditorScroll;
     private Vector2 _monsterBagEditorScroll;
     private Vector2 _numberBagAddScroll;
@@ -98,6 +102,8 @@ public class MainMenuUI : MonoBehaviour
 
         _regularBagDropScreenRect = _monsterBagDropScreenRect = new Rect();
         _regularBagDropCustomId = _monsterBagDropCustomId = "";
+        _regularBagDropReference = _monsterBagDropReference = "";
+        _regularBagDropSetId = _monsterBagDropSetId = "";
         if (_copyDialogKind != CopyDialogKind.None)
         {
             DrawCopyDialog();
@@ -574,6 +580,8 @@ public class MainMenuUI : MonoBehaviour
         if (string.IsNullOrEmpty(reference))
         {
             GUI.Box(rect, GUIContent.none, _panelBoxStyle);
+            RegisterBagDropTarget(kind, new Rect(rect.x + 8f, rect.y + 8f, rect.width - 16f, rect.height - 16f),
+                "", "", set.id);
             GUI.Label(new Rect(rect.x + 14f, rect.y + 12f, rect.width - 28f, 38f), title, _sectionStyle);
             GUI.Label(new Rect(rect.x + 16f, rect.y + 66f, rect.width - 32f, 54f),
                 "This slot is empty.", _hintStyle);
@@ -1018,7 +1026,13 @@ public class MainMenuUI : MonoBehaviour
 
         Rect rowsRect = new Rect(contentsPanel.x + 6f, contentsPanel.y + 34f,
             contentsPanel.width - 12f, contentsPanel.height - 42f);
-        RegisterBagDropTarget(kind, rowsRect, custom != null ? custom.id : "");
+        string sourceReference = custom != null ? "custom:" + custom.id :
+            official != null ? "official:" + _selectedOfficialBagIndex : "";
+        BagSetLibraryStore.SetData dropOwnerSet = BagSetLibraryStore.Find(_selectedBagSetId);
+        string dropSetId = dropOwnerSet != null &&
+            BagSetLibraryStore.GetBag(dropOwnerSet, kind) == sourceReference ? dropOwnerSet.id : "";
+        RegisterBagDropTarget(kind, rowsRect, custom != null ? custom.id : "",
+            sourceReference, dropSetId);
         int entryCount = GetSelectedEntryCount(custom, official);
         float entryRowHeight = 58f;
         Rect rowsContent = new Rect(0f, 0f, rowsRect.width - 18f,
@@ -1424,7 +1438,8 @@ public class MainMenuUI : MonoBehaviour
         }
     }
 
-    private void RegisterBagDropTarget(BagKind kind, Rect guiRect, string customId)
+    private void RegisterBagDropTarget(BagKind kind, Rect guiRect, string customId,
+        string sourceReference, string setId)
     {
         Vector2 screenPosition = GUIUtility.GUIToScreenPoint(guiRect.position);
         Rect screenRect = new Rect(screenPosition, guiRect.size);
@@ -1432,11 +1447,15 @@ public class MainMenuUI : MonoBehaviour
         {
             _monsterBagDropScreenRect = screenRect;
             _monsterBagDropCustomId = customId;
+            _monsterBagDropReference = sourceReference;
+            _monsterBagDropSetId = setId;
         }
         else
         {
             _regularBagDropScreenRect = screenRect;
             _regularBagDropCustomId = customId;
+            _regularBagDropReference = sourceReference;
+            _regularBagDropSetId = setId;
         }
     }
 
@@ -1446,27 +1465,64 @@ public class MainMenuUI : MonoBehaviour
         if (!_isDraggingBagTile || (current.type != EventType.MouseUp && current.rawType != EventType.MouseUp)) return;
 
         Vector2 screenMouse = GUIUtility.GUIToScreenPoint(current.mousePosition);
+        bool hitTarget = false;
         string customId = "";
+        string sourceReference = "";
+        string setId = "";
         BagKind destinationKind = BagKind.Regular;
-        if (!string.IsNullOrEmpty(_regularBagDropCustomId) && _regularBagDropScreenRect.Contains(screenMouse))
+
+        if (_regularBagDropScreenRect.Contains(screenMouse))
         {
+            hitTarget = true;
             customId = _regularBagDropCustomId;
-            destinationKind = BagKind.Regular;
+            sourceReference = _regularBagDropReference;
+            setId = _regularBagDropSetId;
         }
-        else if (!string.IsNullOrEmpty(_monsterBagDropCustomId) && _monsterBagDropScreenRect.Contains(screenMouse))
+        else if (_monsterBagDropScreenRect.Contains(screenMouse))
         {
-            customId = _monsterBagDropCustomId;
+            hitTarget = true;
             destinationKind = BagKind.Monster;
+            customId = _monsterBagDropCustomId;
+            sourceReference = _monsterBagDropReference;
+            setId = _monsterBagDropSetId;
         }
 
-        if (!string.IsNullOrEmpty(customId))
+        if (hitTarget)
         {
-            if (CustomBagLibraryStore.AddEntry(customId, _draggedTileContent, 1))
+            if (string.IsNullOrEmpty(customId))
+            {
+                string bagName = destinationKind == BagKind.Monster ? "My Monster Bag" : "My Normal Bag";
+                CustomBagLibraryStore.CustomBagData created = null;
+                if (!string.IsNullOrEmpty(sourceReference))
+                    created = CloneBagReference(destinationKind, sourceReference, bagName);
+                else if (!string.IsNullOrEmpty(setId))
+                    created = CustomBagLibraryStore.Create(destinationKind, bagName);
+
+                if (created != null)
+                {
+                    customId = created.id;
+                    if (!string.IsNullOrEmpty(setId))
+                    {
+                        BagSetLibraryStore.SetBag(setId, destinationKind, "custom:" + customId);
+                        BagSetLibraryStore.SetData owner = BagSetLibraryStore.Find(setId);
+                        if (owner != null) ApplyBagSet(owner);
+                    }
+                    else
+                    {
+                        BagManager manager = BagManager.Instance;
+                        if (manager != null) manager.RequestSelectCustomBag(destinationKind, customId);
+                    }
+                }
+            }
+
+            if (!string.IsNullOrEmpty(customId) &&
+                CustomBagLibraryStore.AddEntry(customId, _draggedTileContent, 1))
             {
                 BagManager manager = BagManager.Instance;
                 if (manager != null) manager.RequestSelectCustomBag(destinationKind, customId);
             }
         }
+
         _isDraggingBagTile = false;
         _draggedTileContent = "";
         current.Use();
