@@ -83,6 +83,12 @@ public static class CustomBagLibraryStore
             return false;
 
         content = content.Trim();
+        if (content.Length > 32) return false;
+        int total = 0;
+        foreach (CustomBagEntryData entry in bag.entries)
+            if (entry != null) total += entry.count;
+        if (total + count > 50000) return false;
+
         CustomBagEntryData existing = bag.entries.Find(e => e != null && e.content == content);
         if (existing == null) bag.entries.Add(new CustomBagEntryData { content = content, count = count });
         else existing.count = Mathf.Min(9999, existing.count + count);
@@ -97,7 +103,14 @@ public static class CustomBagLibraryStore
         CustomBagEntryData entry = bag.entries.Find(e => e != null && e.content == content);
         if (entry == null) return false;
         if (count <= 0) bag.entries.Remove(entry);
-        else entry.count = Mathf.Min(count, 9999);
+        else
+        {
+            int otherTotal = 0;
+            foreach (CustomBagEntryData other in bag.entries)
+                if (other != null && other != entry) otherTotal += other.count;
+            if (otherTotal + count > 50000) return false;
+            entry.count = Mathf.Min(count, 9999);
+        }
         Save();
         return true;
     }
