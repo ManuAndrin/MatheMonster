@@ -45,6 +45,8 @@ public class MainMenuUI : MonoBehaviour
     private Vector2 _numberBagAddScroll;
     private Vector2 _monsterBagAddScroll;
     private string _selectedBagSetId = "default-level-one";
+    private string _renameBagSetName = "My Set";
+    private readonly Dictionary<string, string> _bagRenameDrafts = new Dictionary<string, string>();
     private BagKind _bagPickerKind = BagKind.Regular;
     private bool _bagPickerOpen;
     private bool _bagSetSelectionInitialized;
@@ -323,10 +325,14 @@ public class MainMenuUI : MonoBehaviour
         GUI.Label(new Rect(editor.x, editor.y, editor.width, 40f), selectedSet.displayName, _sectionStyle);
         if (!selectedSet.isDefault)
         {
-            string renamed = GUI.TextField(new Rect(editor.x + 8f, editor.y + 44f, editor.width - 130f, 30f),
-                selectedSet.displayName);
+            _renameBagSetName = GUI.TextField(new Rect(editor.x + 8f, editor.y + 44f, editor.width - 130f, 30f),
+                _renameBagSetName);
             if (GUI.Button(new Rect(editor.xMax - 112f, editor.y + 44f, 104f, 30f), "Rename", _sideButtonStyle))
-                BagSetLibraryStore.Rename(selectedSet.id, renamed);
+            {
+                BagSetLibraryStore.Rename(selectedSet.id, _renameBagSetName);
+                selectedSet = BagSetLibraryStore.Find(selectedSet.id);
+                _renameBagSetName = selectedSet != null ? selectedSet.displayName : _renameBagSetName;
+            }
             if (GUI.Button(new Rect(editor.xMax - 112f, editor.y + 80f, 104f, 30f), "Delete Set", _sideButtonStyle))
             {
                 BagSetLibraryStore.Delete(selectedSet.id);
@@ -386,6 +392,7 @@ public class MainMenuUI : MonoBehaviour
     {
         if (set == null) return;
         _selectedBagSetId = set.id;
+        _renameBagSetName = set.displayName;
         PlayerPrefs.SetString("SelectedBagSetId", set.id);
         PlayerPrefs.Save();
         ApplyBagSet(set);
@@ -719,9 +726,17 @@ public class MainMenuUI : MonoBehaviour
         float top = right.y + 52f;
         if (custom != null)
         {
-            _renameCustomBag = GUI.TextField(new Rect(right.x + 16f, top, right.width - 126f, 30f), _renameCustomBag);
+            string renameDraft;
+            if (!_bagRenameDrafts.TryGetValue(custom.id, out renameDraft))
+                renameDraft = custom.displayName;
+            renameDraft = GUI.TextField(new Rect(right.x + 16f, top, right.width - 126f, 30f), renameDraft);
+            _bagRenameDrafts[custom.id] = renameDraft;
             if (GUI.Button(new Rect(right.xMax - 102f, top, 86f, 30f), "Rename", _sideButtonStyle))
-                CustomBagLibraryStore.Rename(custom.id, _renameCustomBag);
+            {
+                CustomBagLibraryStore.Rename(custom.id, renameDraft);
+                var renamedBag = CustomBagLibraryStore.Find(custom.id);
+                if (renamedBag != null) _bagRenameDrafts[custom.id] = renamedBag.displayName;
+            }
             top += 38f;
         }
         else
