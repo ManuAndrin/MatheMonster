@@ -1151,7 +1151,7 @@ public class MainMenuUI : MonoBehaviour
         float iconSize = Mathf.Min(46f, rect.height - 6f);
         DrawBallIcon(new Rect(rect.x + 4f, rect.y + (rect.height - iconSize) * 0.5f,
             iconSize, iconSize), content, kind);
-        GUI.Label(new Rect(rect.xMax - 58f, rect.y + 8f, 48f, 34f),
+        GUI.Label(new Rect(rect.xMax - 52f, rect.y + 8f, 44f, 34f),
             count.ToString(), _sectionStyle);
         if (!editable) return;
         if (GUI.Button(new Rect(rect.xMax - 106f, rect.y + 12f, 24f, 28f), "−", _sideButtonStyle))
