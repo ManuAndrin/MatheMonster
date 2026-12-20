@@ -37,7 +37,13 @@ public class MainMenuUI : MonoBehaviour
     private int _selectedOfficialBagIndex = -1;
     private BagKind _selectedOfficialBagKind = BagKind.Regular;
     private string _bagAddCategory = "All";
+    private string _numberBagAddCategory = "All";
+    private string _monsterBagAddCategory = "All";
     private Vector2 _bagAddScroll;
+    private Vector2 _numberBagEditorScroll;
+    private Vector2 _monsterBagEditorScroll;
+    private Vector2 _numberBagAddScroll;
+    private Vector2 _monsterBagAddScroll;
     private string _selectedBagSetId = "default-level-one";
     private BagKind _bagPickerKind = BagKind.Regular;
     private bool _bagPickerOpen;
@@ -748,8 +754,12 @@ public class MainMenuUI : MonoBehaviour
             right.height - (top - right.y) - addAreaHeight - 52f);
         GUI.Label(new Rect(contentsRect.x, contentsRect.y, contentsRect.width, 26f), "Contents", _sectionStyle);
         Rect rowsRect = new Rect(contentsRect.x, contentsRect.y + 30f, contentsRect.width, contentsRect.height - 30f);
-        _bagEditorScroll = GUI.BeginScrollView(rowsRect, _bagEditorScroll,
-            new Rect(0f, 0f, rowsRect.width - 18f, Mathf.Max(rowsRect.height, GetSelectedEntryCount(custom, official) * 46f + 8f)));
+        Rect rowsContent = new Rect(0f, 0f, rowsRect.width - 18f,
+            Mathf.Max(rowsRect.height, GetSelectedEntryCount(custom, official) * 46f + 8f));
+        if (kind == BagKind.Monster)
+            _monsterBagEditorScroll = GUI.BeginScrollView(rowsRect, _monsterBagEditorScroll, rowsContent);
+        else
+            _numberBagEditorScroll = GUI.BeginScrollView(rowsRect, _numberBagEditorScroll, rowsContent);
         float rowY = 4f;
         var entries = custom != null ? custom.entries : null;
         if (custom != null)
@@ -778,6 +788,7 @@ public class MainMenuUI : MonoBehaviour
         GUI.Label(new Rect(right.x + 16f, addY, right.width - 32f, 26f),
             custom != null ? "Add Balls" : "Available Ball Types", _sectionStyle);
         addY += 30f;
+        string selectedCategory = kind == BagKind.Monster ? _monsterBagAddCategory : _numberBagAddCategory;
         string[] categories = kind == BagKind.Monster
             ? new[] { "All", "Monster" }
             : new[] { "All", "Numbers", "Operators", "Functions", "Letters", "Text", "Other" };
@@ -785,17 +796,25 @@ public class MainMenuUI : MonoBehaviour
         for (int i = 0; i < categories.Length; i++)
         {
             float w = Mathf.Min(82f, (right.width - 36f) / categories.Length);
-            GUI.backgroundColor = _bagAddCategory == categories[i] ? new Color(0.4f, 0.9f, 0.8f) : Color.white;
+            GUI.backgroundColor = selectedCategory == categories[i] ? new Color(0.4f, 0.9f, 0.8f) : Color.white;
             if (GUI.Button(new Rect(categoryX, addY, w, 25f), categories[i], _sideButtonStyle))
-                _bagAddCategory = categories[i];
+            {
+                selectedCategory = categories[i];
+                if (kind == BagKind.Monster) _monsterBagAddCategory = selectedCategory;
+                else _numberBagAddCategory = selectedCategory;
+            }
             GUI.backgroundColor = Color.white;
             categoryX += w + 3f;
         }
         addY += 30f;
         Rect catalogRect = new Rect(right.x + 12f, addY, right.width - 24f, right.yMax - addY - 10f);
-        _bagAddScroll = GUI.BeginScrollView(catalogRect, _bagAddScroll,
-            new Rect(0f, 0f, catalogRect.width - 18f, 4000f));
-        DrawBagAddCatalog(new Rect(4f, 0f, catalogRect.width - 26f, 4000f), kind, custom, manager);
+        Rect catalogContent = new Rect(0f, 0f, catalogRect.width - 18f, 4000f);
+        if (kind == BagKind.Monster)
+            _monsterBagAddScroll = GUI.BeginScrollView(catalogRect, _monsterBagAddScroll, catalogContent);
+        else
+            _numberBagAddScroll = GUI.BeginScrollView(catalogRect, _numberBagAddScroll, catalogContent);
+        DrawBagAddCatalog(new Rect(4f, 0f, catalogRect.width - 26f, 4000f),
+            kind, custom, manager, selectedCategory);
         GUI.EndScrollView();
 
     }
@@ -812,7 +831,7 @@ public class MainMenuUI : MonoBehaviour
         DrawBallIcon(new Rect(rect.x + 4f, rect.y + 3f, 34f, 34f), content, kind);
         GUI.Label(new Rect(rect.x + 46f, rect.y + 4f, rect.width - 170f, 32f),
             string.IsNullOrEmpty(content) ? "(blank)" : content, _hintStyle);
-        GUI.Label(new Rect(rect.xMax - 112f, rect.y + 4f, 52f, 32f), "× " + count, _hintStyle);
+        GUI.Label(new Rect(rect.xMax - 112f, rect.y + 4f, 52f, 32f), count.ToString(), _hintStyle);
         if (!editable) return;
         if (GUI.Button(new Rect(rect.xMax - 58f, rect.y + 5f, 25f, 28f), "−", _sideButtonStyle))
             CustomBagLibraryStore.SetEntryCount(customId, content, count - 1);
@@ -821,7 +840,7 @@ public class MainMenuUI : MonoBehaviour
     }
 
     private void DrawBagAddCatalog(Rect rect, BagKind kind,
-        CustomBagLibraryStore.CustomBagData custom, BagManager manager)
+        CustomBagLibraryStore.CustomBagData custom, BagManager manager, string selectedCategory)
     {
         BagLibrary library = manager == null ? null :
             (kind == BagKind.Monster ? manager.MonsterLibrary : manager.Library);
@@ -844,7 +863,7 @@ public class MainMenuUI : MonoBehaviour
         foreach (string content in catalog)
         {
             string category = BagCatalogCategory(content, kind);
-            if (_bagAddCategory != "All" && category != _bagAddCategory) continue;
+            if (selectedCategory != "All" && category != selectedCategory) continue;
             shown++;
             DrawBallIcon(new Rect(rect.x + 4f, y + 2f, 30f, 30f), content, kind);
             GUI.Label(new Rect(rect.x + 42f, y + 2f, rect.width - 108f, 30f), content, _hintStyle);
