@@ -192,7 +192,7 @@ public class MiniBoardWindow : MonoBehaviour
         textRect.offsetMin = new Vector2(8f, 2f);
         textRect.offsetMax = new Vector2(-8f, -2f);
         var inputText = textGo.AddComponent<Text>();
-        inputText.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        inputText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         inputText.fontSize = 19;
         inputText.color = Color.white;
         inputText.alignment = TextAnchor.MiddleLeft;
@@ -253,7 +253,7 @@ public class MiniBoardWindow : MonoBehaviour
         rect.anchoredPosition = anchoredPosition;
         rect.sizeDelta = sizeDelta;
         var label = go.AddComponent<Text>();
-        label.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         label.fontSize = fontSize;
         label.alignment = alignment;
         label.color = Color.white;
