@@ -1633,6 +1633,10 @@ public class MainMenuUI : MonoBehaviour
 
     private void DrawBallIcon(Rect rect, string content, BagKind kind)
     {
+        // Use the same sprite resolution path as BallVisual on the main board.
+        // The bag editor is IMGUI, so draw the resolved Sprite's atlas region
+        // rather than drawing the whole texture (which can show neighbouring
+        // sprites or stretch a non-square tile).
         BallSpriteFactory factory = BallSpriteFactory.Instance;
         Sprite sprite = null;
         if (factory != null)
@@ -1640,32 +1644,51 @@ public class MainMenuUI : MonoBehaviour
             if (MonsterRegistry.IsMonster(content))
             {
                 BallTypeDefinition monsterDefinition = factory.FindMonsterDefinition(content);
-                if (monsterDefinition != null) sprite = monsterDefinition.Sprite;
+                if (monsterDefinition != null)
+                    sprite = monsterDefinition.Sprite;
             }
+
             if (sprite == null)
-                sprite = factory.ResolveSprite(null, content, BallShapes.ShapeOf(content),
-                    string.IsNullOrWhiteSpace(content));
+            {
+                string displayedContent = (content ?? string.Empty).Trim();
+                bool isBlank = string.IsNullOrWhiteSpace(displayedContent);
+                sprite = factory.ResolveSprite(null, displayedContent,
+                    isBlank ? BallShape.Text : BallShapes.ShapeOf(displayedContent), isBlank);
+            }
         }
 
-        if (sprite != null && sprite.texture != null)
-        {
-            Texture2D texture = sprite.texture;
-            Vector2[] uvs = sprite.uv;
-            float minX = 1f, minY = 1f, maxX = 0f, maxY = 0f;
-            foreach (Vector2 uv in uvs)
-            {
-                minX = Mathf.Min(minX, uv.x);
-                minY = Mathf.Min(minY, uv.y);
-                maxX = Mathf.Max(maxX, uv.x);
-                maxY = Mathf.Max(maxY, uv.y);
-            }
-            Rect texCoords = Rect.MinMaxRect(minX, minY, maxX, maxY);
-            GUI.DrawTextureWithTexCoords(rect, texture, texCoords, true);
-        }
-        else
+        if (sprite == null || sprite.texture == null)
         {
             GUI.Box(rect, string.IsNullOrEmpty(content) ? "□" : content, _sideButtonStyle);
+            return;
         }
+
+        Rect textureRect = sprite.textureRect;
+        Texture2D texture = sprite.texture;
+        Rect uvRect = new Rect(
+            textureRect.x / texture.width,
+            textureRect.y / texture.height,
+            textureRect.width / texture.width,
+            textureRect.height / texture.height);
+
+        // Match the board tile's proportions and keep it centred in the slot.
+        float aspect = sprite.rect.height > 0f
+            ? sprite.rect.width / sprite.rect.height
+            : 1f;
+        float drawWidth = rect.width;
+        float drawHeight = drawWidth / Mathf.Max(0.01f, aspect);
+        if (drawHeight > rect.height)
+        {
+            drawHeight = rect.height;
+            drawWidth = drawHeight * aspect;
+        }
+
+        Rect drawRect = new Rect(
+            rect.center.x - drawWidth * 0.5f,
+            rect.center.y - drawHeight * 0.5f,
+            drawWidth,
+            drawHeight);
+        GUI.DrawTextureWithTexCoords(drawRect, texture, uvRect, true);
     }
 
     private void DrawTiles()
