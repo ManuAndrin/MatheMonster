@@ -62,6 +62,9 @@ public class MainMenuUI : MonoBehaviour
             case MenuScreen.Settings: DrawSettings(); break;
             case MenuScreen.Collection: DrawCollection(); break;
         }
+
+        if (GUI.Button(new Rect(Screen.width - 104f, Screen.height - 44f, 88f, 30f), "Quit", _sideButtonStyle))
+            QuitGame();
     }
 
     private void DrawTopBar()
