@@ -1035,23 +1035,8 @@ public class MainMenuUI : MonoBehaviour
             ? new[] { "All", "Monster" }
             : new[] { "All", "Numbers", "Operators", "Functions", "Letters", "Text", "Other" };
 
-        if (_bagLibraryFilterOpen)
-        {
-            float popupHeight = categories.Length * 30f + 8f;
-            Rect popup = new Rect(panel.xMax - Mathf.Min(156f, panel.width - 16f) - 8f,
-                controlsY + 32f, Mathf.Min(156f, panel.width - 16f), popupHeight);
-            GUI.Box(popup, GUIContent.none, _panelBoxStyle);
-            for (int i = 0; i < categories.Length; i++)
-            {
-                string category = categories[i];
-                if (GUI.Button(new Rect(popup.x + 4f, popup.y + 4f + i * 30f,
-                    popup.width - 8f, 28f), category, _sideButtonStyle))
-                {
-                    _bagLibraryCategory = category;
-                    _bagLibraryFilterOpen = false;
-                }
-            }
-        }
+        if (System.Array.IndexOf(categories, _bagLibraryCategory) < 0)
+            _bagLibraryCategory = "All";
 
         GUI.Label(new Rect(panel.x + 8f, controlsY + 34f, panel.width - 16f, 22f),
             "Filter: " + _bagLibraryCategory, _hintStyle);
@@ -1091,6 +1076,26 @@ public class MainMenuUI : MonoBehaviour
                 "No matching tiles.", _hintStyle);
 
         GUI.EndScrollView();
+
+        // Draw the category menu last so it stays above the scrolling library list.
+        if (_bagLibraryFilterOpen)
+        {
+            float popupHeight = categories.Length * 30f + 8f;
+            Rect popup = new Rect(panel.xMax - Mathf.Min(156f, panel.width - 16f) - 8f,
+                controlsY + 32f, Mathf.Min(156f, panel.width - 16f), popupHeight);
+            GUI.Box(popup, GUIContent.none, _panelBoxStyle);
+            for (int i = 0; i < categories.Length; i++)
+            {
+                string category = categories[i];
+                if (GUI.Button(new Rect(popup.x + 4f, popup.y + 4f + i * 30f,
+                    popup.width - 8f, 28f), category, _sideButtonStyle))
+                {
+                    _bagLibraryCategory = category;
+                    _bagLibraryFilterOpen = false;
+                }
+            }
+        }
+
         if (kind == BagKind.Monster) _monsterBagAddScroll = scroll;
         else _numberBagAddScroll = scroll;
     }
