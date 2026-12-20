@@ -1633,62 +1633,139 @@ public class MainMenuUI : MonoBehaviour
 
     private void DrawBallIcon(Rect rect, string content, BagKind kind)
     {
-        // Use the same sprite resolution path as BallVisual on the main board.
-        // The bag editor is IMGUI, so draw the resolved Sprite's atlas region
-        // rather than drawing the whole texture (which can show neighbouring
-        // sprites or stretch a non-square tile).
+        // Mirror TileRackUI.BuildTile: bag tiles have a coloured tile body,
+        // the same resolved sprite, and the same compact content label.
+        bool isMonster = kind == BagKind.Monster || MonsterRegistry.IsMonster(content);
+        Color tileColor = isMonster
+            ? new Color(0xE5 / 255f, 0xBE / 255f, 0x3E / 255f, 1f)
+            : new Color(0x0B / 255f, 0x54 / 255f, 0x72 / 255f, 1f);
+
+        Color previousColor = GUI.color;
+        GUI.color = tileColor;
+        GUI.DrawTexture(rect, Texture2D.whiteTexture);
+        GUI.color = previousColor;
+
+        string displayContent = (content ?? string.Empty).Trim();
+        var multiDefinition = isMonster
+            ? MultiBallMonsterFactory.FindDefinition(displayContent)
+            : null;
+        bool isMultiBall = multiDefinition != null &&
+            multiDefinition.Components != null && multiDefinition.Components.Count > 0;
+        string spriteContent = isMultiBall
+            ? multiDefinition.Components[0].Content
+            : displayContent;
+
+        BallClassification interpretation = GameModeHost.CurrentMode != null
+            ? GameModeHost.CurrentMode.InterpretContent(spriteContent)
+            : BallInterpreter.Interpret(spriteContent, null);
+        bool isTextBall = interpretation.Category == BallCategory.Text;
+
         BallSpriteFactory factory = BallSpriteFactory.Instance;
         Sprite sprite = null;
         if (factory != null)
         {
-            if (MonsterRegistry.IsMonster(content))
+            BallShape shape = isTextBall
+                ? BallShape.Text
+                : BallShapes.ShapeOf(spriteContent);
+            BallTypeDefinition monsterDefinition =
+                isMonster && !isMultiBall
+                    ? factory.FindMonsterDefinition(displayContent)
+                    : null;
+
+            if (monsterDefinition != null &&
+                monsterDefinition.OverrideDefaults &&
+                monsterDefinition.Sprite != null)
             {
-                BallTypeDefinition monsterDefinition = factory.FindMonsterDefinition(content);
-                if (monsterDefinition != null)
-                    sprite = monsterDefinition.Sprite;
+                sprite = monsterDefinition.Sprite;
+            }
+            else
+            {
+                BallTypeDefinition definition = factory.FindDefinition(spriteContent, shape);
+                if (definition != null && definition.Sprite != null)
+                    sprite = definition.Sprite;
+                else
+                {
+                    switch (shape)
+                    {
+                        case BallShape.DirectionalOperatorTurn:
+                        case BallShape.DirectionalOperatorStraight:
+                            sprite = factory.DirectionalOperator;
+                            break;
+                        case BallShape.Function:
+                            sprite = factory.Function;
+                            break;
+                        case BallShape.NonDirectionalOperator:
+                            sprite = factory.NonDirectionalOperator;
+                            break;
+                        case BallShape.FunctionalOperator:
+                        case BallShape.Text:
+                            sprite = factory.EmptyText;
+                            break;
+                        default:
+                            sprite = string.IsNullOrEmpty(spriteContent)
+                                ? factory.Empty
+                                : factory.Number;
+                            break;
+                    }
+                }
+            }
+        }
+
+        // Leave a little room around the sprite, just as the rack's Image
+        // component preserves the sprite's aspect ratio inside an 80x80 tile.
+        if (sprite != null && sprite.texture != null)
+        {
+            Texture2D texture = sprite.texture;
+            Rect textureRect = sprite.textureRect;
+            Rect uvRect = new Rect(
+                textureRect.x / texture.width,
+                textureRect.y / texture.height,
+                textureRect.width / texture.width,
+                textureRect.height / texture.height);
+
+            float maxWidth = rect.width * 0.88f;
+            float maxHeight = rect.height * 0.88f;
+            float aspect = sprite.rect.height > 0f
+                ? sprite.rect.width / sprite.rect.height
+                : 1f;
+            float drawWidth = maxWidth;
+            float drawHeight = drawWidth / Mathf.Max(0.01f, aspect);
+            if (drawHeight > maxHeight)
+            {
+                drawHeight = maxHeight;
+                drawWidth = drawHeight * aspect;
             }
 
-            if (sprite == null)
-            {
-                string displayedContent = (content ?? string.Empty).Trim();
-                bool isBlank = string.IsNullOrWhiteSpace(displayedContent);
-                sprite = factory.ResolveSprite(null, displayedContent,
-                    isBlank ? BallShape.Text : BallShapes.ShapeOf(displayedContent), isBlank);
-            }
+            Rect spriteRect = new Rect(
+                rect.center.x - drawWidth * 0.5f,
+                rect.center.y - drawHeight * 0.5f,
+                drawWidth,
+                drawHeight);
+            GUI.DrawTextureWithTexCoords(spriteRect, texture, uvRect, true);
         }
 
-        if (sprite == null || sprite.texture == null)
+        string fullLabel = isMultiBall && multiDefinition != null
+            ? multiDefinition.TypeName
+            : (isTextBall ? spriteContent : BallShapes.DisplayGlyph(spriteContent));
+        string label = BallLabelFormatter.ToDisplayString(fullLabel);
+        if (!string.IsNullOrEmpty(label))
         {
-            GUI.Box(rect, string.IsNullOrEmpty(content) ? "□" : content, _sideButtonStyle);
-            return;
+            GUIStyle labelStyle = new GUIStyle(_sectionStyle);
+            labelStyle.alignment = TextAnchor.MiddleCenter;
+            labelStyle.fontSize = isMultiBall ? 12 :
+                label.Length >= 5 ? 12 :
+                label.Length == 4 ? 14 :
+                label.Length == 3 ? 17 : 20;
+            labelStyle.fontStyle = FontStyle.Bold;
+            labelStyle.normal.textColor = isMonster ? Color.black : Color.white;
+
+            Rect labelRect = new Rect(
+                rect.x + 2f,
+                rect.y + rect.height * 0.57f,
+                rect.width - 4f,
+                rect.height * 0.39f);
+            GUI.Label(labelRect, label, labelStyle);
         }
-
-        Rect textureRect = sprite.textureRect;
-        Texture2D texture = sprite.texture;
-        Rect uvRect = new Rect(
-            textureRect.x / texture.width,
-            textureRect.y / texture.height,
-            textureRect.width / texture.width,
-            textureRect.height / texture.height);
-
-        // Match the board tile's proportions and keep it centred in the slot.
-        float aspect = sprite.rect.height > 0f
-            ? sprite.rect.width / sprite.rect.height
-            : 1f;
-        float drawWidth = rect.width;
-        float drawHeight = drawWidth / Mathf.Max(0.01f, aspect);
-        if (drawHeight > rect.height)
-        {
-            drawHeight = rect.height;
-            drawWidth = drawHeight * aspect;
-        }
-
-        Rect drawRect = new Rect(
-            rect.center.x - drawWidth * 0.5f,
-            rect.center.y - drawHeight * 0.5f,
-            drawWidth,
-            drawHeight);
-        GUI.DrawTextureWithTexCoords(drawRect, texture, uvRect, true);
     }
 
     private void DrawTiles()
