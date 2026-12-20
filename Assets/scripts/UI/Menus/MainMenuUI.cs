@@ -834,9 +834,15 @@ public class MainMenuUI : MonoBehaviour
         GUI.Label(new Rect(rect.xMax - 112f, rect.y + 4f, 52f, 32f), count.ToString(), _hintStyle);
         if (!editable) return;
         if (GUI.Button(new Rect(rect.xMax - 58f, rect.y + 5f, 25f, 28f), "−", _sideButtonStyle))
+        {
             CustomBagLibraryStore.SetEntryCount(customId, content, count - 1);
+            if (BagManager.Instance != null) BagManager.Instance.RequestSelectCustomBag(kind, customId);
+        }
         if (GUI.Button(new Rect(rect.xMax - 29f, rect.y + 5f, 25f, 28f), "+", _sideButtonStyle))
+        {
             CustomBagLibraryStore.AddEntry(customId, content, 1);
+            if (BagManager.Instance != null) BagManager.Instance.RequestSelectCustomBag(kind, customId);
+        }
     }
 
     private void DrawBagAddCatalog(Rect rect, BagKind kind,
@@ -868,7 +874,10 @@ public class MainMenuUI : MonoBehaviour
             DrawBallIcon(new Rect(rect.x + 4f, y + 2f, 30f, 30f), content, kind);
             GUI.Label(new Rect(rect.x + 42f, y + 2f, rect.width - 108f, 30f), content, _hintStyle);
             if (custom != null && GUI.Button(new Rect(rect.xMax - 58f, y + 2f, 54f, 28f), "Add", _sideButtonStyle))
+            {
                 CustomBagLibraryStore.AddEntry(custom.id, content, 1);
+                if (manager != null) manager.RequestSelectCustomBag(kind, custom.id);
+            }
             y += 36f;
         }
         if (shown == 0)
