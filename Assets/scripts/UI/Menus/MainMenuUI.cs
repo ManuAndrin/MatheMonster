@@ -52,6 +52,11 @@ public class MainMenuUI : MonoBehaviour
     private Vector2 _bagPickerScroll;
     private bool _bagSetSelectionInitialized;
     private enum BagEditorTab { Sets, NormalBags, MonsterBags }
+    private class BagLibraryTile
+    {
+        public string content;
+        public BagKind kind;
+    }
     private BagEditorTab _bagEditorTab = BagEditorTab.Sets;
     private bool _showCustomBagSets;
     private string _editingBagSetId = "";
@@ -1031,9 +1036,7 @@ public class MainMenuUI : MonoBehaviour
         if (GUI.Button(filterButton, "☷", _sideButtonStyle))
             _bagLibraryFilterOpen = !_bagLibraryFilterOpen;
 
-        string[] categories = kind == BagKind.Monster
-            ? new[] { "All", "Monster" }
-            : new[] { "All", "Numbers", "Operators", "Functions", "Letters", "Text", "Other" };
+        string[] categories = { "All", "Numbers", "Operators", "Functions", "Letters", "Text", "Other", "Monster" };
 
         if (System.Array.IndexOf(categories, _bagLibraryCategory) < 0)
             _bagLibraryCategory = "All";
@@ -1043,11 +1046,11 @@ public class MainMenuUI : MonoBehaviour
 
         Rect listRect = new Rect(panel.x + 6f, controlsY + 58f,
             panel.width - 12f, panel.yMax - (controlsY + 58f) - 8f);
-        List<string> catalog = BuildBagLibraryCatalog(kind, manager);
-        catalog.RemoveAll(content =>
-            (_bagLibraryCategory != "All" && BagCatalogCategory(content, kind) != _bagLibraryCategory) ||
+        List<BagLibraryTile> catalog = BuildBagLibraryCatalog(manager);
+        catalog.RemoveAll(tile =>
+            (_bagLibraryCategory != "All" && BagCatalogCategory(tile.content, tile.kind) != _bagLibraryCategory) ||
             (!string.IsNullOrEmpty(_bagLibrarySearch) &&
-             content.IndexOf(_bagLibrarySearch, System.StringComparison.OrdinalIgnoreCase) < 0));
+             tile.content.IndexOf(_bagLibrarySearch, System.StringComparison.OrdinalIgnoreCase) < 0));
         float rowHeight = 54f;
         Rect view = new Rect(0f, 0f, listRect.width - 18f,
             Mathf.Max(listRect.height, catalog.Count * rowHeight + 8f));
@@ -1055,19 +1058,28 @@ public class MainMenuUI : MonoBehaviour
         scroll = GUI.BeginScrollView(listRect, scroll, view);
 
         float y = 4f;
-        foreach (string content in catalog)
+        foreach (BagLibraryTile tile in catalog)
         {
             Rect itemRect = new Rect(4f, y, view.width - 8f, 50f);
             GUI.Box(itemRect, GUIContent.none, _panelBoxStyle);
-            DrawBallIcon(new Rect(itemRect.x + 5f, itemRect.y + 4f, 42f, 42f), content, kind);
+            DrawBallIcon(new Rect(itemRect.x + 5f, itemRect.y + 4f, 42f, 42f),
+                tile.content, tile.kind);
             GUI.Label(new Rect(itemRect.x + 54f, itemRect.y + 4f,
-                Mathf.Max(30f, itemRect.width - 116f), 42f), content, _hintStyle);
+                Mathf.Max(30f, itemRect.width - 116f), 42f), tile.content, _hintStyle);
 
-            if (custom != null && GUI.Button(new Rect(itemRect.xMax - 56f, itemRect.y + 9f,
-                50f, 32f), "Add", _sideButtonStyle))
+            if (custom != null && tile.kind == kind)
             {
-                CustomBagLibraryStore.AddEntry(custom.id, content, 1);
-                if (manager != null) manager.RequestSelectCustomBag(kind, custom.id);
+                if (GUI.Button(new Rect(itemRect.xMax - 56f, itemRect.y + 9f,
+                    50f, 32f), "Add", _sideButtonStyle))
+                {
+                    CustomBagLibraryStore.AddEntry(custom.id, tile.content, 1);
+                    if (manager != null) manager.RequestSelectCustomBag(kind, custom.id);
+                }
+            }
+            else if (tile.kind != kind)
+            {
+                GUI.Label(new Rect(itemRect.xMax - 86f, itemRect.y + 9f, 80f, 32f),
+                    tile.kind == BagKind.Monster ? "Monster bag" : "Normal bag", _hintStyle);
             }
             y += rowHeight;
         }
@@ -1100,25 +1112,31 @@ public class MainMenuUI : MonoBehaviour
         else _numberBagAddScroll = scroll;
     }
 
-    private List<string> BuildBagLibraryCatalog(BagKind kind, BagManager manager)
+    private List<BagLibraryTile> BuildBagLibraryCatalog(BagManager manager)
     {
-        BagLibrary library = manager == null ? null :
-            (kind == BagKind.Monster ? manager.MonsterLibrary : manager.Library);
-        var catalog = new List<string>();
-        if (library != null)
+        var catalog = new List<BagLibraryTile>();
+        AddLibraryTiles(catalog, manager == null ? null : manager.Library, BagKind.Regular);
+        AddLibraryTiles(catalog, manager == null ? null : manager.MonsterLibrary, BagKind.Monster);
+        catalog.Sort((a, b) => System.StringComparer.OrdinalIgnoreCase.Compare(a.content, b.content));
+        return catalog;
+    }
+
+    private void AddLibraryTiles(List<BagLibraryTile> catalog, BagLibrary library, BagKind kind)
+    {
+        if (library == null) return;
+        for (int i = 0; i < library.Count; i++)
         {
-            for (int i = 0; i < library.Count; i++)
+            BagDefinition definition = library.Get(i);
+            if (definition == null || definition.entries == null) continue;
+            foreach (var entry in definition.entries)
             {
-                BagDefinition definition = library.Get(i);
-                if (definition == null || definition.entries == null) continue;
-                foreach (var entry in definition.entries)
-                    if (entry != null && !string.IsNullOrWhiteSpace(entry.content) &&
-                        !catalog.Contains(entry.content))
-                        catalog.Add(entry.content);
+                if (entry == null || string.IsNullOrWhiteSpace(entry.content)) continue;
+                bool alreadyAdded = catalog.Exists(tile =>
+                    tile.kind == kind && tile.content == entry.content);
+                if (alreadyAdded) continue;
+                catalog.Add(new BagLibraryTile { content = entry.content, kind = kind });
             }
         }
-        catalog.Sort(System.StringComparer.OrdinalIgnoreCase);
-        return catalog;
     }
 
     private int GetSelectedEntryCount(CustomBagLibraryStore.CustomBagData custom, BagDefinition official)
