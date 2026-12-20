@@ -397,11 +397,11 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
     private async void ReturnToMainMenu()
     {
-        if (_busy) return;
-
         try
         {
-            if (IsConnected && _inLobby)
+            // If a connection request is still in progress, closing the socket
+            // below cancels it. Otherwise, notify the server before leaving.
+            if (!_busy && IsConnected && _inLobby)
             {
                 await SendMessageAsync(new ClientMessage
                 {
@@ -416,7 +416,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
                 );
                 ClearResumeToken();
             }
-            else if (_inQueue)
+            else if (!_busy && _inQueue)
             {
                 await SendMessageAsync(new ClientMessage { type = GameProtocol.LeaveQueue },
 #if UNITY_WEBGL && !UNITY_EDITOR
