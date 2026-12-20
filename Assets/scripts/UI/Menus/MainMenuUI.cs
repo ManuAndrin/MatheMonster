@@ -1136,11 +1136,6 @@ public class MainMenuUI : MonoBehaviour
                     _draggedBagKind = kind;
                     evt.Use();
                 }
-                else if (evt.type == EventType.MouseDrag && evt.button == 0 &&
-                    !string.IsNullOrEmpty(_draggedBagContent))
-                {
-                    Repaint();
-                }
             }
             if (custom != null && GUI.Button(new Rect(itemRect.xMax - 58f, itemRect.y + 4f, 54f, 28f), "Add", _sideButtonStyle))
             {
