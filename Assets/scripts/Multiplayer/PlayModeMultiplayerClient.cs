@@ -49,7 +49,10 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     [Header("Scene flow")]
     public string MainMenuSceneName = "MainMenu";
 
-    private string _serverUrl = "ws://127.0.0.1:5080/ws";
+    private const string DefaultServerUrl = "ws://127.0.0.1:5080/ws";
+    private string _serverUrl = DefaultServerUrl;
+    private string _serverUrlInput = DefaultServerUrl;
+    private bool _showServerSettings;
     private string _playerName = "";
     private string _joinMatchId = "";
     private int _maxPlayers = 2;
@@ -110,6 +113,8 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             return;
         }
         Instance = this;
+        _serverUrl = PlayerPrefs.GetString("MatheMonster.ServerUrl", DefaultServerUrl);
+        _serverUrlInput = _serverUrl;
         CreateEndTurnButton();
         SetMultiplayerMenuActive(true);
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -291,6 +296,8 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         else if (_showCustomGames) DrawCustomGamesScreen();
         else
         {
+            DrawServerSettings();
+            GUILayout.Space(12f);
             GUILayout.Label("QUICK MATCH", CenteredLabelStyle(26));
             GUILayout.Space(12f);
             GUILayout.Label("Choose how many players should be in your game.", CenteredLabelStyle(16));
@@ -316,6 +323,63 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         if (GUILayout.Button("← MAIN MENU", GUILayout.Height(46f)))
             ReturnToMainMenu();
         GUILayout.EndArea();
+    }
+
+    private void DrawServerSettings()
+    {
+        GUILayout.BeginVertical(GUI.skin.box);
+        GUILayout.BeginHorizontal();
+        GUILayout.Label("SERVER ADDRESS", GUILayout.ExpandWidth(true));
+        if (GUILayout.Button(_showServerSettings ? "Hide" : "Configure", GUILayout.Width(110f), GUILayout.Height(34f)))
+            _showServerSettings = !_showServerSettings;
+        GUILayout.EndHorizontal();
+
+        if (_showServerSettings)
+        {
+            GUILayout.Label("WebSocket URL (ws:// or wss://)");
+            _serverUrlInput = GUILayout.TextField(_serverUrlInput, 256);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Save Address", GUILayout.Height(40f)))
+                SaveServerAddress();
+            if (GUILayout.Button("Use Local", GUILayout.Height(40f)))
+                ResetServerAddress();
+            GUILayout.EndHorizontal();
+            GUILayout.Label("Current: " + _serverUrl, CenteredLabelStyle(12));
+        }
+        else
+        {
+            GUILayout.Label(_serverUrl, CenteredLabelStyle(13));
+        }
+        GUILayout.EndVertical();
+    }
+
+    private void SaveServerAddress()
+    {
+        string candidate = (_serverUrlInput ?? "").Trim();
+        if (!Uri.TryCreate(candidate, UriKind.Absolute, out Uri endpoint) ||
+            (endpoint.Scheme != "ws" && endpoint.Scheme != "wss") ||
+            string.IsNullOrWhiteSpace(endpoint.Host))
+        {
+            _lastError = "Enter a valid WebSocket address starting with ws:// or wss://.";
+            return;
+        }
+
+        _serverUrl = endpoint.ToString();
+        _serverUrlInput = _serverUrl;
+        PlayerPrefs.SetString("MatheMonster.ServerUrl", _serverUrl);
+        PlayerPrefs.Save();
+        _lastError = "";
+        _status = "Server address saved.";
+    }
+
+    private void ResetServerAddress()
+    {
+        _serverUrl = DefaultServerUrl;
+        _serverUrlInput = DefaultServerUrl;
+        PlayerPrefs.SetString("MatheMonster.ServerUrl", _serverUrl);
+        PlayerPrefs.Save();
+        _lastError = "";
+        _status = "Using the local server address.";
     }
 
     private GUIStyle CenteredLabelStyle(int fontSize)
