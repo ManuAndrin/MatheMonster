@@ -190,6 +190,7 @@ public class PauseMenuDialog : MonoBehaviour
         {
             PlayerPrefs.SetInt(key, next ? 1 : 0);
             PlayerPrefs.Save();
+            GUI.changed = true;
         }
     }
 
