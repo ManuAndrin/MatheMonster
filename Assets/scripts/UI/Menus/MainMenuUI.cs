@@ -1226,7 +1226,7 @@ public class MainMenuUI : MonoBehaviour
 
         float createY = panel.y + 36f;
         Rect createRect = new Rect(panel.x + 8f, createY, panel.width - 76f, 30f);
-        _libraryCreateInput = GUI.TextField(createRect, _libraryCreateInput ?? "");
+        _libraryCreateInput = GUI.TextField(createRect, _libraryCreateInput ?? "", 32);
         if (string.IsNullOrEmpty(_libraryCreateInput))
             GUI.Label(new Rect(createRect.x + 6f, createRect.y + 5f, createRect.width - 12f, 20f),
                 _bagLibraryCategory == "Text" ? "Type any text..." : "Create a tile (e.g. 12, -3, root 2)", _hintStyle);
