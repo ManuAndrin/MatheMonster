@@ -90,7 +90,11 @@ public static class CustomBagLibraryStore
         if (total + count > 50000) return false;
 
         CustomBagEntryData existing = bag.entries.Find(e => e != null && e.content == content);
-        if (existing == null) bag.entries.Add(new CustomBagEntryData { content = content, count = count });
+        if (existing == null)
+        {
+            if (bag.entries.Count >= 256) return false;
+            bag.entries.Add(new CustomBagEntryData { content = content, count = count });
+        }
         else existing.count = Mathf.Min(9999, existing.count + count);
         Save();
         return true;
