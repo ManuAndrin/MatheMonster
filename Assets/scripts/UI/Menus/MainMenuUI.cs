@@ -29,6 +29,13 @@ public class MainMenuUI : MonoBehaviour
     private Vector2 _tilesScroll;
     private int _settingsTarget = -1;
     private int _tilesTarget = -1;
+    private string _selectedCustomBagId = "";
+    private string _newCustomBagName = "My Bag";
+    private string _renameCustomBag = "";
+    private string _newBagEntryContent = "";
+    private string _newBagEntryCount = "1";
+    private BagKind _newCustomBagKind = BagKind.Regular;
+    private Vector2 _bagEditorScroll;
 
     private GUIStyle _titleStyle, _topButtonStyle, _panelButtonStyle, _backStyle;
     private GUIStyle _panelBoxStyle, _hintStyle, _sectionStyle, _sideButtonStyle;
@@ -215,10 +222,137 @@ public class MainMenuUI : MonoBehaviour
         }
         if (_collectionPage == CollectionPage.Bags)
         {
-            DrawComingSoon("Bags", () => _collectionPage = CollectionPage.Overview);
+            DrawBagEditor();
             return;
         }
         DrawTiles();
+    }
+
+    private void DrawBagEditor()
+    {
+        Rect area = ContentArea();
+        GUI.Box(area, GUIContent.none, _panelBoxStyle);
+        float sideWidth = Mathf.Clamp(area.width * 0.34f, 230f, 330f);
+        Rect side = new Rect(area.x + 14f, area.y + 14f, sideWidth, area.height - 28f);
+        Rect right = new Rect(side.xMax + 14f, side.y, area.xMax - side.xMax - 42f, side.height);
+
+        GUI.Label(new Rect(side.x, side.y, side.width, 38f), "Bags", _titleStyle);
+        if (GUI.Button(new Rect(side.x, side.yMax - 44f, 130f, 36f), "← Back", _backStyle))
+        {
+            _collectionPage = CollectionPage.Overview;
+            return;
+        }
+
+        GUILayout.BeginArea(new Rect(side.x, side.y + 46f, side.width, side.height - 100f));
+        GUILayout.Label("Official Bags (read-only)", _sectionStyle);
+        BagManager manager = BagManager.Instance;
+        if (manager != null)
+        {
+            DrawOfficialBagNames("Regular", manager.Library);
+            DrawOfficialBagNames("Monster", manager.MonsterLibrary);
+        }
+        else GUILayout.Label("Official bag library is not available in this scene.", _hintStyle);
+
+        GUILayout.Space(12);
+        GUILayout.Label("Your Custom Bags", _sectionStyle);
+        var customBags = CustomBagLibraryStore.Bags;
+        if (customBags.Count == 0) GUILayout.Label("No custom bags yet.", _hintStyle);
+        foreach (var bag in customBags)
+        {
+            GUI.backgroundColor = bag.id == _selectedCustomBagId ? new Color(0.4f, 0.9f, 0.8f) : Color.white;
+            if (GUILayout.Button(bag.displayName + "  (" + bag.kind + ")", _sideButtonStyle, GUILayout.Height(38f)))
+            {
+                _selectedCustomBagId = bag.id;
+                _renameCustomBag = bag.displayName;
+            }
+            GUI.backgroundColor = Color.white;
+        }
+        GUILayout.EndArea();
+
+        _bagEditorScroll = GUI.BeginScrollView(right, _bagEditorScroll,
+            new Rect(0, 0, right.width - 18f, 1000f));
+
+        GUI.Label(new Rect(18f, 12f, right.width - 50f, 34f), "Create a Custom Bag", _sectionStyle);
+        GUI.Label(new Rect(18f, 52f, 92f, 28f), "Name", _hintStyle);
+        _newCustomBagName = GUI.TextField(new Rect(110f, 52f, right.width - 150f, 30f), _newCustomBagName);
+        GUI.Label(new Rect(18f, 90f, 92f, 28f), "Type", _hintStyle);
+        if (GUI.Button(new Rect(110f, 88f, 120f, 32f), _newCustomBagKind.ToString(), _sideButtonStyle))
+            _newCustomBagKind = _newCustomBagKind == BagKind.Regular ? BagKind.Monster : BagKind.Regular;
+        if (GUI.Button(new Rect(242f, 88f, 120f, 32f), "Create", _panelButtonStyle))
+        {
+            var created = CustomBagLibraryStore.Create(_newCustomBagKind, _newCustomBagName);
+            _selectedCustomBagId = created.id;
+            _renameCustomBag = created.displayName;
+            _newCustomBagName = "My Bag";
+        }
+
+        GUI.Box(new Rect(18f, 136f, right.width - 54f, 1f), GUIContent.none);
+        var selected = CustomBagLibraryStore.Find(_selectedCustomBagId);
+        if (selected != null)
+        {
+            GUI.Label(new Rect(18f, 152f, right.width - 50f, 34f), "Edit Custom Bag", _sectionStyle);
+            _renameCustomBag = GUI.TextField(new Rect(18f, 194f, right.width - 160f, 32f), _renameCustomBag);
+            if (GUI.Button(new Rect(right.width - 128f, 194f, 110f, 32f), "Save Name", _sideButtonStyle))
+                CustomBagLibraryStore.Rename(selected.id, _renameCustomBag);
+
+            GUI.Label(new Rect(18f, 238f, right.width - 50f, 28f),
+                selected.kind + " Bag  •  " + selected.entries.Count + " entry types", _hintStyle);
+
+            float rowY = 276f;
+            foreach (var entry in selected.entries)
+            {
+                GUI.Label(new Rect(18f, rowY, 100f, 30f),
+                    string.IsNullOrEmpty(entry.content) ? "␣" : entry.content, _hintStyle);
+                GUI.Label(new Rect(120f, rowY, 70f, 30f), "× " + entry.count, _hintStyle);
+                if (GUI.Button(new Rect(194f, rowY, 34f, 28f), "−", _sideButtonStyle))
+                    CustomBagLibraryStore.SetEntryCount(selected.id, entry.content, entry.count - 1);
+                if (GUI.Button(new Rect(234f, rowY, 34f, 28f), "+", _sideButtonStyle))
+                    CustomBagLibraryStore.AddEntry(selected.id, entry.content, 1);
+                if (GUI.Button(new Rect(274f, rowY, 34f, 28f), "×", _sideButtonStyle))
+                    CustomBagLibraryStore.SetEntryCount(selected.id, entry.content, 0);
+                rowY += 34f;
+            }
+
+            rowY += 12f;
+            GUI.Label(new Rect(18f, rowY, right.width - 50f, 28f), "Add Entry", _sectionStyle);
+            rowY += 34f;
+            _newBagEntryContent = GUI.TextField(new Rect(18f, rowY, 140f, 30f), _newBagEntryContent);
+            _newBagEntryCount = GUI.TextField(new Rect(168f, rowY, 58f, 30f), _newBagEntryCount);
+            if (GUI.Button(new Rect(236f, rowY, 90f, 30f), "Add", _sideButtonStyle) &&
+                int.TryParse(_newBagEntryCount, out int count) && count > 0 &&
+                !string.IsNullOrWhiteSpace(_newBagEntryContent))
+            {
+                CustomBagLibraryStore.AddEntry(selected.id, _newBagEntryContent, count);
+                _newBagEntryContent = "";
+                _newBagEntryCount = "1";
+            }
+
+            if (GUI.Button(new Rect(18f, rowY + 52f, 150f, 34f), "Delete Custom Bag", _sideButtonStyle))
+            {
+                CustomBagLibraryStore.Delete(selected.id);
+                _selectedCustomBagId = "";
+                _renameCustomBag = "";
+            }
+        }
+        else
+        {
+            GUI.Label(new Rect(18f, 158f, right.width - 50f, 90f),
+                "Select one of your custom bags on the left to edit it. Official bags are defaults and cannot be changed.",
+                _hintStyle);
+        }
+        GUI.EndScrollView();
+    }
+
+    private void DrawOfficialBagNames(string label, BagLibrary library)
+    {
+        GUILayout.Label(label, _hintStyle);
+        if (library == null || library.Count == 0)
+        {
+            GUILayout.Label("  (none assigned)", _hintStyle);
+            return;
+        }
+        for (int i = 0; i < library.Count; i++)
+            GUILayout.Label("  " + library.GetName(i) + "  🔒", _hintStyle);
     }
 
     private void DrawTiles()
