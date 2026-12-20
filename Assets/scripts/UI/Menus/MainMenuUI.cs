@@ -1374,6 +1374,15 @@ public class MainMenuUI : MonoBehaviour
         AddLibraryTiles(catalog, manager == null ? null : manager.Library);
         AddLibraryTiles(catalog, manager == null ? null : manager.MonsterLibrary);
 
+        // Custom bags can contain arbitrary user-created tiles. Keep those
+        // discoverable in the shared library regardless of which bag holds them.
+        foreach (CustomBagLibraryStore.CustomBagData bag in CustomBagLibraryStore.Bags)
+        {
+            if (bag == null || bag.entries == null) continue;
+            foreach (CustomBagLibraryStore.CustomBagEntryData entry in bag.entries)
+                if (entry != null) AddUniqueLibraryTile(catalog, entry.content);
+        }
+
         foreach (string monster in MonsterRegistry.Monsters)
             AddUniqueLibraryTile(catalog, monster);
 
