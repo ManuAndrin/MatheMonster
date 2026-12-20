@@ -169,6 +169,19 @@
         return changed;
     }
 
+        /// <summary>Restores facing without solving midway through snapshot application.</summary>
+        public void SetFacingRaw(Facing facing)
+        {
+            FacingDirection = facing;
+            if (_ball == null) _ball = GetComponent<BallNumber>();
+            if (_ball != null && BallSides.CanRotate(_ball))
+            {
+                float z = FacingToZRotation(facing) - AuthoredOutZRotation(_ball);
+                transform.rotation = Quaternion.Euler(0f, 0f, z);
+            }
+            MathEquationBuilder.MarkConnectionsChanged();
+        }
+
         /// <summary>Set the tip direction. Snaps the sprite rotation to match.</summary>
         public void SetFacing(Facing facing)
 {

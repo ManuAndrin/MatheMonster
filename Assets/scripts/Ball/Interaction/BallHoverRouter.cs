@@ -18,6 +18,12 @@ public class BallHoverRouter : MonoBehaviour
             return;
         }
 
+        if (TileRackUI.IsPointerOverRack(Input.mousePosition))
+        {
+            ClearHoveredBall();
+            return;
+        }
+
         var dc = GridDragController.InstanceOrNull;
         if (dc == null || dc.IsDraggingBall || dc.IsDraggingRack)
         {

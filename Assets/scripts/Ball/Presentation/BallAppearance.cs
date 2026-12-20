@@ -42,10 +42,10 @@ private static readonly Color BrightGreenColor =
     new Color(0x78 / 255f, 0x99 / 255f, 0x49 / 255f); // #789949
 
 private static readonly Color LightGreenColor =
-    new Color(0x30 / 255f, 0xBA / 255f, 0xB3 / 255f); // #30BAB3
+    new Color(0xA8 / 255f, 0xD5 / 255f, 0x70 / 255f); // #A8D570
 
 private static readonly Color DarkGreenColor =
-    new Color(0x08 / 255f, 0x47 / 255f, 0x39); // #084739
+    new Color(0x28 / 255f, 0x6B / 255f, 0x3D / 255f); // #286B3D
 
 
     private TextMeshPro label;
@@ -61,6 +61,7 @@ private static readonly Color DarkGreenColor =
     private bool isAmbiguousOperand;
     private bool _isEqualsBall;
     private SolveTint _solveTint = SolveTint.None;
+    public SolveTint CurrentSolveTint => _solveTint;
     private float _ghostAlpha = 1f;
 
         private bool _isBagBall;

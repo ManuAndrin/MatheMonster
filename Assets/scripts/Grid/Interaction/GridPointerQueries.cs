@@ -12,6 +12,12 @@ internal sealed class GridPointerQueries
     internal bool FindBoardAtScreenPos(
         Vector2 screenPos, out GridDragController.BoardContext context)
     {
+        if (TileRackUI.IsPointerOverRack(screenPos))
+        {
+            context = null;
+            return false;
+        }
+
         if ((controller.RegularBagButtonRef != null &&
              controller.RegularBagButtonRef.IsMouseOver()) ||
             (controller.MonsterBagButtonRef != null &&

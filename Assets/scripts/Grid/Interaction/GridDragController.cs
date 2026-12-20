@@ -54,6 +54,7 @@ public class GridDragController : MonoBehaviour
     /// in Play mode. When true (default), Play mode locks bag balls.
     /// </summary>
     public static bool LockBagBallsInPlay { get; private set; } = true;
+    public static void SetLockBagBallsInPlay(bool value) => LockBagBallsInPlay = value;
 
     public static GridDragController InstanceOrNull { get; private set; }
 
@@ -128,10 +129,16 @@ public class GridDragController : MonoBehaviour
         if (LassoSelection.IsLassoActive) return;
         if (Boards == null || Boards.Length == 0) return;
 
+        PlayModeMultiplayerClient multiplayer = PlayModeMultiplayerClient.Instance;
+        bool multiplayerActive = multiplayer != null && multiplayer.IsSessionActive;
+        if (multiplayerActive && !multiplayer.IsConnected)
+            return;
+
+        // Local undo history is not authoritative during a network match.
         // ---- Ctrl+Z / Ctrl+Y ----
         bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl) ||
                     Input.GetKey(KeyCode.LeftCommand) || Input.GetKey(KeyCode.RightCommand);
-        if (ctrl && !_isDragging && !IsDraggingRack &&
+        if (!multiplayerActive && ctrl && !_isDragging && !IsDraggingRack &&
             (Input.GetKeyDown(KeyCode.Z) || Input.GetKeyDown(KeyCode.Y)))
         {
             // Require the cursor to be over an actual board. If it's over UI,
@@ -145,6 +152,12 @@ public class GridDragController : MonoBehaviour
                 HistoryFor(undoCtx.Board)?.Redo();
             return;
         }
+
+        if (!IsPointerHeldByPiece &&
+            PlayModeMultiplayerClient.Instance != null &&
+            PlayModeMultiplayerClient.Instance.IsPointerOverPanel(Input.mousePosition) &&
+            (Input.GetMouseButtonDown(0) || Input.GetMouseButton(0) || Input.GetMouseButtonDown(1)))
+            return;
 
         if (IsDraggingRack)
         {
@@ -160,6 +173,10 @@ public class GridDragController : MonoBehaviour
 
         if (!_isDragging)
         {
+            // Editing and manual spawning are not yet part of the multiplayer
+            // command set. Keep those local-only shortcuts from diverging state.
+            if (multiplayerActive) return;
+
             bool shiftHeld = Input.GetKey(KeyCode.LeftShift) ||
                              Input.GetKey(KeyCode.RightShift);
 
@@ -432,7 +449,15 @@ public class GridDragController : MonoBehaviour
 
     private void EndDrag()
     {
+        var multiplayer = PlayModeMultiplayerClient.Instance;
+        if (multiplayer != null && multiplayer.IsConnected)
+        {
+            EndNetworkDrag(multiplayer);
+            return;
+        }
+
         if (_groupBalls.Count > 0) { EndGroupDrag(); return; }
+
         if (_dragBall == null) { CancelDrag(); return; }
 
                 // Dropped over a bag button?
@@ -477,11 +502,13 @@ public class GridDragController : MonoBehaviour
         {
             string content = _dragBallNumber.GetRawDisplayedKey();
             bool isBag = _dragBall.GetComponent<BagBallMarker>() != null;
+            string ballId = _dragBall.BallId;
 
             // Try to add the tile BEFORE destroying the ball. If the rack
             // rejects it (Play mode + non-bag ball), fall through to normal
             // drop handling instead of destroying the ball on the spot.
-            if (rack.AddTile(content, isBag, _dragBall.GetComponent<MonsterBall>() != null))
+            if (rack.AddTile(
+                content, isBag, _dragBall.GetComponent<MonsterBall>() != null, ballId))
             {
                 if (_originBoard != null)
                     _originBoard.ClearBracket(_originCell);
@@ -628,10 +655,189 @@ public class GridDragController : MonoBehaviour
         _originCamera = null;
     }
 
+    private void EndNetworkDrag(PlayModeMultiplayerClient multiplayer)
+    {
+        if (_groupBalls.Count > 0)
+        {
+            EndNetworkGroupDrag(multiplayer);
+            return;
+        }
+        if (_dragBall == null || _dragBallNumber == null || _originBoard == null)
+        {
+            CancelDrag();
+            return;
+        }
+
+        bool overRegular = RegularBagButtonRef != null && RegularBagButtonRef.IsMouseOver();
+        bool overMonster = MonsterBagButtonRef != null && MonsterBagButtonRef.IsMouseOver();
+        if (overRegular || overMonster)
+        {
+            bool isBagBall = _dragBall.GetComponent<BagBallMarker>() != null;
+            bool isMonster = _dragBall.GetComponent<MonsterBall>() != null;
+            bool correctBag = (overRegular && isBagBall && !isMonster) ||
+                              (overMonster && isBagBall && isMonster);
+            if (correctBag)
+                multiplayer.ReturnBallToBag(
+                    _dragBall.BallId, multiplayer.GetBoardId(_originBoard), "",
+                    isMonster ? BagKind.Monster : BagKind.Regular);
+            CancelDrag();
+            return;
+        }
+
+        TileRackUI rack = FindFirstObjectByType<TileRackUI>();
+        if (rack != null && rack.IsMouseOver(Input.mousePosition))
+        {
+            if (_dragBall.GetComponent<BagBallMarker>() != null)
+                multiplayer.ReturnBoardBallToRack(
+                    _dragBall.BallId, multiplayer.GetBoardId(_originBoard));
+            CancelDrag();
+            return;
+        }
+
+        if (!FindBoardAtScreenPos(Input.mousePosition, out BoardContext targetContext))
+        {
+            CancelDrag();
+            return;
+        }
+
+        DropResult drop = AskModeValidate(_dragBallNumber, targetContext.Board);
+        if (drop.Result == DropResult.Kind.Reject)
+        {
+            CancelDrag();
+            return;
+        }
+
+        GridBoardManager destination = drop.Result == DropResult.Kind.CopyTo
+            ? drop.CopyTargetBoard
+            : targetContext.Board;
+        string sourceId = multiplayer.GetBoardId(_originBoard);
+        string targetId = multiplayer.GetBoardId(destination);
+        if (string.IsNullOrEmpty(sourceId) || string.IsNullOrEmpty(targetId))
+        {
+            CancelDrag();
+            return;
+        }
+
+        Vector3 world = ScreenToWorldOnBoard(targetContext, Input.mousePosition);
+        Vector2Int targetCell = destination.WorldToCell(world);
+        multiplayer.MoveBoardBall(
+            _dragBall.BallId, sourceId, targetId, targetCell.x, targetCell.y);
+        // Keep the live board at its last authoritative state until the server
+        // accepts the command and sends the replacement snapshot.
+        CancelDrag();
+    }
+
+    private void EndNetworkGroupDrag(PlayModeMultiplayerClient multiplayer)
+    {
+        if (_rigidMultiBallDrag || _groupBoard == null || _groupBalls.Count == 0)
+        {
+            CancelGroupDrag();
+            return;
+        }
+
+        if (!FindBoardAtScreenPos(Input.mousePosition, out BoardContext targetContext) ||
+            targetContext.Board != _groupBoard)
+        {
+            CancelGroupDrag();
+            return;
+        }
+
+        Vector3 world = ScreenToWorldOnBoard(targetContext, Input.mousePosition);
+        Vector2Int targetAnchor = _groupBoard.WorldToCell(world);
+        Vector2Int delta = targetAnchor - _groupGrabCell;
+        var ids = new string[_groupBalls.Count];
+        for (int i = 0; i < _groupBalls.Count; i++)
+            ids[i] = _groupBalls[i].gb.BallId;
+
+        string boardId = multiplayer.GetBoardId(_groupBoard);
+        if (!string.IsNullOrEmpty(boardId))
+        {
+            Vector2Int commandAnchor = _groupBalls[0].cell + delta;
+            multiplayer.MoveBallGroup(ids, boardId, commandAnchor.x, commandAnchor.y);
+        }
+
+        LassoSelection.Clear();
+        CancelGroupDrag();
+    }
+
     private void EndGroupDrag()
     {
         BoardContext targetCtx = null;
         bool hasBoard = FindBoardAtScreenPos(Input.mousePosition, out targetCtx);
+
+        // A selected group becomes one rack tile per ball. Validate and add
+        // the complete group atomically before removing any source balls.
+        var selectedRack = FindFirstObjectByType<TileRackUI>();
+        bool selectedGroupOverRack = selectedRack != null &&
+            selectedRack.IsMouseOver(Input.mousePosition);
+        if (selectedGroupOverRack && !_rigidMultiBallDrag)
+        {
+            var rackTiles = new List<(string content, bool isBagBall, bool isMonster)>();
+            var addedMultiBallGroups = new HashSet<string>();
+            foreach (var entry in _groupBalls)
+            {
+                if (entry.bn == null || entry.gb == null)
+                {
+                    CancelGroupDrag();
+                    return;
+                }
+
+                var multiPart = entry.gb.GetComponent<MultiBallMonsterPart>();
+                if (multiPart != null)
+                {
+                    // A multi-ball monster remains one rack tile even when it
+                    // was included as part of a larger lasso selection.
+                    if (!addedMultiBallGroups.Add(multiPart.GroupId))
+                        continue;
+
+                    bool isBagGroup = true;
+                    foreach (var groupEntry in _groupBalls)
+                    {
+                        var groupPart = groupEntry.gb != null
+                            ? groupEntry.gb.GetComponent<MultiBallMonsterPart>() : null;
+                        if (groupPart == null || groupPart.GroupId != multiPart.GroupId)
+                            continue;
+                        if (groupEntry.gb.GetComponent<BagBallMarker>() == null)
+                            isBagGroup = false;
+                    }
+
+                    rackTiles.Add((multiPart.MonsterKey, isBagGroup, true));
+                    continue;
+                }
+
+                rackTiles.Add((
+                    entry.bn.GetRawDisplayedKey(),
+                    entry.gb.GetComponent<BagBallMarker>() != null,
+                    entry.gb.GetComponent<MonsterBall>() != null));
+            }
+
+            if (!selectedRack.AddTiles(rackTiles))
+            {
+                CancelGroupDrag();
+                return;
+            }
+
+            foreach (var entry in _groupBalls)
+            {
+                _groupBoard.ClearBracket(entry.cell);
+                if (entry.gb != null) Destroy(entry.gb.gameObject);
+            }
+
+            _groupBalls.Clear();
+            _rigidMultiBallDrag = false;
+            LassoSelection.Clear();
+            if (Highlighter != null) Highlighter.Hide();
+            HistoryFor(_groupBoard)?.Cancel();
+
+            _isDragging = false;
+            _pendingClickBall = null;
+            _groupDragPending = false;
+            _dragBall = null;
+            _dragBallNumber = null;
+            _originBoard = null;
+            _originCamera = null;
+            return;
+        }
 
         // Multi-ball monsters are rigid structures and cannot be split across boards.
         if (_rigidMultiBallDrag)
@@ -717,12 +923,25 @@ public class GridDragController : MonoBehaviour
 
             if (anyCopy)
             {
-                // Restore originals, then spawn copies at same-relative offsets.
+                // Restore originals, then spawn copies using the grabbed ball
+                // as the destination anchor. Reject the whole copy if any
+                // destination cell is already occupied.
                 Vector3 world = ScreenToWorldOnBoard(targetCtx, Input.mousePosition);
-                Vector2Int cell = _groupBoard.WorldToCell(world);
-                Vector2Int delta = cell - _groupGrabCell;
-
+                Vector2Int targetAnchor = targetCtx.Board.WorldToCell(world);
+                var copyTarget = targetCtx.Board;
                 var copies = new List<(BallNumber source, Vector2Int targetCell)>();
+
+                foreach (var e in _groupBalls)
+                {
+                    Vector2Int destinationCell = targetAnchor + (e.cell - _groupGrabCell);
+                    if (copyTarget.IsOccupied(destinationCell))
+                    {
+                        CancelGroupDrag();
+                        return;
+                    }
+                    copies.Add((e.bn, destinationCell));
+                }
+
                 foreach (var e in _groupBalls)
                 {
                     _groupBoard.Place(e.cell, e.bn);
@@ -731,22 +950,20 @@ public class GridDragController : MonoBehaviour
                     BoardContext originCtx = GetOriginContext();
                     if (originCtx != null)
                         ApplyLayerRecursive(e.gb.gameObject, originCtx.LayerIndex);
-
-                    copies.Add((e.bn, e.cell + delta));
                 }
                 if (Highlighter != null) Highlighter.Hide();
 
-                // Copy target is always the MiniBoard in the only mode that
-                // returns CopyTo (Play). Use the board's registered layer.
-                var copyTarget = targetCtx.Board;
+                // Copy target is the board specified by the mode's drop rule.
                 HistoryFor(copyTarget)?.BeginAction();
                 SpawnCopyOnBoard(copies, copyTarget, targetCtx.LayerIndex);
                 HistoryFor(copyTarget)?.Commit();
 
-                // Originals stay selected (brief point 7).
+                // Keep the transferred formation selected on the destination board.
                 LassoSelection.Clear();
-                LassoSelection.SelectCells(_groupBoard, new List<Vector2Int>(
-                    System.Linq.Enumerable.Select(_groupBalls, x => x.cell)));
+                var copiedCells = new List<Vector2Int>();
+                foreach (var copy in copies)
+                    copiedCells.Add(copy.targetCell);
+                LassoSelection.SelectCells(copyTarget, copiedCells);
 
                 _groupBalls.Clear();
                 _rigidMultiBallDrag = false;
@@ -762,24 +979,28 @@ public class GridDragController : MonoBehaviour
             }
         }
 
-        // A rigid multi-ball monster may move between boards as a single unit
-        // when the mode allows a transfer (Play mode's CopyTo path is handled above).
-        if (_rigidMultiBallDrag && hasBoard && targetCtx.Board != _groupBoard)
+        // Move the real group to another board. The ball grabbed at the
+        // start of the drag anchors the group exactly under the release point;
+        // every other ball keeps its original cell offset. The grid is
+        // unbounded, so only occupied destination cells can reject the drop.
+        if (hasBoard && targetCtx.Board != _groupBoard)
         {
             Vector3 targetWorld = ScreenToWorldOnBoard(targetCtx, Input.mousePosition);
             Vector2Int targetAnchor = targetCtx.Board.WorldToCell(targetWorld);
             var destinations = new List<(GridBall gb, BallNumber bn, Vector2Int cell)>();
+            var destinationCells = new List<Vector2Int>();
 
             foreach (var entry in _groupBalls)
             {
-                Vector2Int offset = entry.cell - _groupGrabCell;
-                Vector2Int destinationCell = targetAnchor + offset;
+                Vector2Int destinationCell = targetAnchor + (entry.cell - _groupGrabCell);
                 if (targetCtx.Board.IsOccupied(destinationCell))
                 {
                     CancelGroupDrag();
                     return;
                 }
+
                 destinations.Add((entry.gb, entry.bn, destinationCell));
+                destinationCells.Add(destinationCell);
             }
 
             HistoryFor(targetCtx.Board)?.BeginAction();
@@ -797,6 +1018,7 @@ public class GridDragController : MonoBehaviour
             _groupBalls.Clear();
             _rigidMultiBallDrag = false;
             LassoSelection.Clear();
+            LassoSelection.SelectCells(targetCtx.Board, destinationCells);
             if (Highlighter != null) Highlighter.Hide();
             HistoryFor(_groupBoard)?.Commit();
             HistoryFor(targetCtx.Board)?.Commit();
@@ -988,6 +1210,13 @@ public class GridDragController : MonoBehaviour
             return;
         }
 
+        if (PlayModeMultiplayerClient.Instance != null &&
+            PlayModeMultiplayerClient.Instance.IsSessionActive)
+        {
+            _pendingClickBall = null;
+            return;
+        }
+
         if (_pendingClickBall != null)
         {
             var rot = _pendingClickBall.GetComponent<GridTriangleRotation>();
@@ -1071,8 +1300,9 @@ public class GridDragController : MonoBehaviour
 
     public void BeginRackDrag(
         string content, bool isBagBall, bool isMonster, bool isMultiBall,
-        GameObject tileGo, int originalIndex)
-        => RackDragActions.BeginRackDrag(content, isBagBall, isMonster, isMultiBall, tileGo, originalIndex);
+        string ballId, GameObject tileGo, int originalIndex)
+        => RackDragActions.BeginRackDrag(
+            content, isBagBall, isMonster, isMultiBall, ballId, tileGo, originalIndex);
 
     // ----------------------------------------------------------------
     // Right-click spawn
@@ -1248,25 +1478,7 @@ public class GridDragController : MonoBehaviour
     {
         if (!(GameModeHost.CurrentMode is DevMode)) return;
 
-        // Position: above the action strip buttons on the right.
-        // Action buttons sit at anchoredPosition (-20, 280..580) with size 165x84.
-        // We'll put the slider just above the topmost action button, near the right edge.
-        float w = 220f;
-        float h = 40f;
-        float x = Screen.width  - w - 20f;
-        float y = 60f;   // near the top of the screen, always visible
 
-        GUI.Box(new Rect(x - 8f, y - 8f, w + 16f, h + 16f), GUIContent.none);
-
-        GUILayout.BeginArea(new Rect(x, y, w, h));
-        GUILayout.BeginHorizontal();
-        GUILayout.Label("Lock Bag Balls:", GUILayout.Width(110f));
-        bool newValue = GUILayout.Toggle(LockBagBallsInPlay, "");
-        GUILayout.EndHorizontal();
-        GUILayout.EndArea();
-
-        if (newValue != LockBagBallsInPlay)
-            LockBagBallsInPlay = newValue;
     }
 
         public static bool IsBagBallLockedInPlay()

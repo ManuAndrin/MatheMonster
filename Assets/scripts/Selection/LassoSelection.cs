@@ -60,6 +60,9 @@ public class LassoSelection : MonoBehaviour
         private static readonly List<ClipBall> _clipboard = new();
 
         public static bool IsLassoActive => Instance != null && Instance._marqueeActive;
+        public static bool IsMarqueeActiveOn(GridBoardManager board)
+            => Instance != null && Instance._marqueeActive &&
+               Instance._marqueeCtx != null && Instance._marqueeCtx.Board == board;
         public static bool HasClipboard => _clipboard.Count > 0;
 
         // ============================================================

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../Packages/com.mathemonster.multiplayer-core/Runtime/**/*.cs"
+             Link="Shared/Multiplayer/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../../Packages/com.mathemonster.game-core/Runtime/**/*.cs"
+             Link="Shared/GameCore/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../MatheMonster.Server/PlayModeCommandProcessor.cs"
+             Link="Server/PlayModeCommandProcessor.cs" />
+  </ItemGroup>
+</Project>

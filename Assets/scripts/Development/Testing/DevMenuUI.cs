@@ -14,6 +14,10 @@ public class DevMenuUI : BaseMenuUI
     private Vector2 testListScrollPosition;
     private Vector2 categoryScrollPosition;
     private string selectedCategory = "SUM";
+    private enum MainSection { Buttons, BallTest }
+    private MainSection selectedSection = MainSection.BallTest;
+    private Vector2 buttonScrollPosition;
+
 
     private readonly string[] categories =
     {
@@ -121,124 +125,89 @@ public class DevMenuUI : BaseMenuUI
 
     private void DrawHeader()
     {
-        DrawBaseHeader("BALL TESTS");
+        DrawBaseHeader(selectedSection == MainSection.Buttons ? "BUTTONS" : "BALL TEST");
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Toggle(selectedSection == MainSection.Buttons, "BUTTONS", GUI.skin.button, GUILayout.Height(30))) selectedSection = MainSection.Buttons;
+        if (GUILayout.Toggle(selectedSection == MainSection.BallTest, "BALL TEST", GUI.skin.button, GUILayout.Height(30))) selectedSection = MainSection.BallTest;
+        GUILayout.EndHorizontal();
     }
 
     private void DrawMain()
     {
         GUILayout.Space(6);
-        GUILayout.BeginHorizontal();
-
-        // Left column: actions + category list
-        GUILayout.BeginVertical(GUILayout.Width(150));
-        if (GUILayout.Button("SPAWN ALL TESTS", actionButtonStyle, GUILayout.MinHeight(42)))
-        {
-            var all = new List<TestSpawner.TestSetup>(testSpawner.Tests);
-            RequestSpawnWithCollisionCheck(
-                all,
-                () => testSpawner.SpawnAllTests(board, originCell));
-            return;
-        }
-
-        if (GUILayout.Button("SAVE AS MULTI-BALL MONSTER", actionButtonStyle, GUILayout.MinHeight(42)))
-        {
-            _newMonsterName = "New Monster";
-            _saveMonsterError = string.Empty;
-            _saveMonsterOpen = true;
-            ShouldBlockSpawnerInput = true;
-        }
-
-        if (GUILayout.Button("MAKE SELECTED BAG MATH BALLS", actionButtonStyle, GUILayout.MinHeight(38)))
-        {
-            SetSelectedBagBallType(isMonster: false);
-        }
-
-        if (GUILayout.Button("MAKE SELECTED BAG MONSTER BALLS", actionButtonStyle, GUILayout.MinHeight(38)))
-        {
-            SetSelectedBagBallType(isMonster: true);
-        }
-
-        if (GUILayout.Button("COPY", actionButtonStyle, GUILayout.MinHeight(36)))
-        {
-            if (board != null && LassoSelection.CopyFormation(board))
-                Debug.Log("[DevMenuUI] Selection copied for in-game paste.");
-        }
-        if (GUILayout.Button("COPY TO CLIPBOARD",
-                             actionButtonStyle, GUILayout.MinHeight(36)))
-        {
-            if (board != null) CopyFormationToClipboard();
-        }
-        if (GUILayout.Button("PASTE SELECTION", actionButtonStyle, GUILayout.MinHeight(36)))
-        {
-            if (board != null)
-                LassoSelection.PasteFormation(board, originCell);
-        }
-        if (GUILayout.Button("CUT SELECTION", actionButtonStyle, GUILayout.MinHeight(36)))
-        {
-            if (board != null && LassoSelection.CopyFormation(board))
-            {
-                LassoSelection.DeleteSelection(board);
-                Debug.Log("[DevMenuUI] Selection cut.");
-            }
-        }
-
-        categoryScrollPosition = GUILayout.BeginScrollView(
-            categoryScrollPosition,
-            GUILayout.Width(150),
-            GUILayout.ExpandHeight(true));
-
-        foreach (string category in categories)
-        {
-            GUIStyle style = category == selectedCategory
-                ? selectedCategoryStyle : categoryStyle;
-            if (GUILayout.Button(category, style, GUILayout.Height(34)))
-                selectedCategory = category;
-        }
-        GUILayout.EndScrollView();
-        GUILayout.EndVertical();
-
-        GUILayout.Space(12);
-
-        // Right column: category spawn + test list
-        GUILayout.BeginVertical();
-        if (GUILayout.Button("SPAWN ALL " + selectedCategory + " TESTS",
-                             actionButtonStyle, GUILayout.MinHeight(38)))
-        {
-            var list = new List<TestSpawner.TestSetup>();
-            foreach (var s in testSpawner.Tests)
-                if (s.category == selectedCategory) list.Add(s);
-
-            RequestSpawnWithCollisionCheck(
-                list,
-                () => testSpawner.SpawnCategoryTests(
-                    selectedCategory, board, originCell, null));
-            return;
-        }
-        GUILayout.Space(6);
-
-        testListScrollPosition = GUILayout.BeginScrollView(
-            testListScrollPosition, GUILayout.ExpandHeight(true));
-
-        foreach (var setup in testSpawner.Tests)
-        {
-            if (setup.category != selectedCategory) continue;
-
-            if (GUILayout.Button(setup.name, testButtonStyle, GUILayout.MinHeight(32)))
-            {
-                RequestSpawnWithCollisionCheck(
-                    new List<TestSpawner.TestSetup> { setup },
-                    () => testSpawner.SpawnTest(setup, board, originCell));
-                return;
-            }
-            GUILayout.Label("Expected: " + setup.expected, expectedStyle);
-            GUILayout.Space(5);
-        }
-        GUILayout.EndScrollView();
-        GUILayout.EndVertical();
-
-        GUILayout.EndHorizontal();
+        if (selectedSection == MainSection.Buttons) DrawButtonsSection();
+        else DrawBallTestSection();
     }
 
+    private void DrawButtonsSection()
+    {
+        buttonScrollPosition = GUILayout.BeginScrollView(buttonScrollPosition);
+        GUILayout.Label("BOARD & RACK", titleStyle);
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("CLEAR BOARD", actionButtonStyle, GUILayout.Height(38))) BagActions.ClearMainBoard();
+        if (GUILayout.Button("CLEAR MINI", actionButtonStyle, GUILayout.Height(38))) BagActions.ClearMiniBoard();
+        GUILayout.EndHorizontal();
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("CLEAR RACK", actionButtonStyle, GUILayout.Height(38))) BagActions.ClearRack();
+        if (GUILayout.Button("RESET BAG", actionButtonStyle, GUILayout.Height(38))) BagActions.ResetBag();
+        GUILayout.EndHorizontal();
+        GUILayout.Space(10);
+        GUILayout.Label("DRAW FROM BAG", titleStyle);
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("REGULAR BAG", actionButtonStyle, GUILayout.Height(42))) DrawFromBag(BagKind.Regular);
+        if (GUILayout.Button("MONSTER BAG", actionButtonStyle, GUILayout.Height(42))) DrawFromBag(BagKind.Monster);
+        GUILayout.EndHorizontal();
+        GUILayout.Space(10);
+        GUILayout.Label("SELECTION & CONSTRUCTION", titleStyle);
+        if (GUILayout.Button("SAVE AS MULTI-BALL MONSTER", actionButtonStyle, GUILayout.Height(38))) { _newMonsterName = "New Monster"; _saveMonsterError = string.Empty; _saveMonsterOpen = true; ShouldBlockSpawnerInput = true; }
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("COPY", actionButtonStyle, GUILayout.Height(36))) { if (board != null && LassoSelection.CopyFormation(board)) Debug.Log("[DevMenuUI] Selection copied for in-game paste."); }
+        if (GUILayout.Button("COPY TO CLIPBOARD", actionButtonStyle, GUILayout.Height(36))) { if (board != null) CopyFormationToClipboard(); }
+        GUILayout.EndHorizontal();
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("PASTE SELECTION", actionButtonStyle, GUILayout.Height(36))) { if (board != null) LassoSelection.PasteFormation(board, originCell); }
+        if (GUILayout.Button("CUT SELECTION", actionButtonStyle, GUILayout.Height(36))) { if (board != null && LassoSelection.CopyFormation(board)) { LassoSelection.DeleteSelection(board); Debug.Log("[DevMenuUI] Selection cut."); } }
+        GUILayout.EndHorizontal();
+        GUILayout.Space(10);
+        GUILayout.Label("BAG BALL TYPES", titleStyle);
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("MAKE SELECTED MATH BALLS", actionButtonStyle, GUILayout.Height(38))) SetSelectedBagBallType(false);
+        if (GUILayout.Button("MAKE SELECTED MONSTER BALLS", actionButtonStyle, GUILayout.Height(38))) SetSelectedBagBallType(true);
+        GUILayout.EndHorizontal();
+        GUILayout.Space(10);
+        GUILayout.Label("LOCK BALLS", titleStyle);
+        bool lockBagBalls = GUILayout.Toggle(GridDragController.LockBagBallsInPlay, "Lock Bag Balls in Play");
+        if (lockBagBalls != GridDragController.LockBagBallsInPlay)
+            GridDragController.SetLockBagBallsInPlay(lockBagBalls);
+        GUILayout.EndScrollView();
+    }
+
+    private void DrawFromBag(BagKind kind)
+    {
+        if (BagManager.Instance == null) return;
+        TileRackUI rack = FindFirstObjectByType<TileRackUI>();
+        if (rack == null) return;
+        BagManager.Instance.RequestDraw(kind, content => { if (!string.IsNullOrEmpty(content)) rack.AddTile(content, true, kind == BagKind.Monster); });
+    }
+
+    private void DrawBallTestSection()
+    {
+        GUILayout.BeginHorizontal();
+        GUILayout.BeginVertical(GUILayout.Width(150));
+        if (GUILayout.Button("SPAWN ALL TESTS", actionButtonStyle, GUILayout.MinHeight(42))) { var all = new List<TestSpawner.TestSetup>(testSpawner.Tests); RequestSpawnWithCollisionCheck(all, () => testSpawner.SpawnAllTests(board, originCell)); return; }
+        categoryScrollPosition = GUILayout.BeginScrollView(categoryScrollPosition, GUILayout.Width(150), GUILayout.ExpandHeight(true));
+        foreach (string category in categories) { GUIStyle style = category == selectedCategory ? selectedCategoryStyle : categoryStyle; if (GUILayout.Button(category, style, GUILayout.Height(34))) selectedCategory = category; }
+        GUILayout.EndScrollView();
+        GUILayout.EndVertical();
+        GUILayout.Space(12);
+        GUILayout.BeginVertical();
+        if (GUILayout.Button("SPAWN ALL " + selectedCategory + " TESTS", actionButtonStyle, GUILayout.MinHeight(38))) { var list = new List<TestSpawner.TestSetup>(); foreach (var setup in testSpawner.Tests) if (setup.category == selectedCategory) list.Add(setup); RequestSpawnWithCollisionCheck(list, () => testSpawner.SpawnCategoryTests(selectedCategory, board, originCell, null)); return; }
+        testListScrollPosition = GUILayout.BeginScrollView(testListScrollPosition, GUILayout.ExpandHeight(true));
+        foreach (var setup in testSpawner.Tests) { if (setup.category != selectedCategory) continue; if (GUILayout.Button(setup.name, testButtonStyle, GUILayout.MinHeight(32))) { RequestSpawnWithCollisionCheck(new List<TestSpawner.TestSetup> { setup }, () => testSpawner.SpawnTest(setup, board, originCell)); return; } GUILayout.Label("Expected: " + setup.expected, expectedStyle); GUILayout.Space(5); }
+        GUILayout.EndScrollView();
+        GUILayout.EndVertical();
+        GUILayout.EndHorizontal();
+    }
     private void DrawSaveMonsterPrompt()
     {
         GUILayout.Space(20);

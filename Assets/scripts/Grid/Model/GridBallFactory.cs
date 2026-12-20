@@ -16,7 +16,8 @@ public static class GridBallFactory
         Transform parent,
         int layerIndex = 0,
         bool isCopy = false,
-        bool isMonster = false)
+        bool isMonster = false,
+        string ballId = null)
     {
         if (board == null)
         {
@@ -60,6 +61,9 @@ public static class GridBallFactory
             return null;
         }
 
+        if (!string.IsNullOrWhiteSpace(ballId))
+            gb.SetBallId(ballId);
+
         // Common grid-side support.
         BallSides.EnsureOn(bn);
 
@@ -85,6 +89,14 @@ public static class GridBallFactory
         bn.RefreshDisplay();
 
         return go;
+    }
+
+    public static bool CanSpawnBall()
+    {
+        GameObject source = ResolvePrefab();
+        return source != null &&
+               source.GetComponent<BallNumber>() != null &&
+               source.GetComponent<GridBall>() != null;
     }
 
     private static GameObject ResolvePrefab()

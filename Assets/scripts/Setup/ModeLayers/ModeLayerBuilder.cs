@@ -120,6 +120,14 @@ public static class ModeLayerBuilder
 
         BuildBagButtons(ctx, canvasRoot.transform);
         BuildActionStrip(ctx, canvasRoot.transform);
+
+        // Only sessions launched from the Main Menu Multiplayer tab create a
+        // network client. Ordinary single-player Play Mode stays local.
+        if (PendingGameLaunch.Mode == PendingGameLaunch.LaunchMode.Multiplayer)
+        {
+            var multiplayerClient = canvasRoot.AddComponent<PlayModeMultiplayerClient>();
+            multiplayerClient.Initialize(ctx);
+        }
         return canvasRoot;
     }
 
@@ -197,7 +205,7 @@ public static class ModeLayerBuilder
     private static void BuildBagButtons(GameModeContext ctx, Transform canvasRoot)
     {
         GameMode mode = GameModeHost.CurrentMode;
-        if (mode == null || !mode.WantsBagButtons) return;
+        if (mode == null || !mode.WantsBagButtons || mode.WantsTestMenu) return;
 
         ctx.DragController.RegularBagButtonRef = CreateBagButton(
             canvasRoot, "BagButton", "BAG", BagKind.Regular,
@@ -250,7 +258,7 @@ public static class ModeLayerBuilder
     private static void BuildActionStrip(GameModeContext ctx, Transform canvasRoot)
     {
         GameMode mode = GameModeHost.CurrentMode;
-        if (mode == null || !mode.WantsActionStrip) return;
+        if (mode == null || !mode.WantsActionStrip || mode.WantsTestMenu) return;
 
         BuildActionButton(canvasRoot, "ClearMain", "Clear Main",
             new Color(0x13 / 255f, 0x90 / 255f, 0xAC / 255f, 1f), Color.white,

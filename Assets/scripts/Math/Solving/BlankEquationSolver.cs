@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using UnityEngine;
 
 // Solves for the shared unknown alpha that represents every blank ball in
 // a single cluster. Blanks in one cluster all become the same alpha. The
@@ -74,8 +75,9 @@ public static class BlankEquationSolver
         // ---- 3. Render each blank-touching equation with alpha and solve ----
         var alphaSolutions = new List<double>();
         bool anyConflict = false;
+        bool hasClassification = false;
         MathEquationSolver.SolveClassification worst =
-            MathEquationSolver.SolveClassification.UniqueSolution;
+            MathEquationSolver.SolveClassification.NoSolution;
 
         foreach (var eq in equations)
         {
@@ -99,6 +101,10 @@ public static class BlankEquationSolver
 
                 string eqStr = a + "=" + b;
                 var cls = MathEquationSolver.ClassifyAndSolve(eqStr, EmptyVars, out string solStr);
+#if UNITY_EDITOR
+                if (cls == MathEquationSolver.SolveClassification.Identity)
+                    Debug.Log($"[BlankIdentity] equation={eqStr}; selected default=0 unless another equation supplies a finite value.");
+#endif
 
                 if (cls == MathEquationSolver.SolveClassification.NoSolution)
                 {
@@ -106,7 +112,8 @@ public static class BlankEquationSolver
                     break;
                 }
 
-                worst = MergeWorst(worst, cls);
+                worst = hasClassification ? MergeWorst(worst, cls) : cls;
+                hasClassification = true;
 
                 if (double.TryParse(solStr, NumberStyles.Float,
                         CultureInfo.InvariantCulture,
@@ -139,15 +146,31 @@ public static class BlankEquationSolver
             }
         }
 
-        if (alphaSolutions.Count > 0)
+        if (alphaSolutions.Count > 0 ||
+            worst == MathEquationSolver.SolveClassification.Identity)
         {
-            double fillValue = alphaSolutions[0];
+            // An identity has no isolated root for the root finder to return.
+            // Zero is the default representative of its unrestricted solution set.
+            double fillValue = alphaSolutions.Count > 0 ? alphaSolutions[0] : 0d;
             foreach (var b in blankBalls)
                 result.filled[b] = fillValue;
             result.anyBlankSolved = true;
         }
 
         result.classification = worst;
+#if UNITY_EDITOR
+        if (worst == MathEquationSolver.SolveClassification.Identity)
+        {
+            double selectedValue = double.NaN;
+            foreach (double value in result.filled.Values)
+            {
+                selectedValue = value;
+                break;
+            }
+            Debug.Log($"[BlankIdentityResult] blanks={blankBalls.Count}, filled={result.filled.Count}, " +
+                $"value={selectedValue}, finiteRoots={alphaSolutions.Count}");
+        }
+#endif
         return result;
     }
 
@@ -353,8 +376,8 @@ public static class BlankEquationSolver
         int Rank(MathEquationSolver.SolveClassification c) => c switch
         {
             MathEquationSolver.SolveClassification.MultipleSolutions => 3,
-            MathEquationSolver.SolveClassification.Identity          => 2,
-            MathEquationSolver.SolveClassification.UniqueSolution    => 1,
+            MathEquationSolver.SolveClassification.UniqueSolution    => 2,
+            MathEquationSolver.SolveClassification.Identity          => 1,
             _                                                          => 0,
         };
         return Rank(a) >= Rank(b) ? a : b;

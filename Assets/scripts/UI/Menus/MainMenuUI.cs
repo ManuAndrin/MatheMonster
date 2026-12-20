@@ -130,7 +130,7 @@ public class MainMenuUI : MonoBehaviour
             if (GUI.Button(r, text, _topButtonStyle))
             {
                 if (text == "Quit") QuitGame();
-                else                _screen = target;
+                else _screen = target;
             }
 
             if (isActive) GUI.backgroundColor = Color.white;
@@ -233,16 +233,38 @@ public class MainMenuUI : MonoBehaviour
 
     private void DrawMultiplayer()
     {
-        Rect panel = CenteredPanel(760f, 420f);
+        Rect panel = CenteredPanel(760f, 500f);
         GUI.Box(panel, GUIContent.none, _panelBoxStyle);
 
         GUI.Label(new Rect(panel.x, panel.y + 20f, panel.width, 50f),
                   "Multiplayer", _titleStyle);
 
-        GUI.Label(new Rect(panel.x + 30f, panel.y + 130f,
-                           panel.width - 60f, panel.height - 260f),
-                  "Multiplayer is not implemented yet.\n\n" +
-                  "This panel is the hook where host / join buttons will live.",
+        float cx = panel.x + panel.width * 0.5f;
+        float y = panel.y + 120f;
+
+        if (PlayModeMultiplayerClient.HasSavedResumeToken())
+        {
+            if (GUI.Button(new Rect(cx - PanelButtonWidth * 0.5f, y,
+                                    PanelButtonWidth, PanelButtonHeight),
+                           "Reconnect to Game", _panelButtonStyle))
+                StartGame(multiplayer: true);
+            y += PanelButtonHeight + PanelButtonGap;
+
+            GUI.Label(new Rect(panel.x + 30f, y,
+                               panel.width - 60f, 48f),
+                      "Your previous game is waiting for you. Reconnect is available for up to 90 seconds after disconnecting.",
+                      _hintStyle);
+            y += 62f;
+        }
+
+        if (GUI.Button(new Rect(cx - PanelButtonWidth * 0.5f, y,
+                                PanelButtonWidth, PanelButtonHeight),
+                       "Host / Join Match", _panelButtonStyle))
+            StartGame(multiplayer: true);
+
+        GUI.Label(new Rect(panel.x + 30f, panel.yMax - 115f,
+                           panel.width - 60f, 70f),
+                  "Host a new game, join a friend's match, or find an open custom game.",
                   _hintStyle);
 
         DrawBackButton(panel);
@@ -300,13 +322,14 @@ public class MainMenuUI : MonoBehaviour
             w, h);
     }
 
-    private void StartGame(bool dev = false, bool build = false)
+    private void StartGame(bool dev = false, bool build = false, bool multiplayer = false)
     {
         // GameCore loads the selected mode scene additively after building
         // the shared gameplay systems.
         PendingGameLaunch.Mode = build ? PendingGameLaunch.LaunchMode.Build
                               : dev   ? PendingGameLaunch.LaunchMode.Dev
-                                      : PendingGameLaunch.LaunchMode.Play;
+                              : multiplayer ? PendingGameLaunch.LaunchMode.Multiplayer
+                                            : PendingGameLaunch.LaunchMode.Play;
 
         SceneManager.LoadScene(GameSceneName);
     }

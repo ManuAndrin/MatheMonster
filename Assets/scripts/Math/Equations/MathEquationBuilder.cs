@@ -866,6 +866,10 @@ private static void CollectBracketFootprints(
 
             foreach (var kv in blankResult.filled)
                 if (kv.Key != null) kv.Key.SetSolveTint(tint);
+#if UNITY_EDITOR
+            if (blankResult.classification == MathEquationSolver.SolveClassification.Identity)
+                Debug.Log($"[BlankIdentityVisual] tint={tint}, filled={blankResult.filled.Count}");
+#endif
 
             foreach (var eq in eqs)
                 eq.equationState = ClassifyEquation(eq);

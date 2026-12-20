@@ -1,0 +1,1306 @@
+using System;
+using System.IO;
+#if !UNITY_WEBGL || UNITY_EDITOR
+using System.Net.WebSockets;
+#endif
+using System.Threading;
+using System.Text;
+using System.Threading.Tasks;
+using System.Runtime.InteropServices;
+using MatheMonster.GameCore;
+using MatheMonster.Multiplayer;
+using UnityEngine;
+using UnityEngine.UI;
+
+/// <summary>
+/// Unity-side WebSocket client for the authoritative Play Mode server.
+/// It owns matchmaking, protocol revisions and applying server snapshots.
+/// </summary>
+public sealed class PlayModeMultiplayerClient : MonoBehaviour
+{
+    public static PlayModeMultiplayerClient Instance { get; private set; }
+
+    private const int ProtocolVersion = GameProtocol.CurrentVersion;
+    private GameModeContext _context;
+#if !UNITY_WEBGL || UNITY_EDITOR
+    private ClientWebSocket _socket;
+    private CancellationTokenSource _cancellation;
+    private readonly SemaphoreSlim _sendLock = new SemaphoreSlim(1, 1);
+#else
+    [DllImport("__Internal")]
+    private static extern void MMWebSocketConnect(string gameObjectName, string url);
+    [DllImport("__Internal")]
+    private static extern void MMWebSocketSend(string gameObjectName, string message);
+    [DllImport("__Internal")]
+    private static extern void MMWebSocketClose(string gameObjectName);
+    [DllImport("__Internal")]
+    private static extern void MMWebSocketSaveResumeToken(string gameObjectName, string token);
+    [DllImport("__Internal")]
+    private static extern int MMWebSocketHasResumeToken();
+    [DllImport("__Internal")]
+    private static extern void MMWebSocketMarkResumeDisconnected();
+    [DllImport("__Internal")]
+    private static extern void MMWebClipboardCopy(string gameObjectName, string text);
+
+    private bool _browserSocketOpen;
+    private ClientMessage _pendingInitialRequest;
+#endif
+    private string _serverUrl = "ws://127.0.0.1:5080/ws";
+    private string _playerName = "";
+    private string _joinMatchId = "";
+    private int _maxPlayers = 2;
+    private string _matchId = "";
+    private string _playerId = "";
+    private string _activePlayerId = "";
+    private bool _inLobby;
+    private bool _inQueue;
+    private string _queueStatus = "";
+    private bool _isHost;
+    private bool _isReady;
+    private string[] _lobbyPlayers = Array.Empty<string>();
+    private PlayerRackSummary[] _playerRacks = Array.Empty<PlayerRackSummary>();
+    private string[] _lobbyPlayerIds = Array.Empty<string>();
+    private string _lobbyHostPlayerId = "";
+    private bool[] _lobbyReady = Array.Empty<bool>();
+    private bool[] _lobbyConnected = Array.Empty<bool>();
+    private int _lobbyCapacity = 2;
+    private string _status = "";
+    private string _lastError = "";
+    private long _revision = -1;
+    private long _privateRevision = -1;
+    private bool _busy;
+    private bool _commandPending;
+    private bool _connectionRequested;
+    private bool _showCustomGames;
+    private LobbySummary[] _customLobbies = Array.Empty<LobbySummary>();
+    private Vector2 _customGamesScroll;
+    private float _queueStartedAt;
+    private float _nextLobbyRefreshAt;
+    private Button _endTurnButton;
+    private bool _multiplayerMenuActive = true;
+    private bool _lastLocalActionsEnabled = true;
+    public bool HasBeenInMatch { get; private set; }
+    public bool IsSessionActive => _busy || _connectionRequested || IsConnected || HasBeenInMatch;
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    public bool IsConnected => _browserSocketOpen &&
+                               !string.IsNullOrEmpty(_matchId) && !string.IsNullOrEmpty(_playerId);
+#else
+    public bool IsConnected => _socket != null && _socket.State == WebSocketState.Open &&
+                               !string.IsNullOrEmpty(_matchId) && !string.IsNullOrEmpty(_playerId);
+#endif
+    public string MatchId => _matchId;
+    public string PlayerId => _playerId;
+    public long Revision => _revision;
+    public long PrivateRevision => _privateRevision;
+    public bool IsMyTurn => IsConnected && _playerId == _activePlayerId;
+
+    public bool IsPointerOverPanel(Vector2 screenPosition) => false;
+
+    public void Initialize(GameModeContext context)
+    {
+        _context = context;
+        if (Instance != null && Instance != this)
+        {
+            Destroy(this);
+            return;
+        }
+        Instance = this;
+        CreateEndTurnButton();
+        SetMultiplayerMenuActive(true);
+#if UNITY_WEBGL && !UNITY_EDITOR
+        if (MMWebSocketHasResumeToken() != 0)
+            _ = ConnectAndSendAsync(new ClientMessage { type = GameProtocol.ResumeMatch });
+#else
+        if (!string.IsNullOrEmpty(PlayerPrefs.GetString("MatheMonster.ResumeToken", "")))
+            _ = ConnectAndSendAsync(new ClientMessage { type = GameProtocol.ResumeMatch });
+#endif
+    }
+
+    private void CreateEndTurnButton()
+    {
+        if (_context == null || _context.PlayLayerCanvasRoot == null || _endTurnButton != null) return;
+        var buttonObject = new GameObject("MultiplayerEndTurn", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+        buttonObject.transform.SetParent(_context.PlayLayerCanvasRoot, false);
+        var rect = buttonObject.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(1f, 0f);
+        rect.anchorMax = new Vector2(1f, 0f);
+        rect.pivot = new Vector2(1f, 0f);
+        rect.anchoredPosition = new Vector2(-20f, 680f);
+        rect.sizeDelta = new Vector2(180f, 72f);
+        var image = buttonObject.GetComponent<Image>();
+        image.color = new Color(0.12f, 0.48f, 0.42f, 1f);
+        _endTurnButton = buttonObject.GetComponent<Button>();
+        _endTurnButton.targetGraphic = image;
+        _endTurnButton.onClick.AddListener(() => EndTurn());
+
+        var labelObject = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+        labelObject.transform.SetParent(buttonObject.transform, false);
+        var labelRect = labelObject.GetComponent<RectTransform>();
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = new Vector2(4f, 4f);
+        labelRect.offsetMax = new Vector2(-4f, -4f);
+        var label = labelObject.GetComponent<Text>();
+        label.text = "END TURN";
+        label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        label.fontSize = 24;
+        label.fontStyle = FontStyle.Bold;
+        label.alignment = TextAnchor.MiddleCenter;
+        label.color = Color.white;
+    }
+
+    private void ApplyCanvasVisibility(Transform root, bool visible)
+    {
+        if (root == null) return;
+        CanvasGroup group = root.GetComponent<CanvasGroup>();
+        if (group == null) group = root.gameObject.AddComponent<CanvasGroup>();
+        group.alpha = visible ? 1f : 0f;
+        group.interactable = visible;
+        group.blocksRaycasts = visible;
+    }
+
+    private void SetMultiplayerMenuActive(bool active)
+    {
+        if (_context == null) return;
+        _multiplayerMenuActive = active;
+        if (_endTurnButton != null) _endTurnButton.gameObject.SetActive(!active);
+        if (_context.PlayLayerCanvasRoot != null)
+            ApplyCanvasVisibility(_context.PlayLayerCanvasRoot.transform, !active);
+        if (_context.CommonUIRoot != null)
+            ApplyCanvasVisibility(_context.CommonUIRoot.transform, !active);
+        if (_context.DragController != null) _context.DragController.enabled = !active;
+        if (_context.CameraController != null) _context.CameraController.enabled = !active;
+        KeyboardSpawner keyboard = FindFirstObjectByType<KeyboardSpawner>();
+        if (keyboard != null) keyboard.enabled = !active;
+        LassoSelection lasso = FindFirstObjectByType<LassoSelection>();
+        if (lasso != null) lasso.enabled = !active;
+    }
+
+    private void Update()
+    {
+        if (_multiplayerMenuActive && _context != null)
+        {
+            if (_context.PlayLayerCanvasRoot != null)
+                ApplyCanvasVisibility(_context.PlayLayerCanvasRoot.transform, false);
+            if (_context.CommonUIRoot != null)
+                ApplyCanvasVisibility(_context.CommonUIRoot.transform, false);
+        }
+
+        if (_showCustomGames && !_busy && !_connectionRequested && !IsConnected &&
+            Time.realtimeSinceStartup >= _nextLobbyRefreshAt)
+            RequestCustomLobbies();
+
+        if (_endTurnButton != null)
+            _endTurnButton.interactable = IsConnected && IsMyTurn;
+
+        // Bag editing changes the local BagManager, which is not authoritative
+        // in a WebSocket match. Keep the local bag editor unavailable there.
+        BagPanelUI bagPanel = FindFirstObjectByType<BagPanelUI>();
+        if (bagPanel != null && bagPanel.enabled != !IsSessionActive)
+            bagPanel.enabled = !IsSessionActive;
+
+        bool localActionsEnabled = !IsSessionActive;
+        if (_lastLocalActionsEnabled != localActionsEnabled)
+        {
+            _lastLocalActionsEnabled = localActionsEnabled;
+            if (_context.PlayLayerCanvasRoot != null)
+            {
+                string[] localActionNames = { "ClearMain", "ClearMini", "ClearRack", "ResetBag" };
+                foreach (string actionName in localActionNames)
+                {
+                    Transform action = _context.PlayLayerCanvasRoot.Find(actionName);
+                    Button button = action != null ? action.GetComponent<Button>() : null;
+                    if (button != null) button.interactable = localActionsEnabled;
+                }
+            }
+        }
+    }
+
+    private void OnGUI()
+    {
+        if (_context == null || !(GameModeHost.CurrentMode is PlayMode)) return;
+        if (HasBeenInMatch)
+        {
+            DrawOpponentRacks();
+            return;
+        }
+        DrawMultiplayerMenu();
+    }
+
+    private void DrawOpponentRacks()
+    {
+        if (_playerRacks == null || _playerRacks.Length <= 1) return;
+
+        PlayerRackSummary[] opponents = Array.FindAll(
+            _playerRacks, rack => rack != null && rack.playerId != _playerId);
+        if (opponents.Length == 0) return;
+
+        float width = Mathf.Min(1040f, Screen.width - 24f);
+        float height = 104f;
+        Rect area = new Rect((Screen.width - width) * 0.5f, 10f, width, height);
+        GUILayout.BeginArea(area);
+        GUILayout.BeginHorizontal();
+        foreach (PlayerRackSummary opponent in opponents)
+        {
+            GUILayout.BeginVertical(GUI.skin.box, GUILayout.ExpandWidth(true), GUILayout.Height(height - 8f));
+            GUILayout.Label(opponent.playerName + "  (" +
+                (opponent.monsterBallCount + opponent.bagBallCount + opponent.regularBallCount) + " balls)",
+                CenteredLabelStyle(16));
+
+            GUI.color = new Color(1f, 0.68f, 0.32f);
+            GUILayout.Label("MONSTER  " + opponent.monsterBallCount, CenteredLabelStyle(14));
+            GUI.color = new Color(0.45f, 0.78f, 1f);
+            GUILayout.Label("BAG  " + opponent.bagBallCount, CenteredLabelStyle(14));
+            GUI.color = Color.white;
+            GUILayout.Label("REGULAR  " + opponent.regularBallCount, CenteredLabelStyle(14));
+            GUILayout.EndVertical();
+        }
+        GUILayout.EndHorizontal();
+        GUILayout.EndArea();
+    }
+
+    private void DrawMultiplayerMenu()
+    {
+        GUI.color = new Color(0.035f, 0.05f, 0.07f, 0.98f);
+        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
+        GUI.color = Color.white;
+        float width = Mathf.Min(760f, Screen.width - 40f);
+        float height = Mathf.Min(820f, Screen.height - 40f);
+        Rect panel = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
+        GUI.Box(panel, GUIContent.none);
+        GUILayout.BeginArea(new Rect(panel.x + 34f, panel.y + 24f, panel.width - 68f, panel.height - 48f));
+        GUILayout.Label("MATHEMONSTER  /  MULTIPLAYER", CenteredLabelStyle(30));
+        GUILayout.Space(20f);
+        if (!_inLobby && !_inQueue)
+        {
+            GUILayout.Label("PLAYER NAME");
+            _playerName = GUILayout.TextField(_playerName, 24);
+        }
+        GUILayout.Space(20f);
+        if (_inLobby) DrawLobbyScreen();
+        else if (_inQueue)
+        {
+            GUILayout.Label("PLAYER: " + _playerName, CenteredLabelStyle(16));
+            GUILayout.Label("QUICK PLAY", CenteredLabelStyle(26));
+            GUILayout.Space(22f);
+            GUILayout.Label(_queueStatus, CenteredLabelStyle(20));
+            int elapsed = Mathf.Max(0, Mathf.FloorToInt(Time.realtimeSinceStartup - _queueStartedAt));
+            GUILayout.Label(string.Format("{0:00}:{1:00}", elapsed / 60, elapsed % 60), CenteredLabelStyle(54));
+            GUILayout.Space(20f);
+            if (GUILayout.Button("Cancel Search", GUILayout.Height(58f))) LeaveQueue();
+        }
+        else if (_showCustomGames) DrawCustomGamesScreen();
+        else
+        {
+            GUILayout.Label("QUICK MATCH", CenteredLabelStyle(26));
+            GUILayout.Space(12f);
+            GUILayout.Label("Choose how many players should be in your game.", CenteredLabelStyle(16));
+            GUILayout.Space(18f);
+            GUI.enabled = !_busy;
+            if (GUILayout.Button("2 PLAYERS", GUILayout.Height(76f))) QuickPlay(2);
+            if (GUILayout.Button("3 PLAYERS", GUILayout.Height(76f))) QuickPlay(3);
+            if (GUILayout.Button("4 PLAYERS", GUILayout.Height(76f))) QuickPlay(4);
+            GUI.enabled = true;
+            GUILayout.FlexibleSpace();
+            if (GUILayout.Button("CUSTOM GAMES", GUILayout.Height(64f))) RequestCustomLobbies();
+        }
+        GUILayout.Space(12f);
+        if (_busy) GUILayout.Label("Connecting...", CenteredLabelStyle(14));
+        if (!_inQueue && !_inLobby && !string.IsNullOrEmpty(_status)) GUILayout.Label(_status, CenteredLabelStyle(14));
+        if (!string.IsNullOrEmpty(_lastError))
+        {
+            GUI.color = new Color(1f, 0.55f, 0.45f);
+            GUILayout.Label(_lastError, CenteredLabelStyle(14));
+            GUI.color = Color.white;
+        }
+        GUILayout.EndArea();
+    }
+
+    private GUIStyle CenteredLabelStyle(int fontSize)
+    {
+        return new GUIStyle(GUI.skin.label) { fontSize = fontSize, alignment = TextAnchor.MiddleCenter, wordWrap = true };
+    }
+
+    private void DrawCustomGamesScreen()
+    {
+        GUILayout.Label("CUSTOM GAMES", CenteredLabelStyle(26));
+        GUILayout.Space(12f);
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("Refresh", GUILayout.Height(42f))) RequestCustomLobbies();
+        if (GUILayout.Button("Create Custom Game", GUILayout.Height(42f))) CreateCustomGame();
+        GUILayout.EndHorizontal();
+        GUILayout.Space(14f);
+        if (_customLobbies == null || _customLobbies.Length == 0)
+        {
+            GUILayout.FlexibleSpace();
+            GUILayout.Label("No open custom games right now.", CenteredLabelStyle(20));
+            GUILayout.FlexibleSpace();
+        }
+        else
+        {
+            _customGamesScroll = GUILayout.BeginScrollView(_customGamesScroll, GUILayout.ExpandHeight(true));
+            foreach (LobbySummary lobby in _customLobbies)
+            {
+                if (lobby == null) continue;
+                GUILayout.BeginVertical(GUI.skin.box);
+                GUILayout.Label(lobby.hostName + "'s game  (" + lobby.currentPlayers + " / " + lobby.maxPlayers + ")");
+                GUILayout.Label(lobby.players == null ? "" : string.Join(", ", lobby.players));
+                if (GUILayout.Button("Join", GUILayout.Height(42f))) JoinCustomLobby(lobby.matchId);
+                GUILayout.EndVertical();
+                GUILayout.Space(8f);
+            }
+            GUILayout.EndScrollView();
+        }
+        GUILayout.FlexibleSpace();
+        if (GUILayout.Button("Back", GUILayout.Height(48f))) _showCustomGames = false;
+    }
+
+    private void DrawLobbyScreen()
+    {
+        GUILayout.Label("CUSTOM LOBBY", CenteredLabelStyle(28));
+        GUILayout.Space(12f);
+        GUILayout.Label("Players: " + _lobbyPlayers.Length + " / " + _lobbyCapacity, CenteredLabelStyle(20));
+        GUILayout.Space(10f);
+        for (int i = 0; i < _lobbyPlayers.Length; i++)
+        {
+            bool connected = i >= _lobbyConnected.Length || _lobbyConnected[i];
+            string role = i < _lobbyPlayerIds.Length && _lobbyPlayerIds[i] == _lobbyHostPlayerId ? "  (HOST)" : "";
+            GUILayout.Label("• " + _lobbyPlayers[i] + role + (connected ? "" : "  — reconnecting"));
+        }
+        GUILayout.Space(20f);
+        if (_isHost)
+        {
+            GUILayout.Label("MAXIMUM PLAYERS");
+            int minimumCapacity = Mathf.Max(2, _lobbyPlayers.Length);
+            string[] capacityOptions = minimumCapacity == 2 ? new[] { "2", "3", "4" } :
+                                       minimumCapacity == 3 ? new[] { "3", "4" } : new[] { "4" };
+            int selected = Mathf.Clamp(_lobbyCapacity - minimumCapacity, 0, capacityOptions.Length - 1);
+            int next = GUILayout.SelectionGrid(selected, capacityOptions, capacityOptions.Length, GUILayout.Height(48f));
+            if (next + minimumCapacity != _lobbyCapacity) SetLobbyCapacity(next + minimumCapacity);
+            GUILayout.Space(18f);
+            GUI.enabled = _lobbyPlayers.Length >= 1 && _lobbyPlayers.Length <= _lobbyCapacity &&
+                          _lobbyConnected.Length == _lobbyPlayers.Length &&
+                          Array.TrueForAll(_lobbyConnected, connected => connected);
+            if (GUILayout.Button("START GAME", GUILayout.Height(64f))) StartMatch();
+            GUI.enabled = true;
+        }
+        else
+        {
+            GUILayout.FlexibleSpace();
+            GUILayout.Label("Waiting for the host to start the game.", CenteredLabelStyle(20));
+            GUILayout.FlexibleSpace();
+        }
+        if (GUILayout.Button("Leave Lobby", GUILayout.Height(46f))) Disconnect();
+    }
+
+    private void CopyMatchId()
+    {
+        if (string.IsNullOrEmpty(_matchId)) return;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        MMWebClipboardCopy(gameObject.name, _matchId);
+#else
+        GUIUtility.systemCopyBuffer = _matchId;
+        _status = "Match ID copied to clipboard.";
+#endif
+    }
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [UnityEngine.Scripting.Preserve]
+    public void OnBrowserClipboardCopied(string unused)
+    {
+        _status = "Match ID copied to clipboard.";
+    }
+
+    [UnityEngine.Scripting.Preserve]
+    public void OnBrowserClipboardError(string detail)
+    {
+        _lastError = "Could not copy Match ID: " + detail;
+    }
+#endif
+
+    public async void CreateMatch()
+    {
+        if (_busy || _connectionRequested || IsConnected) return;
+        if (_context == null || _context.MainBoard == null || _context.MiniBoard == null ||
+            _context.Rack == null || BagManager.Instance == null)
+        {
+            _lastError = "Play Mode is not fully initialized yet.";
+            return;
+        }
+
+        try
+        {
+            var initialMatch = new GameMatchState();
+            var initialPlayer = new GamePlayerState("pending");
+            initialMatch.players = new[] { initialPlayer };
+            PlayModeStateAdapter.CaptureInto(
+                initialMatch, "pending",
+                _context.MainBoard, _context.MiniBoard, _context.Rack);
+
+            ClientMessage request = new ClientMessage
+            {
+                type = GameProtocol.CreateMatch,
+                playerName = CleanPlayerName(),
+                maxPlayers = _maxPlayers,
+                initialSharedBoard = initialMatch.sharedBoard,
+                initialPrivatePlayerState = initialPlayer,
+                initialBag = BagStateAdapter.Capture(BagManager.Instance)
+            };
+
+            await ConnectAndSendAsync(request);
+        }
+        catch (Exception exception)
+        {
+            _lastError = exception.Message;
+            _status = "Could not prepare the initial match state.";
+        }
+    }
+
+    public async void JoinMatch()
+    {
+        if (_busy || IsConnected) return;
+        if (string.IsNullOrWhiteSpace(_joinMatchId))
+        {
+            _lastError = "Enter the match ID supplied by the host.";
+            return;
+        }
+
+        ClientMessage request = new ClientMessage
+        {
+            type = GameProtocol.JoinMatch,
+            playerName = CleanPlayerName(),
+            matchId = _joinMatchId.Trim()
+        };
+        await ConnectAndSendAsync(request);
+    }
+
+    public async void QuickPlay(int capacity)
+    {
+        if (_busy || _connectionRequested || IsConnected || (capacity != 2 && capacity != 3 && capacity != 4)) return;
+        if (_context == null || _context.MainBoard == null || _context.MiniBoard == null ||
+            _context.Rack == null || BagManager.Instance == null)
+        {
+            _lastError = "Play Mode is not fully initialized yet.";
+            return;
+        }
+
+        try
+        {
+            var initialMatch = new GameMatchState();
+            var initialPlayer = new GamePlayerState("pending");
+            initialMatch.players = new[] { initialPlayer };
+            PlayModeStateAdapter.CaptureInto(
+                initialMatch, "pending",
+                _context.MainBoard, _context.MiniBoard, _context.Rack);
+
+            ClientMessage request = new ClientMessage
+            {
+                type = GameProtocol.JoinQueue,
+                playerName = CleanPlayerName(),
+                queueKind = capacity == 2 ? GameProtocol.QuickPlayTwo : capacity == 3 ? GameProtocol.QuickPlayThree : GameProtocol.QuickPlayFour,
+                initialSharedBoard = initialMatch.sharedBoard,
+                initialPrivatePlayerState = initialPlayer,
+                initialBag = BagStateAdapter.Capture(BagManager.Instance)
+            };
+
+            _queueStartedAt = Time.realtimeSinceStartup;
+            await ConnectAndSendAsync(request);
+        }
+        catch (Exception exception)
+        {
+            _lastError = exception.Message;
+            _status = "Could not prepare Quick Play state.";
+        }
+    }
+
+    public async void RequestCustomLobbies()
+    {
+        if (_busy || IsConnected) return;
+        _showCustomGames = true;
+        _nextLobbyRefreshAt = Time.realtimeSinceStartup + 5f;
+        _customLobbies = Array.Empty<LobbySummary>();
+        await ConnectAndSendAsync(new ClientMessage { type = GameProtocol.ListLobbies });
+    }
+
+    public void CreateCustomGame()
+    {
+        if (_busy || IsConnected) return;
+        _maxPlayers = 4;
+        CreateMatch();
+    }
+
+    public async void JoinCustomLobby(string matchId)
+    {
+        if (_busy || _connectionRequested || IsConnected || string.IsNullOrWhiteSpace(matchId)) return;
+        await ConnectAndSendAsync(new ClientMessage { type = GameProtocol.JoinMatch, playerName = CleanPlayerName(), matchId = matchId });
+    }
+
+    public void SetLobbyCapacity(int capacity)
+    {
+        if (!_inLobby || !_isHost || capacity < 2 || capacity > 4 || capacity < _lobbyPlayers.Length) return;
+        SendLobbyCommand(new ClientMessage { type = GameProtocol.SetLobbyCapacity, matchId = _matchId, maxPlayers = capacity });
+    }
+
+    public async void LeaveQueue()
+    {
+        if (!_inQueue) return;
+        _inQueue = false;
+        _queueStatus = "";
+        try
+        {
+            await SendMessageAsync(new ClientMessage
+            {
+                type = GameProtocol.LeaveQueue
+            },
+#if UNITY_WEBGL && !UNITY_EDITOR
+            default
+#else
+            _cancellation != null ? _cancellation.Token : CancellationToken.None
+#endif
+            );
+        }
+        catch (Exception exception)
+        {
+            _lastError = exception.Message;
+        }
+        await DisposeSocketAsync();
+        _connectionRequested = false;
+        SetMultiplayerMenuActive(true);
+        _status = "Quick Play search cancelled.";
+    }
+
+    private string CleanPlayerName()
+    {
+        if (string.IsNullOrWhiteSpace(_playerName)) _playerName = "Player " + UnityEngine.Random.Range(1000, 10000);
+        return _playerName.Trim();
+    }
+
+    private async Task ConnectAndSendAsync(ClientMessage request)
+    {
+        _busy = true;
+        _connectionRequested = true;
+        _lastError = "";
+        _status = "Connecting to server...";
+
+        try
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (_browserSocketOpen)
+            {
+                await SendMessageAsync(request, default);
+                _busy = false;
+                return;
+            }
+#else
+            if (_socket != null && _socket.State == WebSocketState.Open)
+            {
+                await SendMessageAsync(request, _cancellation != null ? _cancellation.Token : CancellationToken.None);
+                _busy = false;
+                return;
+            }
+#endif
+            if (!Uri.TryCreate(_serverUrl.Trim(), UriKind.Absolute, out Uri endpoint) ||
+                (endpoint.Scheme != "ws" && endpoint.Scheme != "wss"))
+                throw new InvalidOperationException("Server URL must start with ws:// or wss://.");
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+            _pendingInitialRequest = request;
+            _browserSocketOpen = false;
+            MMWebSocketConnect(gameObject.name, endpoint.ToString());
+            // The browser reports completion through OnBrowserWebSocketOpen/Error.
+            return;
+#else
+            _cancellation = new CancellationTokenSource();
+            _socket = new ClientWebSocket();
+            await _socket.ConnectAsync(endpoint, _cancellation.Token);
+            _status = "Connected to server; waiting for match state...";
+            _ = ReceiveLoopAsync(_cancellation.Token);
+            string savedResumeToken = PlayerPrefs.GetString("MatheMonster.ResumeToken", "");
+            if (!string.IsNullOrEmpty(savedResumeToken))
+                request = new ClientMessage { type = GameProtocol.ResumeMatch, resumeToken = savedResumeToken };
+            await SendMessageAsync(request, _cancellation.Token);
+#endif
+        }
+        catch (Exception exception)
+        {
+            _connectionRequested = false;
+            _lastError = exception.Message;
+            _status = "Connection failed.";
+            await DisposeSocketAsync();
+        }
+        finally
+        {
+#if !UNITY_WEBGL || UNITY_EDITOR
+            _busy = false;
+#endif
+        }
+    }
+
+    private async Task SendMessageAsync(ClientMessage message, CancellationToken token)
+    {
+        string json = JsonUtility.ToJson(message);
+#if UNITY_WEBGL && !UNITY_EDITOR
+        if (!_browserSocketOpen)
+            throw new InvalidOperationException("Not connected to the multiplayer server.");
+
+        MMWebSocketSend(gameObject.name, json);
+        await Task.CompletedTask;
+#else
+        if (_socket == null || _socket.State != WebSocketState.Open)
+            throw new InvalidOperationException("Not connected to the multiplayer server.");
+
+        byte[] bytes = Encoding.UTF8.GetBytes(json);
+        await _sendLock.WaitAsync(token);
+        try
+        {
+            await _socket.SendAsync(
+                new ArraySegment<byte>(bytes),
+                WebSocketMessageType.Text,
+                true,
+                token);
+        }
+        finally
+        {
+            _sendLock.Release();
+        }
+#endif
+    }
+
+#if !UNITY_WEBGL || UNITY_EDITOR
+    private async Task ReceiveLoopAsync(CancellationToken token)
+    {
+        byte[] buffer = new byte[8192];
+        try
+        {
+            while (_socket != null && _socket.State == WebSocketState.Open && !token.IsCancellationRequested)
+            {
+                using (var stream = new MemoryStream())
+                {
+                    WebSocketReceiveResult result;
+                    do
+                    {
+                        result = await _socket.ReceiveAsync(new ArraySegment<byte>(buffer), token);
+                        if (result.MessageType == WebSocketMessageType.Close)
+                        {
+                            MarkResumeDisconnected();
+                            if (!HasBeenInMatch) _connectionRequested = false;
+                            _inQueue = false;
+                            _queueStatus = "";
+                            _status = "Server closed the connection.";
+                            return;
+                        }
+                        if (result.MessageType != WebSocketMessageType.Text)
+                            throw new WebSocketException("Only text messages are supported.");
+                        stream.Write(buffer, 0, result.Count);
+                        if (stream.Length > 64 * 1024)
+                            throw new WebSocketException("Server message exceeded the 64 KB limit.");
+                    }
+                    while (!result.EndOfMessage);
+
+                    string json = Encoding.UTF8.GetString(stream.ToArray());
+                    ServerMessage message = JsonUtility.FromJson<ServerMessage>(json);
+                    if (message != null)
+                        HandleServerMessage(message);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception)
+        {
+            MarkResumeDisconnected();
+            if (!HasBeenInMatch) _connectionRequested = false;
+            _inQueue = false;
+            _queueStatus = "";
+            _lastError = exception.Message;
+            _status = "Connection interrupted.";
+        }
+    }
+#endif
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [UnityEngine.Scripting.Preserve]
+    public void OnBrowserWebSocketOpen(string savedResumeToken)
+    {
+        _browserSocketOpen = true;
+        _status = "Connected to server; sending match request...";
+        ClientMessage request = _pendingInitialRequest;
+        _pendingInitialRequest = null;
+        if (!string.IsNullOrEmpty(savedResumeToken))
+            request = new ClientMessage { type = GameProtocol.ResumeMatch, resumeToken = savedResumeToken };
+        if (request != null)
+            SendInitialBrowserRequest(request);
+        else
+            _busy = false;
+    }
+
+    private async void SendInitialBrowserRequest(ClientMessage request)
+    {
+        try
+        {
+            await SendMessageAsync(request, default);
+            _status = "Connected to server; waiting for match state...";
+        }
+        catch (Exception exception)
+        {
+            _busy = false;
+            _connectionRequested = false;
+            _lastError = exception.Message;
+            _status = "Could not send the initial match request.";
+            await DisposeSocketAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    [UnityEngine.Scripting.Preserve]
+    public void OnBrowserWebSocketMessage(string json)
+    {
+        try
+        {
+            ServerMessage message = JsonUtility.FromJson<ServerMessage>(json);
+            if (message != null)
+                HandleServerMessage(message);
+        }
+        catch (Exception exception)
+        {
+            _lastError = "Invalid server response: " + exception.Message;
+            _status = "Could not read server response.";
+        }
+    }
+
+    [UnityEngine.Scripting.Preserve]
+    public void OnBrowserWebSocketError(string detail)
+    {
+        _busy = false;
+        _browserSocketOpen = false;
+        _pendingInitialRequest = null;
+        _connectionRequested = false;
+        _inQueue = false;
+        _queueStatus = "";
+        _lastError = detail;
+        _status = "Browser connection failed.";
+    }
+
+    [UnityEngine.Scripting.Preserve]
+    public void OnBrowserWebSocketClose(string detail)
+    {
+        MarkResumeDisconnected();
+        _browserSocketOpen = false;
+        _busy = false;
+        if (!HasBeenInMatch)
+            _connectionRequested = false;
+        _inQueue = false;
+        _queueStatus = "";
+        _status = string.IsNullOrEmpty(detail)
+            ? "Server closed the connection."
+            : "Connection closed: " + detail;
+    }
+#endif
+
+    private void HandleServerMessage(ServerMessage message)
+    {
+        if (message.protocolVersion != ProtocolVersion)
+        {
+            _lastError = "Server and client protocol versions do not match.";
+            _status = "Incompatible server.";
+            return;
+        }
+
+        if (message.type == GameProtocol.Error)
+        {
+            _commandPending = false;
+            if (string.IsNullOrEmpty(_matchId))
+            {
+                if (message.message != null &&
+                    message.message.IndexOf("reconnect token", StringComparison.OrdinalIgnoreCase) >= 0)
+                    ClearResumeToken();
+                _connectionRequested = false;
+                _ = DisposeSocketAsync();
+            }
+            _lastError = message.message;
+            _status = "Server rejected the request.";
+            return;
+        }
+
+        if (message.type == GameProtocol.LobbyList)
+        {
+            _customLobbies = message.customLobbies ?? Array.Empty<LobbySummary>();
+            _showCustomGames = true;
+            _connectionRequested = false;
+            _nextLobbyRefreshAt = Time.realtimeSinceStartup + 5f;
+            _status = "Open custom games: " + _customLobbies.Length;
+            return;
+        }
+
+        if (message.type == GameProtocol.QueueState)
+        {
+            _queueStatus = message.message;
+            _inQueue = message.lobbyStatus == "searching";
+            if (message.lobbyStatus == "cancelled")
+            {
+                _inQueue = false;
+                _connectionRequested = false;
+            }
+            _status = message.message;
+            return;
+        }
+
+        if (message.type == GameProtocol.LobbyState)
+        {
+            SaveResumeToken(message.resumeToken);
+            _matchId = message.matchId;
+            _playerId = message.playerId;
+            _isHost = message.isHost;
+            _isReady = message.isReady;
+            _lobbyCapacity = message.maxPlayers;
+            _lobbyPlayers = message.players ?? Array.Empty<string>();
+            _lobbyPlayerIds = message.playerIds ?? Array.Empty<string>();
+            _lobbyHostPlayerId = message.hostPlayerId;
+            _lobbyReady = message.playerReady ?? Array.Empty<bool>();
+            _lobbyConnected = message.playerConnected ?? Array.Empty<bool>();
+            _inLobby = true;
+            SetMultiplayerMenuActive(true);
+            _showCustomGames = false;
+            _connectionRequested = false;
+            _status = "Waiting in private lobby.";
+            return;
+        }
+
+        if (message.type == GameProtocol.MatchStarted)
+        {
+            _inLobby = false;
+            _status = "Match starting...";
+            return;
+        }
+
+        if (message.type != GameProtocol.State) return;
+
+        SaveResumeToken(message.resumeToken);
+        _inLobby = false;
+        _inQueue = false;
+        _showCustomGames = false;
+        _queueStatus = "";
+        _commandPending = false;
+        bool isFirstMatchState = !HasBeenInMatch;
+        HasBeenInMatch = true;
+        SetMultiplayerMenuActive(false);
+        _connectionRequested = false;
+        _matchId = message.matchId;
+        if (isFirstMatchState)
+            Debug.Log("[MatheMonster Multiplayer] Match ID: " + _matchId);
+        _playerId = message.playerId;
+        _revision = message.revision;
+        _privateRevision = message.privateRevision;
+        _activePlayerId = message.activePlayerId;
+        _playerRacks = message.playerRacks ?? Array.Empty<PlayerRackSummary>();
+        _status = "In match. Players: " +
+                  (message.players == null ? 0 : message.players.Length);
+
+        if (message.sharedBoard == null || message.privatePlayerState == null)
+        {
+            _lastError = "Server sent an incomplete state snapshot.";
+            return;
+        }
+
+        var match = new GameMatchState
+        {
+            sharedBoard = message.sharedBoard,
+            players = new[] { message.privatePlayerState },
+            activePlayerId = message.activePlayerId,
+            revision = message.revision
+        };
+
+        try
+        {
+            PlayModeStateAdapter.RestoreFrom(
+                match, _playerId,
+                _context.MainBoard, _context.MiniBoard, _context.Rack);
+            SetBagCount(BagKind.Regular, message.regularBagRemaining);
+            SetBagCount(BagKind.Monster, message.monsterBagRemaining);
+        }
+        catch (Exception exception)
+        {
+            _lastError = "Could not apply server state: " + exception.Message;
+            _status = "State synchronization failed.";
+            Debug.LogException(exception);
+        }
+    }
+
+    public void SetReady(bool ready)
+    {
+        if (!_inLobby || !IsConnected) return;
+        _isReady = ready;
+        SendLobbyCommand(new ClientMessage
+        {
+            type = GameProtocol.SetReady,
+            matchId = _matchId,
+            ready = ready
+        });
+    }
+
+    public void StartMatch()
+    {
+        if (!_inLobby || !_isHost || !IsConnected) return;
+        SendLobbyCommand(new ClientMessage
+        {
+            type = GameProtocol.StartMatch,
+            matchId = _matchId
+        });
+    }
+
+    private async void SendLobbyCommand(ClientMessage command)
+    {
+        try
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            await SendMessageAsync(command, default);
+#else
+            await SendMessageAsync(command, _cancellation.Token);
+#endif
+        }
+        catch (Exception exception)
+        {
+            _lastError = exception.Message;
+            _status = "Could not send lobby command.";
+        }
+    }
+
+    public bool EndTurn()
+    {
+        var command = CreateCommand(GameProtocol.EndTurn);
+        return SendGameplayCommand(command);
+    }
+
+    public bool DrawFromBag(BagKind kind)
+    {
+        var command = CreateCommand(GameProtocol.DrawFromBag);
+        if (command == null) return false;
+        command.bagKind = (int)kind;
+        return SendGameplayCommand(command);
+    }
+
+    public bool ReorderRack(string tileId, int destinationIndex)
+    {
+        var command = CreateCommand(GameProtocol.ReorderRack);
+        if (command == null) return false;
+        command.rackTileId = tileId;
+        command.rackIndex = destinationIndex;
+        return SendGameplayCommand(command);
+    }
+
+    public bool PlaceRackBall(string tileId, string targetBoardId, int x, int y)
+    {
+        var command = CreateCommand(GameProtocol.PlaceRackBall);
+        if (command == null) return false;
+        command.rackTileId = tileId;
+        command.targetBoardId = targetBoardId;
+        command.x = x;
+        command.y = y;
+        return SendGameplayCommand(command);
+    }
+
+    public bool MoveBoardBall(string ballId, string sourceBoardId, string targetBoardId, int x, int y)
+    {
+        var command = CreateCommand(GameProtocol.MoveBoardBall);
+        if (command == null) return false;
+        command.ballId = ballId;
+        command.sourceBoardId = sourceBoardId;
+        command.targetBoardId = targetBoardId;
+        command.x = x;
+        command.y = y;
+        return SendGameplayCommand(command);
+    }
+
+    public bool MoveBallGroup(string[] ballIds, string boardId, int anchorX, int anchorY)
+    {
+        var command = CreateCommand(GameProtocol.MoveBallGroup);
+        if (command == null) return false;
+        command.ballIds = ballIds;
+        command.sourceBoardId = boardId;
+        command.targetBoardId = boardId;
+        command.x = anchorX;
+        command.y = anchorY;
+        return SendGameplayCommand(command);
+    }
+
+    public bool ReturnBoardBallToRack(string ballId, string boardId)
+    {
+        var command = CreateCommand(GameProtocol.ReturnBoardBallToRack);
+        if (command == null) return false;
+        command.ballId = ballId;
+        command.boardId = boardId;
+        return SendGameplayCommand(command);
+    }
+
+    public bool ReturnBallToBag(string ballId, string boardId, string rackTileId, BagKind kind)
+    {
+        var command = CreateCommand(GameProtocol.ReturnBallToBag);
+        if (command == null) return false;
+        command.ballId = ballId;
+        command.boardId = boardId;
+        command.rackTileId = rackTileId;
+        command.bagKind = (int)kind;
+        return SendGameplayCommand(command);
+    }
+
+    public string GetBoardId(GridBoardManager board)
+    {
+        if (_context == null || board == null) return "";
+        if (board == _context.MainBoard) return "shared";
+        if (board == _context.MiniBoard) return "mini";
+        return "";
+    }
+
+    private ClientMessage CreateCommand(string type)
+    {
+        if (!IsConnected || _commandPending || _busy) return null;
+
+        return new ClientMessage
+        {
+            type = type,
+            matchId = _matchId,
+            commandId = Guid.NewGuid().ToString("N"),
+            expectedRevision = _revision,
+            expectedPrivateRevision = _privateRevision
+        };
+    }
+
+    private bool SendGameplayCommand(ClientMessage command)
+    {
+        if (command == null || _commandPending) return false;
+        if (_playerId != _activePlayerId && !GameProtocol.IsPrivateTurnAction(command))
+        {
+            _status = "It is not your turn.";
+            return false;
+        }
+        _commandPending = true;
+        SendCommandAsync(command);
+        return true;
+    }
+
+    private async void SendCommandAsync(ClientMessage command)
+    {
+        try
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            await SendMessageAsync(command, default);
+#else
+            await SendMessageAsync(command, _cancellation.Token);
+#endif
+        }
+        catch (Exception exception)
+        {
+            _commandPending = false;
+            _lastError = exception.Message;
+            _status = "Could not send gameplay command.";
+        }
+    }
+
+    private static void SetBagCount(BagKind kind, int count)
+    {
+        BagButton[] buttons = FindObjectsByType<BagButton>(FindObjectsSortMode.None);
+        foreach (BagButton button in buttons)
+            if (button != null && button.Kind == kind)
+                button.SetServerRemainingCount(count);
+    }
+
+    private void SaveResumeToken(string token)
+    {
+        if (string.IsNullOrEmpty(token)) return;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        MMWebSocketSaveResumeToken(gameObject.name, token);
+#else
+        PlayerPrefs.SetString("MatheMonster.ResumeToken", token);
+        PlayerPrefs.DeleteKey("MatheMonster.ResumeDisconnectedAt");
+        PlayerPrefs.Save();
+#endif
+    }
+
+    private void ClearResumeToken()
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        MMWebSocketSaveResumeToken(gameObject.name, "");
+#else
+        PlayerPrefs.DeleteKey("MatheMonster.ResumeToken");
+        PlayerPrefs.DeleteKey("MatheMonster.ResumeDisconnectedAt");
+        PlayerPrefs.Save();
+#endif
+    }
+
+    /// <summary>
+    /// True while a saved reconnect token is still inside the server's
+    /// 90-second disconnected-player grace period.
+    /// </summary>
+    public static bool HasSavedResumeToken()
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        return MMWebSocketHasResumeToken() != 0;
+#else
+        string token = PlayerPrefs.GetString("MatheMonster.ResumeToken", "");
+        if (string.IsNullOrEmpty(token)) return false;
+
+        string disconnectedText = PlayerPrefs.GetString("MatheMonster.ResumeDisconnectedAt", "");
+        if (long.TryParse(disconnectedText, out long disconnectedAt) &&
+            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - disconnectedAt >= 90000)
+        {
+            PlayerPrefs.DeleteKey("MatheMonster.ResumeToken");
+            PlayerPrefs.DeleteKey("MatheMonster.ResumeDisconnectedAt");
+            PlayerPrefs.Save();
+            return false;
+        }
+        return true;
+#endif
+    }
+
+    private static void MarkResumeDisconnected()
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        MMWebSocketMarkResumeDisconnected();
+#else
+        if (!string.IsNullOrEmpty(PlayerPrefs.GetString("MatheMonster.ResumeToken", "")))
+        {
+            PlayerPrefs.SetString("MatheMonster.ResumeDisconnectedAt",
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString());
+            PlayerPrefs.Save();
+        }
+#endif
+    }
+
+    public async Task DisconnectForMainMenuAsync()
+    {
+        // Do not send LeaveMatch: closing the socket starts the server's
+        // 90-second reconnect grace period instead of deleting the player.
+        if (_inQueue)
+        {
+            try
+            {
+                await SendMessageAsync(new ClientMessage { type = GameProtocol.LeaveQueue },
+#if UNITY_WEBGL && !UNITY_EDITOR
+                    default
+#else
+                    _cancellation != null ? _cancellation.Token : CancellationToken.None
+#endif
+                );
+            }
+            catch { }
+        }
+
+        MarkResumeDisconnected();
+        await DisposeSocketAsync();
+        _matchId = "";
+        _playerId = "";
+        _activePlayerId = "";
+        _inLobby = false;
+        _inQueue = false;
+        _queueStatus = "";
+        _isHost = false;
+        _isReady = false;
+        _lobbyPlayers = Array.Empty<string>();
+        _playerRacks = Array.Empty<PlayerRackSummary>();
+        _lobbyPlayerIds = Array.Empty<string>();
+        _lobbyHostPlayerId = "";
+        _lobbyReady = Array.Empty<bool>();
+        _lobbyConnected = Array.Empty<bool>();
+        _revision = -1;
+        _privateRevision = -1;
+        _commandPending = false;
+        _connectionRequested = false;
+        SetBagCount(BagKind.Regular, -1);
+        SetBagCount(BagKind.Monster, -1);
+        _status = "Disconnected. Reconnect is available for 90 seconds.";
+    }
+
+    public async void Disconnect()
+    {
+        if (IsConnected)
+        {
+            try
+            {
+                await SendMessageAsync(new ClientMessage
+                {
+                    type = GameProtocol.LeaveMatch,
+                    matchId = _matchId
+                },
+#if UNITY_WEBGL && !UNITY_EDITOR
+                default
+#else
+                _cancellation != null ? _cancellation.Token : CancellationToken.None
+#endif
+                );
+            }
+            catch { }
+        }
+        ClearResumeToken();
+        await DisposeSocketAsync();
+        SetMultiplayerMenuActive(true);
+        _matchId = "";
+        _playerId = "";
+        _activePlayerId = "";
+        _inLobby = false;
+        _inQueue = false;
+        _queueStatus = "";
+        _isHost = false;
+        _isReady = false;
+        _lobbyPlayers = Array.Empty<string>();
+        _playerRacks = Array.Empty<PlayerRackSummary>();
+        _lobbyPlayerIds = Array.Empty<string>();
+        _lobbyHostPlayerId = "";
+        _lobbyReady = Array.Empty<bool>();
+        _lobbyConnected = Array.Empty<bool>();
+        _revision = -1;
+        _privateRevision = -1;
+        _commandPending = false;
+        _connectionRequested = false;
+        SetBagCount(BagKind.Regular, -1);
+        SetBagCount(BagKind.Monster, -1);
+        _status = "Disconnected.";
+    }
+
+    private async Task DisposeSocketAsync()
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        _pendingInitialRequest = null;
+        _browserSocketOpen = false;
+        MMWebSocketClose(gameObject.name);
+        await Task.CompletedTask;
+#else
+        if (_cancellation != null)
+        {
+            _cancellation.Cancel();
+            _cancellation.Dispose();
+            _cancellation = null;
+        }
+
+        if (_socket != null)
+        {
+            try
+            {
+                if (_socket.State == WebSocketState.Open ||
+                    _socket.State == WebSocketState.CloseReceived)
+                    await _socket.CloseAsync(
+                        WebSocketCloseStatus.NormalClosure,
+                        "Client disconnected",
+                        CancellationToken.None);
+            }
+            catch
+            {
+                _socket.Abort();
+            }
+            _socket.Dispose();
+            _socket = null;
+        }
+#endif
+    }
+
+    private void OnDestroy()
+    {
+        MarkResumeDisconnected();
+        if (Instance == this) Instance = null;
+        _ = DisposeSocketAsync();
+    }
+}
