@@ -1281,7 +1281,7 @@ public class MainMenuUI : MonoBehaviour
             Rect itemRect = new Rect(4f, y, view.width - 8f, 50f);
             GUI.Box(itemRect, GUIContent.none, _panelBoxStyle);
             DrawBallIcon(new Rect(itemRect.x + 5f, itemRect.y + 4f, 42f, 42f),
-                tile.content, BagKind.Regular);
+                tile.content, BagKind.Regular, neutralLibraryTile: true);
             GUI.Label(new Rect(itemRect.x + 54f, itemRect.y + 4f,
                 Mathf.Max(30f, itemRect.width - 62f), 42f), tile.content, _hintStyle);
 
@@ -1631,14 +1631,17 @@ public class MainMenuUI : MonoBehaviour
         }
     }
 
-    private void DrawBallIcon(Rect rect, string content, BagKind kind)
+    private void DrawBallIcon(Rect rect, string content, BagKind kind, bool neutralLibraryTile = false)
     {
-        // Mirror TileRackUI.BuildTile: bag tiles have a coloured tile body,
-        // the same resolved sprite, and the same compact content label.
-        bool isMonster = kind == BagKind.Monster || MonsterRegistry.IsMonster(content);
-        Color tileColor = isMonster
-            ? new Color(0xE5 / 255f, 0xBE / 255f, 0x3E / 255f, 1f)
-            : new Color(0x0B / 255f, 0x54 / 255f, 0x72 / 255f, 1f);
+        // The library is a neutral source: its tiles stay white until they
+        // are placed into a bag. Bag membership, not the tile's content,
+        // determines whether a tile is Normal or Monster.
+        bool isMonster = !neutralLibraryTile && kind == BagKind.Monster;
+        Color tileColor = neutralLibraryTile
+            ? Color.white
+            : isMonster
+                ? new Color(0xE5 / 255f, 0xBE / 255f, 0x3E / 255f, 1f)
+                : new Color(0x0B / 255f, 0x54 / 255f, 0x72 / 255f, 1f);
 
         Color previousColor = GUI.color;
         GUI.color = tileColor;
@@ -1757,7 +1760,7 @@ public class MainMenuUI : MonoBehaviour
                 label.Length == 4 ? 14 :
                 label.Length == 3 ? 17 : 20;
             labelStyle.fontStyle = FontStyle.Bold;
-            labelStyle.normal.textColor = isMonster ? Color.black : Color.white;
+            labelStyle.normal.textColor = (neutralLibraryTile || isMonster) ? Color.black : Color.white;
 
             Rect labelRect = new Rect(
                 rect.x + 2f,
