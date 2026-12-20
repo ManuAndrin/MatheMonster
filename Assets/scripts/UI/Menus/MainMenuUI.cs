@@ -713,16 +713,9 @@ public class MainMenuUI : MonoBehaviour
         float top = right.y + 52f;
         if (custom != null)
         {
-            _renameCustomBag = GUI.TextField(new Rect(right.x + 16f, top, right.width - 270f, 30f), _renameCustomBag);
-            if (GUI.Button(new Rect(right.xMax - 246f, top, 92f, 30f), "Rename", _sideButtonStyle))
+            _renameCustomBag = GUI.TextField(new Rect(right.x + 16f, top, right.width - 126f, 30f), _renameCustomBag);
+            if (GUI.Button(new Rect(right.xMax - 102f, top, 86f, 30f), "Rename", _sideButtonStyle))
                 CustomBagLibraryStore.Rename(custom.id, _renameCustomBag);
-            if (GUI.Button(new Rect(right.xMax - 144f, top, 128f, 30f), "Delete Bag", _sideButtonStyle))
-            {
-                CustomBagLibraryStore.Delete(custom.id);
-                _selectedCustomBagId = "";
-                _renameCustomBag = "";
-                return;
-            }
             top += 38f;
         }
         else
