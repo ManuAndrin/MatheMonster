@@ -22,6 +22,9 @@ public class KeyboardSpawner : MonoBehaviour
 {
     if (BaseMenuUI.ShouldBlockSpawnerInput) return;
     if (PauseMenuDialog.IsOpen) return;
+    // This is a separate keyboard listener from BallInputController and the
+    // board drag controller. Stop it before reading Space or printable text.
+    if (MiniBoardWindow.IsCalculatorBlockingBoardInput) return;
 
     if (_dragController == null)
     {
