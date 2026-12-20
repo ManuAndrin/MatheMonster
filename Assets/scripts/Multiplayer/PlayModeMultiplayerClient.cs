@@ -194,12 +194,6 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         if (_endTurnButton != null)
             _endTurnButton.interactable = IsConnected && IsMyTurn;
 
-        // Bag editing changes the local BagManager, which is not authoritative
-        // in a WebSocket match. Keep the local bag editor unavailable there.
-        BagPanelUI bagPanel = FindFirstObjectByType<BagPanelUI>();
-        if (bagPanel != null && bagPanel.enabled != !IsSessionActive)
-            bagPanel.enabled = !IsSessionActive;
-
         bool localActionsEnabled = !IsSessionActive;
         if (_lastLocalActionsEnabled != localActionsEnabled)
         {
