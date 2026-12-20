@@ -41,7 +41,8 @@ public class MainMenuUI : MonoBehaviour
     private Vector2 _bagAddScroll;
     private bool _isDraggingBagTile;
     private string _draggedTileContent = "";
-    private BagKind _draggedTileKind = BagKind.Regular;
+    private string _libraryCreateInput = "";
+    private readonly List<string> _generatedLibraryTiles = new List<string>();
     private Rect _regularBagDropScreenRect;
     private Rect _monsterBagDropScreenRect;
     private string _regularBagDropCustomId = "";
@@ -61,7 +62,6 @@ public class MainMenuUI : MonoBehaviour
     private class BagLibraryTile
     {
         public string content;
-        public BagKind kind;
     }
 
     private enum CopyDialogKind { None, Bag, Set }
@@ -1210,7 +1210,16 @@ public class MainMenuUI : MonoBehaviour
         GUI.Label(new Rect(panel.x + 8f, panel.y + 6f, panel.width - 16f, 26f),
             "Library", _sectionStyle);
 
-        float controlsY = panel.y + 36f;
+        float createY = panel.y + 36f;
+        Rect createRect = new Rect(panel.x + 8f, createY, panel.width - 76f, 30f);
+        _libraryCreateInput = GUI.TextField(createRect, _libraryCreateInput ?? "");
+        if (string.IsNullOrEmpty(_libraryCreateInput))
+            GUI.Label(new Rect(createRect.x + 6f, createRect.y + 5f, createRect.width - 12f, 20f),
+                _bagLibraryCategory == "Text" ? "Type any text..." : "Create a tile (e.g. 12, -3, root 2)", _hintStyle);
+        if (GUI.Button(new Rect(panel.xMax - 62f, createY, 54f, 30f), "Add", _sideButtonStyle))
+            CreateLibraryTileFromInput();
+
+        float controlsY = createY + 36f;
         Rect searchRect = new Rect(panel.x + 8f, controlsY, panel.width - 54f, 30f);
         _bagLibrarySearch = GUI.TextField(searchRect, _bagLibrarySearch);
         if (string.IsNullOrEmpty(_bagLibrarySearch))
@@ -1221,8 +1230,11 @@ public class MainMenuUI : MonoBehaviour
         if (GUI.Button(filterButton, "☷", _sideButtonStyle))
             _bagLibraryFilterOpen = !_bagLibraryFilterOpen;
 
-        string[] categories = { "All", "Numbers", "Operators", "Functions", "Letters", "Text", "Other", "Monster" };
-
+        string[] categories = {
+            "All", "Positive Numbers", "Negative Numbers", "Irrational Numbers",
+            "Fractions", "Decimals", "Imaginary Numbers", "Operators",
+            "Functions", "Letters", "Text", "Monster", "Other"
+        };
         if (System.Array.IndexOf(categories, _bagLibraryCategory) < 0)
             _bagLibraryCategory = "All";
 
@@ -1233,7 +1245,7 @@ public class MainMenuUI : MonoBehaviour
             panel.width - 12f, panel.yMax - (controlsY + 58f) - 8f);
         List<BagLibraryTile> catalog = BuildBagLibraryCatalog(manager);
         catalog.RemoveAll(tile =>
-            (_bagLibraryCategory != "All" && BagCatalogCategory(tile.content, tile.kind) != _bagLibraryCategory) ||
+            (_bagLibraryCategory != "All" && BagCatalogCategory(tile.content) != _bagLibraryCategory) ||
             (!string.IsNullOrEmpty(_bagLibrarySearch) &&
              tile.content.IndexOf(_bagLibrarySearch, System.StringComparison.OrdinalIgnoreCase) < 0));
         float rowHeight = 54f;
@@ -1248,18 +1260,15 @@ public class MainMenuUI : MonoBehaviour
             Rect itemRect = new Rect(4f, y, view.width - 8f, 50f);
             GUI.Box(itemRect, GUIContent.none, _panelBoxStyle);
             DrawBallIcon(new Rect(itemRect.x + 5f, itemRect.y + 4f, 42f, 42f),
-                tile.content, tile.kind);
+                tile.content, BagKind.Regular);
             GUI.Label(new Rect(itemRect.x + 54f, itemRect.y + 4f,
-                Mathf.Max(30f, itemRect.width - 116f), 42f), tile.content, _hintStyle);
+                Mathf.Max(30f, itemRect.width - 62f), 42f), tile.content, _hintStyle);
 
-            if (tile.kind == BagKind.Monster)
-                GUI.Label(new Rect(itemRect.xMax - 92f, itemRect.y + 9f, 86f, 32f), "Monster", _hintStyle);
             Event current = Event.current;
             if (current.type == EventType.MouseDown && current.button == 0 && itemRect.Contains(current.mousePosition))
             {
                 _isDraggingBagTile = true;
                 _draggedTileContent = tile.content;
-                _draggedTileKind = tile.kind;
                 current.Use();
             }
             y += rowHeight;
@@ -1270,12 +1279,11 @@ public class MainMenuUI : MonoBehaviour
 
         GUI.EndScrollView();
 
-        // Draw the category menu last so it stays above the scrolling library list.
         if (_bagLibraryFilterOpen)
         {
             float popupHeight = categories.Length * 30f + 8f;
-            Rect popup = new Rect(panel.xMax - Mathf.Min(156f, panel.width - 16f) - 8f,
-                controlsY + 32f, Mathf.Min(156f, panel.width - 16f), popupHeight);
+            Rect popup = new Rect(panel.xMax - Mathf.Min(176f, panel.width - 16f) - 8f,
+                controlsY + 32f, Mathf.Min(176f, panel.width - 16f), popupHeight);
             GUI.Box(popup, GUIContent.none, _panelBoxStyle);
             for (int i = 0; i < categories.Length; i++)
             {
@@ -1288,8 +1296,132 @@ public class MainMenuUI : MonoBehaviour
                 }
             }
         }
-
         _bagAddScroll = scroll;
+    }
+
+    private void CreateLibraryTileFromInput()
+    {
+        string raw = (_libraryCreateInput ?? "").Trim();
+        if (raw.Length == 0) return;
+
+        string content = raw;
+        if (_bagLibraryCategory != "Text")
+        {
+            content = NormalizeLibraryNumberInput(raw);
+            if (string.IsNullOrEmpty(content)) return;
+            BallClassification classification = BallClassifier.ClassifyMath(content);
+            bool isNumber = classification.Category == BallCategory.Numbers ||
+                LooksLikeIrrationalNumber(content);
+            if (_bagLibraryCategory != "All" && _bagLibraryCategory != "Other" &&
+                _bagLibraryCategory != "Monster" && _bagLibraryCategory != "Letters" &&
+                _bagLibraryCategory != "Text" && _bagLibraryCategory != "Operators" &&
+                _bagLibraryCategory != "Functions" && !isNumber)
+                return;
+        }
+
+        if (!_generatedLibraryTiles.Exists(x => string.Equals(x, content, System.StringComparison.OrdinalIgnoreCase)))
+            _generatedLibraryTiles.Add(content);
+        _libraryCreateInput = "";
+        _bagLibrarySearch = "";
+        _bagAddScroll = Vector2.zero;
+    }
+
+    private string NormalizeLibraryNumberInput(string input)
+    {
+        string value = (input ?? "").Trim();
+        string lower = value.ToLowerInvariant();
+        if (lower == "pi") return "π";
+        if (lower == "phi") return "φ";
+        if (lower.StartsWith("root "))
+            return "√" + value.Substring(5).Trim();
+        if (lower.StartsWith("sqrt "))
+            return "√" + value.Substring(5).Trim();
+        if (lower.StartsWith("sqrt(") && value.EndsWith(")"))
+            return "√" + value.Substring(5, value.Length - 6).Trim();
+        if (lower.StartsWith("root(") && value.EndsWith(")"))
+            return "√" + value.Substring(5, value.Length - 6).Trim();
+        return value;
+    }
+
+    private bool LooksLikeIrrationalNumber(string content)
+    {
+        string value = (content ?? "").Trim().ToLowerInvariant();
+        return value.StartsWith("√") || value == "π" || value == "φ" ||
+            value == "pi" || value == "phi" || value == "e";
+    }
+
+    private List<BagLibraryTile> BuildBagLibraryCatalog(BagManager manager)
+    {
+        var catalog = new List<BagLibraryTile>();
+        AddLibraryTiles(catalog, manager == null ? null : manager.Library);
+        AddLibraryTiles(catalog, manager == null ? null : manager.MonsterLibrary);
+
+        foreach (string monster in MonsterRegistry.Monsters)
+            AddUniqueLibraryTile(catalog, monster);
+
+        foreach (string function in new[] { "root", "sqrt", "log", "factorial", "ln",
+            "sin", "cos", "tan", "asin", "acos", "atan", "lim", "1/x" })
+            AddUniqueLibraryTile(catalog, function);
+        for (char letter = 'A'; letter <= 'Z'; letter++)
+            AddUniqueLibraryTile(catalog, letter.ToString());
+
+        foreach (string generated in _generatedLibraryTiles)
+            AddUniqueLibraryTile(catalog, generated);
+
+        catalog.Sort((a, b) => System.StringComparer.OrdinalIgnoreCase.Compare(a.content, b.content));
+        return catalog;
+    }
+
+    private void AddLibraryTiles(List<BagLibraryTile> catalog, BagLibrary library)
+    {
+        if (library == null) return;
+        for (int i = 0; i < library.Count; i++)
+        {
+            BagDefinition definition = library.Get(i);
+            if (definition == null || definition.entries == null) continue;
+            foreach (var entry in definition.entries)
+                if (entry != null && !string.IsNullOrWhiteSpace(entry.content))
+                    AddUniqueLibraryTile(catalog, entry.content);
+        }
+    }
+
+    private void AddUniqueLibraryTile(List<BagLibraryTile> catalog, string content)
+    {
+        if (string.IsNullOrWhiteSpace(content)) return;
+        if (catalog.Exists(tile => string.Equals(tile.content, content, System.StringComparison.OrdinalIgnoreCase)))
+            return;
+        catalog.Add(new BagLibraryTile { content = content.Trim() });
+    }
+
+    private string BagCatalogCategory(string content)
+    {
+        string token = (content ?? "").Trim();
+        if (MonsterRegistry.IsMonster(token)) return "Monster";
+        if (LooksLikeIrrationalNumber(token)) return "Irrational Numbers";
+
+        double numericValue;
+        if (double.TryParse(token, System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out numericValue))
+        {
+            if (numericValue < 0) return "Negative Numbers";
+            if (token.IndexOf('.') >= 0) return "Decimals";
+            return "Positive Numbers";
+        }
+        if (MathSyntax.IsFractionLiteral(token, out _) || MathSyntax.IsFractionBall(token))
+            return "Fractions";
+
+        BallClassification classification = BallClassifier.ClassifyMath(token);
+        switch (classification.Category)
+        {
+            case BallCategory.Numbers:
+                return classification.Subcategory == BallSubcategory.ImaginaryNumbers
+                    ? "Imaginary Numbers" : "Positive Numbers";
+            case BallCategory.MathOperators: return "Operators";
+            case BallCategory.MathFunctions: return "Functions";
+            case BallCategory.AlgebraicLetters: return "Letters";
+            default:
+                return BallClassifier.ClassifyText(token).Category == BallCategory.Text ? "Text" : "Other";
+        }
     }
 
     private void RegisterBagDropTarget(BagKind kind, Rect guiRect, string customId)
@@ -1312,47 +1444,32 @@ public class MainMenuUI : MonoBehaviour
     {
         Event current = Event.current;
         if (!_isDraggingBagTile || (current.type != EventType.MouseUp && current.rawType != EventType.MouseUp)) return;
+
         Vector2 screenMouse = GUIUtility.GUIToScreenPoint(current.mousePosition);
-        Rect target = _draggedTileKind == BagKind.Monster
-            ? _monsterBagDropScreenRect : _regularBagDropScreenRect;
-        string customId = _draggedTileKind == BagKind.Monster
-            ? _monsterBagDropCustomId : _regularBagDropCustomId;
-        if (!string.IsNullOrEmpty(customId) && target.Contains(screenMouse))
+        string customId = "";
+        BagKind destinationKind = BagKind.Regular;
+        if (!string.IsNullOrEmpty(_regularBagDropCustomId) && _regularBagDropScreenRect.Contains(screenMouse))
         {
-            CustomBagLibraryStore.AddEntry(customId, _draggedTileContent, 1);
-            BagManager manager = BagManager.Instance;
-            if (manager != null) manager.RequestSelectCustomBag(_draggedTileKind, customId);
+            customId = _regularBagDropCustomId;
+            destinationKind = BagKind.Regular;
+        }
+        else if (!string.IsNullOrEmpty(_monsterBagDropCustomId) && _monsterBagDropScreenRect.Contains(screenMouse))
+        {
+            customId = _monsterBagDropCustomId;
+            destinationKind = BagKind.Monster;
+        }
+
+        if (!string.IsNullOrEmpty(customId))
+        {
+            if (CustomBagLibraryStore.AddEntry(customId, _draggedTileContent, 1))
+            {
+                BagManager manager = BagManager.Instance;
+                if (manager != null) manager.RequestSelectCustomBag(destinationKind, customId);
+            }
         }
         _isDraggingBagTile = false;
         _draggedTileContent = "";
         current.Use();
-    }
-
-    private List<BagLibraryTile> BuildBagLibraryCatalog(BagManager manager)
-    {
-        var catalog = new List<BagLibraryTile>();
-        AddLibraryTiles(catalog, manager == null ? null : manager.Library, BagKind.Regular);
-        AddLibraryTiles(catalog, manager == null ? null : manager.MonsterLibrary, BagKind.Monster);
-        catalog.Sort((a, b) => System.StringComparer.OrdinalIgnoreCase.Compare(a.content, b.content));
-        return catalog;
-    }
-
-    private void AddLibraryTiles(List<BagLibraryTile> catalog, BagLibrary library, BagKind kind)
-    {
-        if (library == null) return;
-        for (int i = 0; i < library.Count; i++)
-        {
-            BagDefinition definition = library.Get(i);
-            if (definition == null || definition.entries == null) continue;
-            foreach (var entry in definition.entries)
-            {
-                if (entry == null || string.IsNullOrWhiteSpace(entry.content)) continue;
-                bool alreadyAdded = catalog.Exists(tile =>
-                    tile.kind == kind && tile.content == entry.content);
-                if (alreadyAdded) continue;
-                catalog.Add(new BagLibraryTile { content = entry.content, kind = kind });
-            }
-        }
     }
 
     private int GetSelectedEntryCount(CustomBagLibraryStore.CustomBagData custom, BagDefinition official)
@@ -1403,7 +1520,7 @@ public class MainMenuUI : MonoBehaviour
         Sprite sprite = null;
         if (factory != null)
         {
-            if (kind == BagKind.Monster)
+            if (MonsterRegistry.IsMonster(content))
             {
                 BallTypeDefinition monsterDefinition = factory.FindMonsterDefinition(content);
                 if (monsterDefinition != null) sprite = monsterDefinition.Sprite;
