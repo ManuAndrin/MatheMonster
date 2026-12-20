@@ -501,7 +501,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
                 queueKind = capacity == 2 ? GameProtocol.QuickPlayTwo : capacity == 3 ? GameProtocol.QuickPlayThree : GameProtocol.QuickPlayFour,
                 initialSharedBoard = initialMatch.sharedBoard,
                 initialPrivatePlayerState = initialPlayer,
-                initialBag = BagStateAdapter.Capture(BagManager.Instance)
+                initialBag = BagStateAdapter.CaptureOfficial(BagManager.Instance)
             };
 
             _queueStartedAt = Time.realtimeSinceStartup;
