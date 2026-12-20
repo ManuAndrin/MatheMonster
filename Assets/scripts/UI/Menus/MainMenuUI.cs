@@ -98,13 +98,14 @@ public class MainMenuUI : MonoBehaviour
     {
         if (_playPage == PlayPage.Overview)
         {
-            Rect panel = CenteredPanel(760f, 500f);
-            GUI.Box(panel, GUIContent.none, _panelBoxStyle);
-            GUI.Label(new Rect(panel.x, panel.y + 24f, panel.width, 60f), "Play", _titleStyle);
-            float y = panel.y + 125f;
-            DrawPanelButton(panel, ref y, "Singleplayer", () => _playPage = PlayPage.SinglePlayer);
-            DrawPanelButton(panel, ref y, "Multiplayer", () => _playPage = PlayPage.Multiplayer);
-            DrawPanelButton(panel, ref y, "Puzzles", () => _playPage = PlayPage.Puzzles);
+            Rect area = ContentArea();
+            GUI.Box(area, GUIContent.none, _panelBoxStyle);
+            GUI.Label(new Rect(area.x, area.y + 24f, area.width, 60f), "Play", _titleStyle);
+            float buttonWidth = Mathf.Min(PanelButtonWidth, area.width - 80f);
+            float y = area.y + 125f;
+            DrawContentButton(area, ref y, buttonWidth, "Singleplayer", () => _playPage = PlayPage.SinglePlayer);
+            DrawContentButton(area, ref y, buttonWidth, "Multiplayer", () => _playPage = PlayPage.Multiplayer);
+            DrawContentButton(area, ref y, buttonWidth, "Puzzles", () => _playPage = PlayPage.Puzzles);
             return;
         }
 
@@ -209,13 +210,14 @@ public class MainMenuUI : MonoBehaviour
     {
         if (_collectionPage == CollectionPage.Overview)
         {
-            Rect panel = CenteredPanel(760f, 500f);
-            GUI.Box(panel, GUIContent.none, _panelBoxStyle);
-            GUI.Label(new Rect(panel.x, panel.y + 24f, panel.width, 60f), "Collection", _titleStyle);
-            float y = panel.y + 125f;
-            DrawPanelButton(panel, ref y, "Math", () => _collectionPage = CollectionPage.Math);
-            DrawPanelButton(panel, ref y, "Bags", () => _collectionPage = CollectionPage.Bags);
-            DrawPanelButton(panel, ref y, "Tiles", () => _collectionPage = CollectionPage.Tiles);
+            Rect area = ContentArea();
+            GUI.Box(area, GUIContent.none, _panelBoxStyle);
+            GUI.Label(new Rect(area.x, area.y + 24f, area.width, 60f), "Collection", _titleStyle);
+            float buttonWidth = Mathf.Min(PanelButtonWidth, area.width - 80f);
+            float y = area.y + 125f;
+            DrawContentButton(area, ref y, buttonWidth, "Math", () => _collectionPage = CollectionPage.Math);
+            DrawContentButton(area, ref y, buttonWidth, "Bags", () => _collectionPage = CollectionPage.Bags);
+            DrawContentButton(area, ref y, buttonWidth, "Tiles", () => _collectionPage = CollectionPage.Tiles);
             return;
         }
         if (_collectionPage == CollectionPage.Math)
@@ -446,6 +448,13 @@ public class MainMenuUI : MonoBehaviour
     private void DrawPanelButton(Rect panel, ref float y, string label, System.Action action)
     {
         Rect r = new Rect(panel.center.x - PanelButtonWidth * 0.5f, y, PanelButtonWidth, PanelButtonHeight);
+        if (GUI.Button(r, label, _panelButtonStyle)) action();
+        y += PanelButtonHeight + PanelButtonGap;
+    }
+
+    private void DrawContentButton(Rect area, ref float y, float buttonWidth, string label, System.Action action)
+    {
+        Rect r = new Rect(area.center.x - buttonWidth * 0.5f, y, buttonWidth, PanelButtonHeight);
         if (GUI.Button(r, label, _panelButtonStyle)) action();
         y += PanelButtonHeight + PanelButtonGap;
     }
