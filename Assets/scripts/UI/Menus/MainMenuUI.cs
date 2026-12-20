@@ -384,14 +384,22 @@ public class MainMenuUI : MonoBehaviour
         }
 
         const float sectionHeight = 170f;
+        string[] descriptions =
+        {
+            "Monster tiles are special values recognized by MonsterRegistry and are drawn from the Monster Bag. The current registry includes values such as 42, φ, √2, √3 and √5.",
+            "Operators combine or transform values. MatheMonster distinguishes directional operators from non-directional operators because they use different connection rules.",
+            "The -, / and ^ tiles are directional. Their triangular tip points toward the output; the flat side faces the input. Rotating the tile changes its direction.",
+            "Non-directional operator tiles use the non-directional operator shape and connection rules. They do not use the triangular facing direction.",
+            "Function tiles have one output side, set by their default orientation. Their other sides are input connections.",
+            "Number tiles represent numeric values. The built-in number shape uses input connections on all four sides."
+        };
         _tilesScroll = GUI.BeginScrollView(right, _tilesScroll,
             new Rect(0, 0, right.width - 18f, categories.Length * sectionHeight));
         for (int i = 0; i < categories.Length; i++)
         {
             float sy = i * sectionHeight;
             GUI.Label(new Rect(24f, sy + 12f, right.width - 60f, 42f), categories[i].Trim(), _sectionStyle);
-            GUI.Label(new Rect(24f, sy + 58f, right.width - 60f, 82f),
-                "Tile reference information will be populated from the game's tile definitions.", _hintStyle);
+            GUI.Label(new Rect(24f, sy + 58f, right.width - 60f, 82f), descriptions[i], _hintStyle);
             GUI.Box(new Rect(20f, sy + 160f, right.width - 50f, 1f), GUIContent.none);
         }
         GUI.EndScrollView();
