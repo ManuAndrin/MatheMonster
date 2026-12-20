@@ -149,7 +149,7 @@ public static class CustomBagLibraryStore
         {
             string backupPath = SavePath + ".bak";
             try { File.Replace(temporaryPath, SavePath, backupPath); }
-            catch (PlatformNotSupportedException)
+            catch (NotSupportedException)
             {
                 File.Copy(SavePath, backupPath, true);
                 File.Delete(SavePath);
