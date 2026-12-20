@@ -220,6 +220,7 @@ public class BagManager : NetworkBehaviour
 
             PlayerPrefs.SetInt(kind == BagKind.Regular ? "RegularBagIndex" : "MonsterBagIndex", index);
             PlayerPrefs.DeleteKey(kind == BagKind.Regular ? "RegularCustomBagId" : "MonsterCustomBagId");
+            PlayerPrefs.DeleteKey(kind == BagKind.Regular ? "RegularBagEmpty" : "MonsterBagEmpty");
             PlayerPrefs.Save();
             ResetOffline(kind);
             return;
@@ -244,6 +245,7 @@ public class BagManager : NetworkBehaviour
         else _monsterCustomBagId = customBagId;
 
         PlayerPrefs.SetString(kind == BagKind.Regular ? "RegularCustomBagId" : "MonsterCustomBagId", customBagId);
+        PlayerPrefs.DeleteKey(kind == BagKind.Regular ? "RegularBagEmpty" : "MonsterBagEmpty");
         PlayerPrefs.Save();
         ResetOffline(kind);
         return true;
@@ -251,6 +253,19 @@ public class BagManager : NetworkBehaviour
 
     public string GetActiveCustomBagId(BagKind kind) =>
         kind == BagKind.Regular ? _regularCustomBagId : _monsterCustomBagId;
+
+    /// <summary>Clears one bag slot. An intentionally empty slot stays empty across restarts.</summary>
+    public bool RequestClearBag(BagKind kind)
+    {
+        if (IsOnline) return false;
+        if (kind == BagKind.Regular) _regularCustomBagId = "";
+        else _monsterCustomBagId = "";
+        PlayerPrefs.DeleteKey(kind == BagKind.Regular ? "RegularCustomBagId" : "MonsterCustomBagId");
+        PlayerPrefs.SetInt(kind == BagKind.Regular ? "RegularBagEmpty" : "MonsterBagEmpty", 1);
+        PlayerPrefs.Save();
+        ResetOffline(kind);
+        return true;
+    }
 
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     private void RequestSelectBagServerRpc(BagKind kind, byte index, RpcParams rpcParams = default)
@@ -588,6 +603,10 @@ public class BagManager : NetworkBehaviour
     {
         var pool = GetOfflinePool(kind);
         pool.Clear();
+
+        bool intentionallyEmpty = PlayerPrefs.GetInt(
+            kind == BagKind.Regular ? "RegularBagEmpty" : "MonsterBagEmpty", 0) != 0;
+        if (intentionallyEmpty) return;
 
         string customId = kind == BagKind.Regular ? _regularCustomBagId : _monsterCustomBagId;
         if (!string.IsNullOrEmpty(customId))
