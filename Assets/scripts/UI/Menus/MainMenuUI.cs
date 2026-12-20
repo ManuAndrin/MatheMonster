@@ -1137,7 +1137,7 @@ public class MainMenuUI : MonoBehaviour
     private void HandleBagTileDrop()
     {
         Event current = Event.current;
-        if (!_isDraggingBagTile || current.type != EventType.MouseUp) return;
+        if (!_isDraggingBagTile || (current.type != EventType.MouseUp && current.rawType != EventType.MouseUp)) return;
         Vector2 screenMouse = GUIUtility.GUIToScreenPoint(current.mousePosition);
         Rect target = _draggedTileKind == BagKind.Monster
             ? _monsterBagDropScreenRect : _regularBagDropScreenRect;
