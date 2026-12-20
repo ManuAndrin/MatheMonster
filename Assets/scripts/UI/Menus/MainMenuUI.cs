@@ -976,10 +976,10 @@ public class MainMenuUI : MonoBehaviour
         GUI.Label(new Rect(right.x + 16f, right.y + 8f, right.width - 126f, 34f), bagName, _sectionStyle);
         if (GUI.Button(new Rect(right.xMax - 102f, right.y + 8f, 86f, 28f), "Edit", _sideButtonStyle))
         {
-            string sourceReference = custom != null
+            string editSourceReference = custom != null
                 ? "custom:" + custom.id
                 : "official:" + _selectedOfficialBagIndex;
-            BeginBagCopy(kind, sourceReference, bagName);
+            BeginBagCopy(kind, editSourceReference, bagName);
         }
         float top = right.y + 48f;
         if (custom != null)
