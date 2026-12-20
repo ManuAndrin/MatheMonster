@@ -1631,7 +1631,7 @@ public class MainMenuUI : MonoBehaviour
         }
     }
 
-remove legacy categorizer    private void DrawBallIcon(Rect rect, string content, BagKind kind)
+    private void DrawBallIcon(Rect rect, string content, BagKind kind)
     {
         BallSpriteFactory factory = BallSpriteFactory.Instance;
         Sprite sprite = null;
