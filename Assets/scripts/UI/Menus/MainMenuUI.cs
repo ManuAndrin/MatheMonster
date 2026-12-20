@@ -57,7 +57,8 @@ public class MainMenuUI : MonoBehaviour
     private bool _bagSetDetailOpen;
     private Vector2 _bagSetListScroll;
     private Vector2 _individualBagListScroll;
-    private Rect _bagContentDropRect;
+    private Rect _normalBagContentDropRect;
+    private Rect _monsterBagContentDropRect;
     private string _draggedBagContent = "";
     private BagKind _draggedBagKind = BagKind.Regular;
 
@@ -981,7 +982,8 @@ public class MainMenuUI : MonoBehaviour
         GUI.Label(new Rect(contentsPanel.x + 8f, contentsPanel.y + 6f, contentsPanel.width - 16f, 26f), "Contents", _sectionStyle);
         Rect rowsRect = new Rect(contentsPanel.x + 6f, contentsPanel.y + 34f,
             contentsPanel.width - 12f, contentsPanel.height - 42f);
-        _bagContentDropRect = rowsRect;
+        if (kind == BagKind.Monster) _monsterBagContentDropRect = rowsRect;
+        else _normalBagContentDropRect = rowsRect;
         float entryCount = GetSelectedEntryCount(custom, official);
         Rect rowsContent = new Rect(0f, 0f, rowsRect.width - 18f,
             Mathf.Max(rowsRect.height - 4f, entryCount * 46f + 8f));
@@ -1024,7 +1026,7 @@ public class MainMenuUI : MonoBehaviour
         if (selectedCategoryIndex < 0) selectedCategoryIndex = 0;
         GUIStyle categoryStyle = new GUIStyle(_sideButtonStyle) { fontSize = 11, alignment = TextAnchor.MiddleCenter, padding = new RectOffset(2, 2, 1, 1) };
         int nextCategory = GUI.SelectionGrid(new Rect(catalogPanel.x + 7f, categoryY,
-            catalogPanel.width - 14f, categories.Length > 2 ? 44f : 24f),
+            catalogPanel.width - 14f, categories.Length > 2 ? 72f : 24f),
             selectedCategoryIndex, categories, 2, categoryStyle);
         if (nextCategory != selectedCategoryIndex)
         {
@@ -1032,7 +1034,7 @@ public class MainMenuUI : MonoBehaviour
             if (kind == BagKind.Monster) _monsterBagAddCategory = selectedCategory;
             else _numberBagAddCategory = selectedCategory;
         }
-        float categoryHeight = categories.Length > 2 ? 48f : 28f;
+        float categoryHeight = categories.Length > 2 ? 76f : 28f;
         Rect catalogRect = new Rect(catalogPanel.x + 6f, categoryY + categoryHeight,
             catalogPanel.width - 12f, catalogPanel.height - (categoryY - catalogPanel.y) - categoryHeight - 8f);
         float catalogRows = GetCatalogItemCount(kind, manager, selectedCategory);
@@ -1133,16 +1135,10 @@ public class MainMenuUI : MonoBehaviour
                     _draggedBagKind = kind;
                     evt.Use();
                 }
-                else if (evt.type == EventType.MouseUp && evt.button == 0 &&
+                else if (evt.type == EventType.MouseDrag && evt.button == 0 &&
                     !string.IsNullOrEmpty(_draggedBagContent))
                 {
-                    if (_draggedBagKind == kind && _bagContentDropRect.Contains(evt.mousePosition))
-                    {
-                        CustomBagLibraryStore.AddEntry(custom.id, _draggedBagContent, 1);
-                        if (manager != null) manager.RequestSelectCustomBag(kind, custom.id);
-                    }
-                    _draggedBagContent = "";
-                    evt.Use();
+                    Repaint();
                 }
             }
             if (custom != null && GUI.Button(new Rect(itemRect.xMax - 58f, itemRect.y + 4f, 54f, 28f), "Add", _sideButtonStyle))
@@ -1158,6 +1154,12 @@ public class MainMenuUI : MonoBehaviour
 
         if (evt.type == EventType.MouseUp && !string.IsNullOrEmpty(_draggedBagContent))
         {
+            Rect dropRect = kind == BagKind.Monster ? _monsterBagContentDropRect : _normalBagContentDropRect;
+            if (custom != null && _draggedBagKind == kind && dropRect.Contains(evt.mousePosition))
+            {
+                CustomBagLibraryStore.AddEntry(custom.id, _draggedBagContent, 1);
+                if (manager != null) manager.RequestSelectCustomBag(kind, custom.id);
+            }
             _draggedBagContent = "";
             evt.Use();
         }
