@@ -75,8 +75,11 @@ public class PauseMenuDialog : MonoBehaviour
             return;
         }
 
+        // Keep enough room for all four options and the footer, including in
+        // scenes that still have an older serialized PanelHeight value.
+        float menuHeight = Mathf.Max(PanelHeight, 500f);
         Rect panel = new Rect((Screen.width - PanelWidth) * 0.5f,
-            (Screen.height - PanelHeight) * 0.5f, PanelWidth, PanelHeight);
+            (Screen.height - menuHeight) * 0.5f, PanelWidth, menuHeight);
 
         if (Event.current.type == EventType.MouseDown && Event.current.button == 0 &&
             !panel.Contains(Event.current.mousePosition))
