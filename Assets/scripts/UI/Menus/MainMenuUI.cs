@@ -309,17 +309,27 @@ public class MainMenuUI : MonoBehaviour
                     bagManager.RequestSelectCustomBag(selected.kind, selected.id);
             }
             rowY += 40f;
-            foreach (var entry in selected.entries)
+            for (int i = 0; i < selected.entries.Count; i++)
             {
+                var entry = selected.entries[i];
                 GUI.Label(new Rect(18f, rowY, 100f, 30f),
                     string.IsNullOrEmpty(entry.content) ? "␣" : entry.content, _hintStyle);
                 GUI.Label(new Rect(120f, rowY, 70f, 30f), "× " + entry.count, _hintStyle);
                 if (GUI.Button(new Rect(194f, rowY, 34f, 28f), "−", _sideButtonStyle))
+                {
                     CustomBagLibraryStore.SetEntryCount(selected.id, entry.content, entry.count - 1);
+                    break;
+                }
                 if (GUI.Button(new Rect(234f, rowY, 34f, 28f), "+", _sideButtonStyle))
+                {
                     CustomBagLibraryStore.AddEntry(selected.id, entry.content, 1);
+                    break;
+                }
                 if (GUI.Button(new Rect(274f, rowY, 34f, 28f), "×", _sideButtonStyle))
+                {
                     CustomBagLibraryStore.SetEntryCount(selected.id, entry.content, 0);
+                    break;
+                }
                 rowY += 34f;
             }
 
