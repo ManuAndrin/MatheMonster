@@ -16,10 +16,9 @@ public class MiniBoardWindow : MonoBehaviour
 
     private RectTransform _calculatorRect;
     private InputField _calculatorInput;
-    private Text _calculatorHistoryText;
     private Text _calculatorResultText;
-    private string _lastCalculatorExpression = string.Empty;
     private bool _calculatorWasHovered;
+    public static bool IsCalculatorBlockingBoardInput { get; private set; }
 
     [Header("Focus Behavior")]
     [Tooltip("Focused panel size as a fraction of the screen's shorter side.")]
@@ -166,16 +165,10 @@ public class MiniBoardWindow : MonoBehaviour
         _calculatorRect.anchoredPosition = asBottomStrip
             ? new Vector2(10f, 10f)
             : new Vector2(20f, 20f);
-        _calculatorRect.sizeDelta = new Vector2(400f, 74f);
+        _calculatorRect.sizeDelta = new Vector2(500f, 90f);
 
         var background = root.AddComponent<Image>();
         background.color = new Color(0.075f, 0.09f, 0.11f, 0.97f);
-
-        _calculatorHistoryText = CreateCalculatorText(
-            root.transform, "LastExpression", new Vector2(8f, -3f),
-            new Vector2(-16f, 20f), 12, TextAnchor.MiddleLeft);
-        _calculatorHistoryText.text = "Last: —";
-        _calculatorHistoryText.color = new Color(0.68f, 0.74f, 0.78f);
 
         var inputGo = new GameObject("ExpressionInput");
         inputGo.transform.SetParent(root.transform, false);
@@ -184,7 +177,7 @@ public class MiniBoardWindow : MonoBehaviour
         inputRect.anchorMax = Vector2.zero;
         inputRect.pivot = Vector2.zero;
         inputRect.anchoredPosition = new Vector2(8f, 8f);
-        inputRect.sizeDelta = new Vector2(278f, 38f);
+        inputRect.sizeDelta = new Vector2(350f, 54f);
         var inputBackground = inputGo.AddComponent<Image>();
         inputBackground.color = new Color(0.15f, 0.18f, 0.21f, 1f);
         _calculatorInput = inputGo.AddComponent<InputField>();
@@ -201,7 +194,7 @@ public class MiniBoardWindow : MonoBehaviour
         textRect.offsetMax = new Vector2(-8f, -2f);
         var inputText = textGo.AddComponent<Text>();
         inputText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        inputText.fontSize = 19;
+        inputText.fontSize = 23;
         inputText.color = Color.white;
         inputText.alignment = TextAnchor.MiddleLeft;
         _calculatorInput.textComponent = inputText;
@@ -215,7 +208,7 @@ public class MiniBoardWindow : MonoBehaviour
         placeholderRect.offsetMax = new Vector2(-8f, -2f);
         var placeholder = placeholderGo.AddComponent<Text>();
         placeholder.font = inputText.font;
-        placeholder.fontSize = 16;
+        placeholder.fontSize = 18;
         placeholder.fontStyle = FontStyle.Italic;
         placeholder.color = new Color(0.55f, 0.6f, 0.64f);
         placeholder.alignment = TextAnchor.MiddleLeft;
@@ -229,20 +222,20 @@ public class MiniBoardWindow : MonoBehaviour
         separatorRect.anchorMin = Vector2.zero;
         separatorRect.anchorMax = Vector2.zero;
         separatorRect.pivot = Vector2.zero;
-        separatorRect.anchoredPosition = new Vector2(292f, 8f);
-        separatorRect.sizeDelta = new Vector2(1f, 38f);
+        separatorRect.anchoredPosition = new Vector2(368f, 8f);
+        separatorRect.sizeDelta = new Vector2(1f, 54f);
         var separator = separatorGo.AddComponent<Image>();
         separator.color = new Color(0.38f, 0.44f, 0.49f, 1f);
 
         _calculatorResultText = CreateCalculatorText(
-            root.transform, "Result", new Vector2(302f, 8f),
-            new Vector2(-310f, 38f), 19, TextAnchor.MiddleLeft);
+            root.transform, "Result", new Vector2(380f, 8f),
+            new Vector2(-388f, 54f), 22, TextAnchor.MiddleLeft);
         var resultRect = _calculatorResultText.GetComponent<RectTransform>();
         resultRect.anchorMin = Vector2.zero;
         resultRect.anchorMax = Vector2.zero;
         resultRect.pivot = Vector2.zero;
-        resultRect.anchoredPosition = new Vector2(302f, 8f);
-        resultRect.sizeDelta = new Vector2(90f, 38f);
+        resultRect.anchoredPosition = new Vector2(380f, 8f);
+        resultRect.sizeDelta = new Vector2(110f, 54f);
         _calculatorResultText.color = new Color(0.45f, 0.9f, 0.72f);
         _calculatorResultText.text = "—";
         root.SetActive(PlayerPrefs.GetInt("MatheMonster.Settings.Calculator", 1) != 0);
@@ -336,11 +329,13 @@ public class MiniBoardWindow : MonoBehaviour
         {
             if (_calculatorInput.isFocused) _calculatorInput.DeactivateInputField();
             _calculatorWasHovered = false;
+            IsCalculatorBlockingBoardInput = false;
             return;
         }
 
         bool hovered = RectTransformUtility.RectangleContainsScreenPoint(
             _calculatorRect, Input.mousePosition, null);
+        IsCalculatorBlockingBoardInput = hovered;
         if (hovered && !_calculatorWasHovered)
         {
             _calculatorInput.Select();
@@ -352,29 +347,11 @@ public class MiniBoardWindow : MonoBehaviour
         }
         _calculatorWasHovered = hovered;
 
-        if (hovered && _calculatorInput.isFocused)
+        if (hovered && _calculatorInput.isFocused &&
+            Input.GetKeyDown(KeyCode.Delete))
         {
-            if (Input.GetKeyDown(KeyCode.Delete))
-            {
-                _calculatorInput.text = string.Empty;
-                _calculatorInput.caretPosition = 0;
-            }
-            else if (Input.GetKeyDown(KeyCode.UpArrow) &&
-                     !string.IsNullOrEmpty(_lastCalculatorExpression))
-            {
-                _calculatorInput.text = _lastCalculatorExpression;
-                _calculatorInput.caretPosition = _calculatorInput.text.Length;
-            }
-            else if (Input.GetKeyDown(KeyCode.Return) ||
-                     Input.GetKeyDown(KeyCode.KeypadEnter))
-            {
-                string current = _calculatorInput.text.Trim();
-                if (!string.IsNullOrEmpty(current))
-                {
-                    _lastCalculatorExpression = current;
-                    _calculatorHistoryText.text = "Last: " + current;
-                }
-            }
+            _calculatorInput.text = string.Empty;
+            _calculatorInput.caretPosition = 0;
         }
 
         // Variables may resolve or become unresolved while the expression is unchanged.
@@ -459,6 +436,7 @@ public class MiniBoardWindow : MonoBehaviour
 
     private void OnDestroy()
     {
+        IsCalculatorBlockingBoardInput = false;
         if (MiniCamera != null) MiniCamera.targetTexture = null;
         if (_renderTexture == null) return;
 
