@@ -49,6 +49,7 @@ public class MainMenuUI : MonoBehaviour
     private readonly Dictionary<string, string> _bagRenameDrafts = new Dictionary<string, string>();
     private BagKind _bagPickerKind = BagKind.Regular;
     private bool _bagPickerOpen;
+    private Vector2 _bagPickerScroll;
     private bool _bagSetSelectionInitialized;
 
     private GUIStyle _titleStyle, _topButtonStyle, _panelButtonStyle, _backStyle;
@@ -557,7 +558,7 @@ public class MainMenuUI : MonoBehaviour
     private void DrawBagPicker(Rect rect, BagSetLibraryStore.SetData set, BagKind kind)
     {
         GUI.Box(rect, GUIContent.none, _panelBoxStyle);
-        GUI.Label(new Rect(rect.x + 12f, rect.y + 8f, rect.width - 24f, 36f),
+        GUI.Label(new Rect(rect.x + 12f, rect.y + 8f, rect.width - 124f, 36f),
             "Add " + (kind == BagKind.Monster ? "Monster" : "Number") + " Bag", _sectionStyle);
         if (GUI.Button(new Rect(rect.xMax - 104f, rect.y + 8f, 88f, 30f), "Cancel", _sideButtonStyle))
         {
@@ -566,34 +567,46 @@ public class MainMenuUI : MonoBehaviour
         }
 
         BagManager manager = BagManager.Instance;
-        float y = rect.y + 52f;
-        GUI.Label(new Rect(rect.x + 12f, y, rect.width - 24f, 28f), "Official Bags", _sectionStyle);
-        y += 34f;
         BagLibrary library = manager == null ? null :
             (kind == BagKind.Monster ? manager.MonsterLibrary : manager.Library);
+        int officialCount = library != null ? library.Count : 0;
+        int customCount = 0;
+        foreach (var bag in CustomBagLibraryStore.Bags)
+            if (bag != null && bag.kind == kind) customCount++;
+
+        Rect listRect = new Rect(rect.x + 8f, rect.y + 48f, rect.width - 16f, rect.height - 104f);
+        float contentHeight = 72f + (officialCount + customCount) * 38f;
+        _bagPickerScroll = GUI.BeginScrollView(listRect, _bagPickerScroll,
+            new Rect(0f, 0f, listRect.width - 18f, Mathf.Max(listRect.height, contentHeight)));
+
+        float y = 4f;
+        GUI.Label(new Rect(4f, y, listRect.width - 30f, 28f), "Official Bags", _sectionStyle);
+        y += 34f;
         if (library != null)
         {
             for (int i = 0; i < library.Count; i++)
             {
                 int index = i;
-                if (GUI.Button(new Rect(rect.x + 12f, y, rect.width - 24f, 34f), library.GetName(i), _sideButtonStyle))
+                if (GUI.Button(new Rect(4f, y, listRect.width - 30f, 34f), library.GetName(i), _sideButtonStyle))
                 {
-                    BagSetLibraryStore.SetBag(set.id, kind, "official:" + index);
+                    string reference = "official:" + index;
+                    BagSetLibraryStore.SetBag(set.id, kind, reference);
                     ApplyBagSet(set);
-                    OpenBagReference(kind, "official:" + index);
+                    OpenBagReference(kind, reference);
                     _bagPickerOpen = false;
                 }
                 y += 38f;
             }
         }
+
         y += 8f;
-        GUI.Label(new Rect(rect.x + 12f, y, rect.width - 24f, 28f), "Custom Bags", _sectionStyle);
+        GUI.Label(new Rect(4f, y, listRect.width - 30f, 28f), "Custom Bags", _sectionStyle);
         y += 34f;
         foreach (var bag in CustomBagLibraryStore.Bags)
         {
             if (bag == null || bag.kind != kind) continue;
             string bagId = bag.id;
-            if (GUI.Button(new Rect(rect.x + 12f, y, rect.width - 24f, 34f), bag.displayName, _sideButtonStyle))
+            if (GUI.Button(new Rect(4f, y, listRect.width - 30f, 34f), bag.displayName, _sideButtonStyle))
             {
                 string reference = "custom:" + bagId;
                 BagSetLibraryStore.SetBag(set.id, kind, reference);
@@ -603,6 +616,8 @@ public class MainMenuUI : MonoBehaviour
             }
             y += 38f;
         }
+        GUI.EndScrollView();
+
         if (GUI.Button(new Rect(rect.x + 12f, rect.yMax - 48f, rect.width - 24f, 36f),
             "+ Create Empty " + (kind == BagKind.Monster ? "Monster" : "Number") + " Bag", _sideButtonStyle))
         {
