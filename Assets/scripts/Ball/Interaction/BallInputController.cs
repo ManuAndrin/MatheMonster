@@ -29,6 +29,11 @@ public class BallInputController : MonoBehaviour
         if (PlayModeMultiplayerClient.Instance != null &&
             PlayModeMultiplayerClient.Instance.IsSessionActive)
             return;
+        if (MiniBoardWindow.IsCalculatorBlockingBoardInput)
+        {
+            if (IsEditing) FinishEditing();
+            return;
+        }
         if (!IsEditing || activeEditor != this || ball == null) return;
         if (lastInputFrame == Time.frameCount) return;
 
@@ -50,6 +55,7 @@ public class BallInputController : MonoBehaviour
 
     public void HandleHover()
     {
+        if (MiniBoardWindow.IsCalculatorBlockingBoardInput) return;
         if (ball == null) return;
         BallHoverDisplay.SetHovered(ball);
         if (PlayModeMultiplayerClient.Instance != null &&
