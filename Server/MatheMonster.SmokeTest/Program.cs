@@ -23,6 +23,24 @@ Require(bagState.GetRemainingCount(GameBagKind.Regular) == 3, "Returning a ball 
 Require(bagState.Clone().GetRemainingCount(GameBagKind.Regular) == 3, "Bag clone did not preserve its contents.");
 Console.WriteLine("Bag state draw, return, count, and clone checks passed.");
 
+var customBagSnapshot = new GameBagState
+{
+    regularEntries = new[] { new BagEntryState("custom-token", 12) },
+    monsterEntries = new[] { new BagEntryState("custom-monster", 3) }
+};
+Require(PlayModeStateValidator.ValidateSharedBoardAndBag(
+    new GameBoardState(), customBagSnapshot, out string customBagError),
+    "A valid custom bag snapshot was rejected: " + customBagError);
+
+var oversizedCustomBag = new GameBagState
+{
+    regularEntries = new[] { new BagEntryState("custom-token", 10000) }
+};
+Require(!PlayModeStateValidator.ValidateSharedBoardAndBag(
+    new GameBoardState(), oversizedCustomBag, out _),
+    "An oversized custom bag entry was accepted.");
+Console.WriteLine("Custom bag snapshot validation checks passed.");
+
 const string endpoint = "ws://localhost:5080/ws";
 
 using var playerA = new ClientWebSocket();
@@ -88,6 +106,9 @@ await SendAsync(playerB, new ClientMessage
 var aJoined = await ReadAsync(playerA);
 var bJoined = await ReadAsync(playerB);
 Require(aJoined.players.Length == 2 && bJoined.players.Length == 2, "Both clients did not receive the two-player state.");
+Require(aJoined.regularBagRemaining == 3 && aJoined.monsterBagRemaining == 2 &&
+        bJoined.regularBagRemaining == 3 && bJoined.monsterBagRemaining == 2,
+    "The host's bag snapshot was not shared with the joining player.");
 Require(aJoined.sharedBoard.balls.Length == 3 && bJoined.sharedBoard.balls.Length == 3, "Shared board snapshot was not sent to both players.");
 Require(aJoined.privatePlayerState.playerId == aJoined.playerId, "Player A received another player's private state.");
 Require(bJoined.privatePlayerState.playerId == bJoined.playerId, "Player B received another player's private state.");
