@@ -63,6 +63,13 @@ public class MainMenuUI : MonoBehaviour
         public string content;
         public BagKind kind;
     }
+
+    private enum CopyDialogKind { None, Bag, Set }
+    private CopyDialogKind _copyDialogKind;
+    private string _copyDialogName = "";
+    private string _copySourceBagReference = "";
+    private BagKind _copySourceBagKind = BagKind.Regular;
+    private string _copySourceSetId = "";
     private BagEditorTab _bagEditorTab = BagEditorTab.Sets;
     private bool _showCustomBagSets;
     private string _editingBagSetId = "";
@@ -91,13 +98,20 @@ public class MainMenuUI : MonoBehaviour
 
         _regularBagDropScreenRect = _monsterBagDropScreenRect = new Rect();
         _regularBagDropCustomId = _monsterBagDropCustomId = "";
-        switch (_screen)
+        if (_copyDialogKind != CopyDialogKind.None)
         {
-            case MenuScreen.Play: DrawPlay(); break;
-            case MenuScreen.Settings: DrawSettings(); break;
-            case MenuScreen.Collection: DrawCollection(); break;
+            DrawCopyDialog();
         }
-        HandleBagTileDrop();
+        else
+        {
+            switch (_screen)
+            {
+                case MenuScreen.Play: DrawPlay(); break;
+                case MenuScreen.Settings: DrawSettings(); break;
+                case MenuScreen.Collection: DrawCollection(); break;
+            }
+            HandleBagTileDrop();
+        }
 
         if (GUI.Button(new Rect(Screen.width - 104f, Screen.height - 44f, 88f, 30f), "Quit", _sideButtonStyle))
             QuitGame();
@@ -439,7 +453,9 @@ public class MainMenuUI : MonoBehaviour
             return;
         }
 
-        GUI.Label(new Rect(body.x + 104f, body.y, body.width - 112f, 36f), set.displayName, _sectionStyle);
+        GUI.Label(new Rect(body.x + 104f, body.y, body.width - 230f, 36f), set.displayName, _sectionStyle);
+        if (GUI.Button(new Rect(body.xMax - 116f, body.y, 108f, 32f), "Edit", _sideButtonStyle))
+            BeginSetCopy(set);
         if (!set.isDefault)
         {
             if (!_bagRenameDrafts.TryGetValue(set.id, out _renameBagSetName))
@@ -942,7 +958,14 @@ public class MainMenuUI : MonoBehaviour
             return;
         }
 
-        GUI.Label(new Rect(right.x + 16f, right.y + 8f, right.width - 32f, 34f), bagName, _sectionStyle);
+        GUI.Label(new Rect(right.x + 16f, right.y + 8f, right.width - 126f, 34f), bagName, _sectionStyle);
+        if (GUI.Button(new Rect(right.xMax - 102f, right.y + 8f, 86f, 28f), "Edit", _sideButtonStyle))
+        {
+            string sourceReference = custom != null
+                ? "custom:" + custom.id
+                : "official:" + _selectedOfficialBagIndex;
+            BeginBagCopy(kind, sourceReference, bagName);
+        }
         float top = right.y + 48f;
         if (custom != null)
         {
@@ -1029,6 +1052,157 @@ public class MainMenuUI : MonoBehaviour
         GUI.EndScrollView();
 
         if (showLibrary) DrawBagLibrary(libraryPanel, manager);
+    }
+
+    private void BeginBagCopy(BagKind kind, string reference, string sourceName)
+    {
+        if (string.IsNullOrEmpty(reference)) return;
+        _copyDialogKind = CopyDialogKind.Bag;
+        _copySourceBagKind = kind;
+        _copySourceBagReference = reference;
+        _copySourceSetId = "";
+        _copyDialogName = "Copy of " + sourceName;
+    }
+
+    private void BeginSetCopy(BagSetLibraryStore.SetData set)
+    {
+        if (set == null) return;
+        _copyDialogKind = CopyDialogKind.Set;
+        _copySourceSetId = set.id;
+        _copySourceBagReference = "";
+        _copyDialogName = "Copy of " + set.displayName;
+    }
+
+    private void DrawCopyDialog()
+    {
+        GUI.Box(new Rect(0f, 0f, Screen.width, Screen.height), GUIContent.none);
+        float width = Mathf.Min(460f, Screen.width - 40f);
+        float height = 190f;
+        Rect panel = new Rect((Screen.width - width) * 0.5f,
+            (Screen.height - height) * 0.5f, width, height);
+        GUI.Box(panel, GUIContent.none, _panelBoxStyle);
+        string heading = _copyDialogKind == CopyDialogKind.Set
+            ? "New Custom Set" : "New Custom Bag";
+        GUI.Label(new Rect(panel.x + 20f, panel.y + 18f, panel.width - 40f, 38f),
+            heading, _sectionStyle);
+        GUI.Label(new Rect(panel.x + 20f, panel.y + 66f, panel.width - 40f, 24f),
+            "Name", _hintStyle);
+        _copyDialogName = GUI.TextField(
+            new Rect(panel.x + 20f, panel.y + 92f, panel.width - 40f, 34f),
+            _copyDialogName ?? "");
+
+        float buttonWidth = 112f;
+        float buttonY = panel.yMax - 48f;
+        if (GUI.Button(new Rect(panel.xMax - 20f - buttonWidth, buttonY,
+            buttonWidth, 34f), "Save", _sideButtonStyle))
+            SaveCopyDialog();
+        if (GUI.Button(new Rect(panel.xMax - 20f - buttonWidth * 2f - 10f, buttonY,
+            buttonWidth, 34f), "Cancel", _sideButtonStyle))
+            CancelCopyDialog();
+    }
+
+    private void CancelCopyDialog()
+    {
+        _copyDialogKind = CopyDialogKind.None;
+        _copyDialogName = "";
+        _copySourceBagReference = "";
+        _copySourceSetId = "";
+    }
+
+    private void SaveCopyDialog()
+    {
+        string newName = (_copyDialogName ?? "").Trim();
+        if (newName.Length == 0) return;
+
+        if (_copyDialogKind == CopyDialogKind.Bag)
+        {
+            CustomBagLibraryStore.CustomBagData copiedBag =
+                CloneBagReference(_copySourceBagKind, _copySourceBagReference, newName);
+            if (copiedBag == null) return;
+
+            string newReference = "custom:" + copiedBag.id;
+            BagSetLibraryStore.SetData ownerSet = BagSetLibraryStore.Find(_selectedBagSetId);
+            if (ownerSet != null &&
+                BagSetLibraryStore.GetBag(ownerSet, _copySourceBagKind) == _copySourceBagReference)
+            {
+                BagSetLibraryStore.SetBag(ownerSet.id, _copySourceBagKind, newReference);
+                ApplyBagSet(ownerSet);
+            }
+            else
+            {
+                BagManager manager = BagManager.Instance;
+                if (manager != null) manager.RequestSelectCustomBag(_copySourceBagKind, copiedBag.id);
+            }
+
+            _selectedCustomBagId = copiedBag.id;
+            _selectedOfficialBagIndex = -1;
+            _selectedOfficialBagKind = _copySourceBagKind;
+            _renameCustomBag = copiedBag.displayName;
+        }
+        else if (_copyDialogKind == CopyDialogKind.Set)
+        {
+            BagSetLibraryStore.SetData source = BagSetLibraryStore.Find(_copySourceSetId);
+            if (source == null) return;
+            BagSetLibraryStore.SetData copiedSet = BagSetLibraryStore.Create(newName);
+            foreach (BagKind kind in new[] { BagKind.Regular, BagKind.Monster })
+            {
+                string sourceReference = BagSetLibraryStore.GetBag(source, kind);
+                if (string.IsNullOrEmpty(sourceReference)) continue;
+                CustomBagLibraryStore.CustomBagData copiedBag =
+                    CloneBagReference(kind, sourceReference,
+                        newName + (kind == BagKind.Monster ? " - Monster Bag" : " - Normal Bag"));
+                if (copiedBag != null)
+                    BagSetLibraryStore.SetBag(copiedSet.id, kind, "custom:" + copiedBag.id);
+            }
+            SelectBagSet(copiedSet);
+            _editingBagSetId = copiedSet.id;
+            _bagSetDetailOpen = true;
+            _bagPickerOpen = false;
+        }
+
+        CancelCopyDialog();
+    }
+
+    private CustomBagLibraryStore.CustomBagData CloneBagReference(
+        BagKind kind, string reference, string newName)
+    {
+        if (string.IsNullOrEmpty(reference)) return null;
+        List<(string content, int count)> entries = new List<(string content, int count)>();
+        if (reference.StartsWith("custom:"))
+        {
+            CustomBagLibraryStore.CustomBagData source =
+                CustomBagLibraryStore.Find(reference.Substring("custom:".Length));
+            if (source == null || source.kind != kind) return null;
+            if (source.entries != null)
+                foreach (var entry in source.entries)
+                    if (entry != null && !string.IsNullOrEmpty(entry.content) && entry.count > 0)
+                        entries.Add((entry.content, entry.count));
+        }
+        else if (reference.StartsWith("official:"))
+        {
+            int index;
+            if (!int.TryParse(reference.Substring("official:".Length), out index)) return null;
+            BagManager manager = BagManager.Instance;
+            BagLibrary library = manager == null ? null :
+                (kind == BagKind.Monster ? manager.MonsterLibrary : manager.Library);
+            BagDefinition definition = library != null ? library.Get(index) : null;
+            if (definition == null || definition.entries == null) return null;
+            foreach (var entry in definition.entries)
+                if (entry != null && !string.IsNullOrEmpty(entry.content) && entry.count > 0)
+                    entries.Add((entry.content, entry.count));
+        }
+        else return null;
+
+        CustomBagLibraryStore.CustomBagData copy = CustomBagLibraryStore.Create(kind, newName);
+        foreach (var entry in entries)
+        {
+            if (!CustomBagLibraryStore.AddEntry(copy.id, entry.content, entry.count))
+            {
+                CustomBagLibraryStore.Delete(copy.id);
+                return null;
+            }
+        }
+        return CustomBagLibraryStore.Find(copy.id);
     }
 
     private void DrawBagLibrary(Rect panel, BagManager manager)
