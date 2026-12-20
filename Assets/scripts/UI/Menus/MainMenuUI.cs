@@ -1259,7 +1259,7 @@ public class MainMenuUI : MonoBehaviour
             panel.width - 12f, panel.yMax - (controlsY + 58f) - 8f);
         List<BagLibraryTile> catalog = BuildBagLibraryCatalog(manager);
         catalog.RemoveAll(tile =>
-            (_bagLibraryCategory != "All" && BagCatalogCategory(tile.content) != _bagLibraryCategory) ||
+            (_bagLibraryCategory != "All" && !LibraryTileMatchesCategory(tile.content, _bagLibraryCategory)) ||
             (!string.IsNullOrEmpty(_bagLibrarySearch) &&
              tile.content.IndexOf(_bagLibrarySearch, System.StringComparison.OrdinalIgnoreCase) < 0));
         float rowHeight = 54f;
@@ -1326,11 +1326,15 @@ public class MainMenuUI : MonoBehaviour
             BallClassification classification = BallClassifier.ClassifyMath(content);
             bool isNumber = classification.Category == BallCategory.Numbers ||
                 LooksLikeIrrationalNumber(content);
-            if (_bagLibraryCategory != "All" && _bagLibraryCategory != "Other" &&
-                _bagLibraryCategory != "Monster" && _bagLibraryCategory != "Letters" &&
-                _bagLibraryCategory != "Text" && _bagLibraryCategory != "Operators" &&
-                _bagLibraryCategory != "Functions" && !isNumber)
-                return;
+            if (_bagLibraryCategory == "Positive Numbers" ||
+                _bagLibraryCategory == "Negative Numbers" ||
+                _bagLibraryCategory == "Irrational Numbers" ||
+                _bagLibraryCategory == "Fractions" ||
+                _bagLibraryCategory == "Decimals" ||
+                _bagLibraryCategory == "Imaginary Numbers")
+            {
+                if (!isNumber || BagCatalogCategory(content) != _bagLibraryCategory) return;
+            }
         }
 
         if (!_generatedLibraryTiles.Exists(x => string.Equals(x, content, System.StringComparison.OrdinalIgnoreCase)))
@@ -1373,6 +1377,13 @@ public class MainMenuUI : MonoBehaviour
         foreach (string monster in MonsterRegistry.Monsters)
             AddUniqueLibraryTile(catalog, monster);
 
+        BallSpriteFactory factory = BallSpriteFactory.Instance;
+        if (factory != null)
+        {
+            AddDefinitionTokens(catalog, factory.BallTypes);
+            AddDefinitionTokens(catalog, factory.MonsterBallTypes);
+        }
+
         foreach (string function in new[] { "root", "sqrt", "log", "factorial", "ln",
             "sin", "cos", "tan", "asin", "acos", "atan", "lim", "1/x" })
             AddUniqueLibraryTile(catalog, function);
@@ -1399,6 +1410,17 @@ public class MainMenuUI : MonoBehaviour
         }
     }
 
+    private void AddDefinitionTokens(List<BagLibraryTile> catalog, List<BallTypeDefinition> definitions)
+    {
+        if (definitions == null) return;
+        foreach (BallTypeDefinition definition in definitions)
+        {
+            if (definition == null || string.IsNullOrWhiteSpace(definition.ContentTokens)) continue;
+            foreach (string token in definition.ContentTokens.Split(','))
+                AddUniqueLibraryTile(catalog, token);
+        }
+    }
+
     private void AddUniqueLibraryTile(List<BagLibraryTile> catalog, string content)
     {
         if (string.IsNullOrWhiteSpace(content)) return;
@@ -1407,10 +1429,15 @@ public class MainMenuUI : MonoBehaviour
         catalog.Add(new BagLibraryTile { content = content.Trim() });
     }
 
+    private bool LibraryTileMatchesCategory(string content, string category)
+    {
+        if (category == "Monster") return MonsterRegistry.IsMonster(content);
+        return BagCatalogCategory(content) == category;
+    }
+
     private string BagCatalogCategory(string content)
     {
         string token = (content ?? "").Trim();
-        if (MonsterRegistry.IsMonster(token)) return "Monster";
         if (LooksLikeIrrationalNumber(token)) return "Irrational Numbers";
 
         double numericValue;
@@ -1555,22 +1582,7 @@ public class MainMenuUI : MonoBehaviour
         }
     }
 
-    private string BagCatalogCategory(string content, BagKind kind)
-    {
-        if (kind == BagKind.Monster) return "Monster";
-        BallClassification classification = BallClassifier.Classify(content);
-        switch (classification.Category)
-        {
-            case BallCategory.Numbers: return "Numbers";
-            case BallCategory.MathOperators: return "Operators";
-            case BallCategory.MathFunctions: return "Functions";
-            case BallCategory.AlgebraicLetters: return "Letters";
-            case BallCategory.Text: return "Text";
-            default: return "Other";
-        }
-    }
-
-    private void DrawBallIcon(Rect rect, string content, BagKind kind)
+remove legacy categorizer    private void DrawBallIcon(Rect rect, string content, BagKind kind)
     {
         BallSpriteFactory factory = BallSpriteFactory.Instance;
         Sprite sprite = null;
