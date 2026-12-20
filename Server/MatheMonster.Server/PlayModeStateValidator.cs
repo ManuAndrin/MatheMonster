@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using MatheMonster.GameCore;
 
 namespace MatheMonster.Server;
@@ -109,12 +111,43 @@ public static class PlayModeStateValidator
     private static bool ValidateBag(GameBagState? bag, out string error)
     {
         error = "";
-        foreach (BagEntryState? entry in (bag?.regularEntries ?? Array.Empty<BagEntryState>())
-                     .Concat(bag?.monsterEntries ?? Array.Empty<BagEntryState>()))
+        if (bag == null)
         {
-            if (entry == null || string.IsNullOrEmpty(entry.content) || entry.count < 0)
+            error = "The initial bag configuration is missing.";
+            return false;
+        }
+
+        return ValidateBagEntries(bag.regularEntries, "regular", out error) &&
+               ValidateBagEntries(bag.monsterEntries, "monster", out error);
+    }
+
+    private static bool ValidateBagEntries(
+        BagEntryState?[]? entries, string label, out string error)
+    {
+        error = "";
+        entries ??= Array.Empty<BagEntryState>();
+        if (entries.Length > 256)
+        {
+            error = $"The {label} bag contains too many different entry types.";
+            return false;
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        int total = 0;
+        foreach (BagEntryState? entry in entries)
+        {
+            if (entry == null || string.IsNullOrWhiteSpace(entry.content) ||
+                entry.content.Length > 32 || entry.count < 0 || entry.count > 9999 ||
+                !seen.Add(entry.content))
             {
-                error = "The initial bag contains an invalid entry.";
+                error = $"The {label} bag contains an invalid or duplicate entry.";
+                return false;
+            }
+
+            total += entry.count;
+            if (total > 50000)
+            {
+                error = $"The {label} bag exceeds the maximum total quantity.";
                 return false;
             }
         }
