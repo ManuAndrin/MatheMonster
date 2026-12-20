@@ -157,28 +157,39 @@ public static class CustomBagLibraryStore
     private static void Save()
     {
         EnsureLoaded();
-        _data.version = CurrentVersion;
-        string directory = Application.persistentDataPath;
-        Directory.CreateDirectory(directory);
         string temporaryPath = SavePath + ".tmp";
-        File.WriteAllText(temporaryPath, JsonUtility.ToJson(_data, true));
-        if (File.Exists(SavePath))
+        try
         {
-            string backupPath = SavePath + ".bak";
-            try { File.Replace(temporaryPath, SavePath, backupPath); }
-            catch (NotSupportedException)
+            _data.version = CurrentVersion;
+            Directory.CreateDirectory(Application.persistentDataPath);
+            File.WriteAllText(temporaryPath, JsonUtility.ToJson(_data, true));
+            if (File.Exists(SavePath))
             {
-                File.Copy(SavePath, backupPath, true);
-                File.Delete(SavePath);
-                File.Move(temporaryPath, SavePath);
+                string backupPath = SavePath + ".bak";
+                try { File.Replace(temporaryPath, SavePath, backupPath); }
+                catch (NotSupportedException)
+                {
+                    File.Copy(SavePath, backupPath, true);
+                    File.Delete(SavePath);
+                    File.Move(temporaryPath, SavePath);
+                }
+                catch (IOException)
+                {
+                    File.Copy(SavePath, backupPath, true);
+                    File.Delete(SavePath);
+                    File.Move(temporaryPath, SavePath);
+                }
             }
-            catch (IOException)
+            else File.Move(temporaryPath, SavePath);
+        }
+        catch (Exception exception)
+        {
+            Debug.LogError("[CustomBagLibraryStore] Could not save custom bags: " + exception.Message);
+            try { if (File.Exists(temporaryPath)) File.Delete(temporaryPath); }
+            catch (Exception cleanupException)
             {
-                File.Copy(SavePath, backupPath, true);
-                File.Delete(SavePath);
-                File.Move(temporaryPath, SavePath);
+                Debug.LogWarning("[CustomBagLibraryStore] Could not clean up temporary save: " + cleanupException.Message);
             }
         }
-        else File.Move(temporaryPath, SavePath);
     }
 }
