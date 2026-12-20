@@ -36,7 +36,6 @@ public class MainMenuUI : MonoBehaviour
     private int _bagLibraryCategory; // 0 = Official, 1 = Custom
     private int _selectedOfficialBagIndex = -1;
     private BagKind _selectedOfficialBagKind = BagKind.Regular;
-    private string _bagAddCategory = "All";
     private string _numberBagAddCategory = "All";
     private string _monsterBagAddCategory = "All";
     private Vector2 _bagAddScroll;
@@ -389,6 +388,25 @@ public class MainMenuUI : MonoBehaviour
         GUI.backgroundColor = Color.white;
     }
 
+    private void EnsureSelectedBagSet()
+    {
+        if (_bagSetSelectionInitialized) return;
+
+        string savedId = PlayerPrefs.GetString("SelectedBagSetId", _selectedBagSetId);
+        BagSetLibraryStore.SetData selected = BagSetLibraryStore.Find(savedId);
+        if (selected == null)
+            selected = BagSetLibraryStore.Find("default-level-one");
+
+        if (selected != null)
+        {
+            _selectedBagSetId = selected.id;
+            _renameBagSetName = selected.displayName;
+            ApplyBagSet(selected);
+        }
+
+        _bagSetSelectionInitialized = true;
+    }
+
     private void SelectBagSet(BagSetLibraryStore.SetData set)
     {
         if (set == null) return;
@@ -658,7 +676,6 @@ public class MainMenuUI : MonoBehaviour
                     _selectedCustomBagId = "";
                     _selectedOfficialBagKind = kind;
                     _selectedOfficialBagIndex = i;
-                    _bagAddCategory = "All";
                 }
                 GUI.backgroundColor = Color.white;
             }
@@ -685,7 +702,6 @@ public class MainMenuUI : MonoBehaviour
                 _selectedCustomBagId = bag.id;
                 _renameCustomBag = bag.displayName;
                 _selectedOfficialBagIndex = -1;
-                _bagAddCategory = "All";
             }
             GUI.backgroundColor = Color.white;
         }
