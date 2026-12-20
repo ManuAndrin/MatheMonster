@@ -982,8 +982,9 @@ public class MainMenuUI : MonoBehaviour
         GUI.Label(new Rect(contentsPanel.x + 8f, contentsPanel.y + 6f, contentsPanel.width - 16f, 26f), "Contents", _sectionStyle);
         Rect rowsRect = new Rect(contentsPanel.x + 6f, contentsPanel.y + 34f,
             contentsPanel.width - 12f, contentsPanel.height - 42f);
-        if (kind == BagKind.Monster) _monsterBagContentDropRect = rowsRect;
-        else _normalBagContentDropRect = rowsRect;
+        Rect screenDropRect = new Rect(GUIUtility.GUIToScreenPoint(rowsRect.position), rowsRect.size);
+        if (kind == BagKind.Monster) _monsterBagContentDropRect = screenDropRect;
+        else _normalBagContentDropRect = screenDropRect;
         float entryCount = GetSelectedEntryCount(custom, official);
         Rect rowsContent = new Rect(0f, 0f, rowsRect.width - 18f,
             Mathf.Max(rowsRect.height - 4f, entryCount * 46f + 8f));
@@ -1155,7 +1156,8 @@ public class MainMenuUI : MonoBehaviour
         if (evt.type == EventType.MouseUp && !string.IsNullOrEmpty(_draggedBagContent))
         {
             Rect dropRect = kind == BagKind.Monster ? _monsterBagContentDropRect : _normalBagContentDropRect;
-            if (custom != null && _draggedBagKind == kind && dropRect.Contains(evt.mousePosition))
+            Vector2 mouseScreenPosition = GUIUtility.GUIToScreenPoint(evt.mousePosition);
+            if (custom != null && _draggedBagKind == kind && dropRect.Contains(mouseScreenPosition))
             {
                 CustomBagLibraryStore.AddEntry(custom.id, _draggedBagContent, 1);
                 if (manager != null) manager.RequestSelectCustomBag(kind, custom.id);
