@@ -43,6 +43,13 @@ public class MainMenuUI : MonoBehaviour
     private string _draggedTileContent = "";
     private string _libraryCreateInput = "";
     private readonly List<string> _generatedLibraryTiles = new List<string>();
+    private bool _generatedLibraryTilesLoaded;
+    [System.Serializable]
+    private class GeneratedLibraryTileSave
+    {
+        public List<string> tiles = new List<string>();
+    }
+    private const string GeneratedLibraryTilesPrefsKey = "MatheMonster.GeneratedLibraryTiles";
     private Rect _regularBagDropScreenRect;
     private Rect _monsterBagDropScreenRect;
     private string _regularBagDropCustomId = "";
@@ -1315,6 +1322,7 @@ public class MainMenuUI : MonoBehaviour
 
     private void CreateLibraryTileFromInput()
     {
+        EnsureGeneratedLibraryTilesLoaded();
         string raw = (_libraryCreateInput ?? "").Trim();
         if (raw.Length == 0) return;
 
@@ -1338,7 +1346,10 @@ public class MainMenuUI : MonoBehaviour
         }
 
         if (!_generatedLibraryTiles.Exists(x => string.Equals(x, content, System.StringComparison.OrdinalIgnoreCase)))
+        {
             _generatedLibraryTiles.Add(content);
+            SaveGeneratedLibraryTiles();
+        }
         _libraryCreateInput = "";
         _bagLibrarySearch = "";
         _bagAddScroll = Vector2.zero;
@@ -1370,6 +1381,7 @@ public class MainMenuUI : MonoBehaviour
 
     private List<BagLibraryTile> BuildBagLibraryCatalog(BagManager manager)
     {
+        EnsureGeneratedLibraryTilesLoaded();
         var catalog = new List<BagLibraryTile>();
         AddLibraryTiles(catalog, manager == null ? null : manager.Library);
         AddLibraryTiles(catalog, manager == null ? null : manager.MonsterLibrary);
@@ -1404,6 +1416,34 @@ public class MainMenuUI : MonoBehaviour
 
         catalog.Sort((a, b) => System.StringComparer.OrdinalIgnoreCase.Compare(a.content, b.content));
         return catalog;
+    }
+
+    private void EnsureGeneratedLibraryTilesLoaded()
+    {
+        if (_generatedLibraryTilesLoaded) return;
+        _generatedLibraryTilesLoaded = true;
+        string json = PlayerPrefs.GetString(GeneratedLibraryTilesPrefsKey, "");
+        if (string.IsNullOrEmpty(json)) return;
+        try
+        {
+            GeneratedLibraryTileSave saved = JsonUtility.FromJson<GeneratedLibraryTileSave>(json);
+            if (saved == null || saved.tiles == null) return;
+            foreach (string tile in saved.tiles)
+                if (!string.IsNullOrWhiteSpace(tile) &&
+                    !_generatedLibraryTiles.Exists(x => string.Equals(x, tile, System.StringComparison.OrdinalIgnoreCase)))
+                    _generatedLibraryTiles.Add(tile.Trim());
+        }
+        catch (System.Exception exception)
+        {
+            Debug.LogWarning("[MainMenuUI] Could not load generated library tiles: " + exception.Message);
+        }
+    }
+
+    private void SaveGeneratedLibraryTiles()
+    {
+        var saved = new GeneratedLibraryTileSave { tiles = new List<string>(_generatedLibraryTiles) };
+        PlayerPrefs.SetString(GeneratedLibraryTilesPrefsKey, JsonUtility.ToJson(saved));
+        PlayerPrefs.Save();
     }
 
     private void AddLibraryTiles(List<BagLibraryTile> catalog, BagLibrary library)
