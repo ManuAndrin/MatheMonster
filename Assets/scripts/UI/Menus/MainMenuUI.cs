@@ -583,10 +583,17 @@ public class MainMenuUI : MonoBehaviour
 
         if (sprite != null && sprite.texture != null)
         {
-            Rect uv = sprite.textureRect;
             Texture2D texture = sprite.texture;
-            Rect texCoords = new Rect(uv.x / texture.width, uv.y / texture.height,
-                uv.width / texture.width, uv.height / texture.height);
+            Vector2[] uvs = sprite.uv;
+            float minX = 1f, minY = 1f, maxX = 0f, maxY = 0f;
+            foreach (Vector2 uv in uvs)
+            {
+                minX = Mathf.Min(minX, uv.x);
+                minY = Mathf.Min(minY, uv.y);
+                maxX = Mathf.Max(maxX, uv.x);
+                maxY = Mathf.Max(maxY, uv.y);
+            }
+            Rect texCoords = Rect.MinMaxRect(minX, minY, maxX, maxY);
             GUI.DrawTextureWithTexCoords(rect, texture, texCoords, true);
         }
         else
