@@ -299,6 +299,16 @@ public class MainMenuUI : MonoBehaviour
                 selected.kind + " Bag  •  " + selected.entries.Count + " entry types", _hintStyle);
 
             float rowY = 276f;
+            BagManager bagManager = BagManager.Instance;
+            bool isActiveBag = bagManager != null &&
+                bagManager.GetActiveCustomBagId(selected.kind) == selected.id;
+            if (GUI.Button(new Rect(18f, rowY, 230f, 30f),
+                isActiveBag ? "Selected for Gameplay ✓" : "Use for Gameplay", _sideButtonStyle))
+            {
+                if (bagManager != null)
+                    bagManager.RequestSelectCustomBag(selected.kind, selected.id);
+            }
+            rowY += 40f;
             foreach (var entry in selected.entries)
             {
                 GUI.Label(new Rect(18f, rowY, 100f, 30f),
