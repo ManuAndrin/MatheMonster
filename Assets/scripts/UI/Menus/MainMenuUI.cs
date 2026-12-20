@@ -2,335 +2,298 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Top-level start menu. Six buttons in a row at the top:
-///   Puzzle | Monster | Rules | Single Player | Multiplayer | Quit
-/// Big centered title below, and a primary "Play" button in the
-/// bottom-right corner that launches the game directly.
-///
-/// Play buttons load the GameCore scene. Nothing from the gameplay world
-/// is built here — this scene is a pure menu.
+/// Main menu with three permanent top-level sections: Play, Settings and Collection.
 /// </summary>
 public class MainMenuUI : MonoBehaviour
 {
-    public enum MenuScreen
-    {
-        Root, Puzzle, Monster, Rules, SinglePlayer, Multiplayer
-    }
+    public enum MenuScreen { Play, Settings, Collection }
+    private enum PlayPage { Overview, SinglePlayer, Multiplayer, Puzzles }
+    private enum CollectionPage { Overview, Math, Bags, Tiles }
 
     [Header("Scene flow")]
-    [Tooltip("Name of the gameplay scene to load on Play. Must be in Build Settings.")]
     public string GameSceneName = "GameCore";
 
-    [Header("Top bar layout")]
-    public float TopBarButtonWidth  = 180f;
-    public float TopBarButtonHeight = 56f;
-    public float TopBarButtonGap    = 10f;
-    public float TopBarMargin       = 16f;
-
-    [Header("Panel layout")]
-    public float PanelButtonWidth  = 360f;
+    [Header("Layout")]
+    public float TopBarButtonWidth = 240f;
+    public float TopBarButtonHeight = 60f;
+    public float TopBarButtonGap = 16f;
+    public float TopBarMargin = 16f;
+    public float PanelButtonWidth = 360f;
     public float PanelButtonHeight = 64f;
-    public float PanelButtonGap    = 18f;
+    public float PanelButtonGap = 18f;
 
-    private MenuScreen _screen = MenuScreen.Root;
-    private GUIStyle _titleStyle;
-    private GUIStyle _topButtonStyle;
-    private GUIStyle _panelButtonStyle;
-    private GUIStyle _backStyle;
-    private GUIStyle _panelBoxStyle;
-    private GUIStyle _hintStyle;
-    private GUIStyle _bottomPlayStyle;
-    private Texture2D _bgTex;
-    private Texture2D _buttonTex;
-    private Texture2D _buttonHoverTex;
-    private Texture2D _accentTex;
-    private Texture2D _topBarTex;
+    private MenuScreen _screen = MenuScreen.Play;
+    private PlayPage _playPage = PlayPage.Overview;
+    private CollectionPage _collectionPage = CollectionPage.Overview;
+    private Vector2 _settingsScroll;
+    private Vector2 _tilesScroll;
+    private int _settingsTarget = -1;
+    private int _tilesTarget = -1;
 
-    // ============================================================
-    // Public API
-    // ============================================================
+    private GUIStyle _titleStyle, _topButtonStyle, _panelButtonStyle, _backStyle;
+    private GUIStyle _panelBoxStyle, _hintStyle, _sectionStyle, _sideButtonStyle;
+    private Texture2D _bgTex, _buttonTex, _buttonHoverTex, _accentTex, _topBarTex;
 
-    public void Open()  { enabled = true;  _screen = MenuScreen.Root; }
+    public void Open() { enabled = true; _screen = MenuScreen.Play; }
     public void Close() { enabled = false; }
-
-    // ============================================================
-    // Lifecycle
-    // ============================================================
 
     private void OnDestroy()
     {
-        SafeDestroy(_bgTex);
-        SafeDestroy(_buttonTex);
-        SafeDestroy(_buttonHoverTex);
-        SafeDestroy(_accentTex);
-        SafeDestroy(_topBarTex);
+        SafeDestroy(_bgTex); SafeDestroy(_buttonTex); SafeDestroy(_buttonHoverTex);
+        SafeDestroy(_accentTex); SafeDestroy(_topBarTex);
     }
-
-    // ============================================================
-    // IMGUI
-    // ============================================================
 
     private void OnGUI()
     {
         EnsureStyles();
-
         GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), _bgTex);
-
         DrawTopBar();
 
         switch (_screen)
         {
-            case MenuScreen.Root:         DrawRoot();                       break;
-            case MenuScreen.Puzzle:       DrawNotImplemented("Puzzle");     break;
-            case MenuScreen.Monster:      DrawNotImplemented("Monster");    break;
-            case MenuScreen.Rules:        DrawRules();                      break;
-            case MenuScreen.SinglePlayer: DrawSinglePlayer();               break;
-            case MenuScreen.Multiplayer:  DrawMultiplayer();                break;
+            case MenuScreen.Play: DrawPlay(); break;
+            case MenuScreen.Settings: DrawSettings(); break;
+            case MenuScreen.Collection: DrawCollection(); break;
         }
     }
-
-    // ------------------------------------------------------------
-    // TOP BAR
-    // ------------------------------------------------------------
 
     private void DrawTopBar()
     {
         float barHeight = TopBarButtonHeight + TopBarMargin * 2f;
-        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, barHeight), _topBarTex);
+        GUI.DrawTexture(new Rect(0, 0, Screen.width, barHeight), _topBarTex);
+        string[] labels = { "Play", "Settings", "Collection" };
+        MenuScreen[] targets = { MenuScreen.Play, MenuScreen.Settings, MenuScreen.Collection };
+        float available = Screen.width - TopBarMargin * 2f;
+        float width = Mathf.Min(TopBarButtonWidth,
+            (available - TopBarButtonGap * 2f) / 3f);
+        float x = (Screen.width - (width * 3f + TopBarButtonGap * 2f)) * 0.5f;
 
-        var labels = new (string text, MenuScreen target)[]
+        for (int i = 0; i < labels.Length; i++)
         {
-            ("Puzzle",        MenuScreen.Puzzle),
-            ("Monster",       MenuScreen.Monster),
-            ("Rules",         MenuScreen.Rules),
-            ("Single Player", MenuScreen.SinglePlayer),
-            ("Multiplayer",   MenuScreen.Multiplayer),
-            ("Quit",          MenuScreen.Root),
-        };
-
-        int n = labels.Length;
-        float sideMargin = TopBarMargin;
-        float availableWidth = Screen.width - sideMargin * 2f;
-        float totalGaps = (n - 1) * TopBarButtonGap;
-
-        float fitWidth = (availableWidth - totalGaps) / n;
-        float buttonWidth = Mathf.Clamp(fitWidth, 90f, TopBarButtonWidth);
-
-        float rowWidth = n * buttonWidth + totalGaps;
-        float x = (Screen.width - rowWidth) * 0.5f;
-        float y = TopBarMargin;
-
-        foreach (var (text, target) in labels)
-        {
-            var r = new Rect(x, y, buttonWidth, TopBarButtonHeight);
-
-            bool isActive = (target == _screen && target != MenuScreen.Root);
-            if (isActive) GUI.backgroundColor = new Color(0.4f, 0.9f, 0.8f, 1f);
-
-            if (GUI.Button(r, text, _topButtonStyle))
+            bool active = _screen == targets[i];
+            GUI.backgroundColor = active ? new Color(0.4f, 0.9f, 0.8f) : Color.white;
+            if (GUI.Button(new Rect(x, TopBarMargin, width, TopBarButtonHeight),
+                labels[i], _topButtonStyle))
             {
-                if (text == "Quit") QuitGame();
-                else _screen = target;
+                _screen = targets[i];
+                if (_screen == MenuScreen.Play) _playPage = PlayPage.Overview;
+                if (_screen == MenuScreen.Collection) _collectionPage = CollectionPage.Overview;
             }
-
-            if (isActive) GUI.backgroundColor = Color.white;
-
-            x += buttonWidth + TopBarButtonGap;
+            GUI.backgroundColor = Color.white;
+            x += width + TopBarButtonGap;
         }
     }
 
-    // ------------------------------------------------------------
-    // ROOT
-    // ------------------------------------------------------------
-
-    private void DrawRoot()
+    private void DrawPlay()
     {
-        GUI.Label(
-            new Rect(0f, Screen.height * 0.5f - 80f, Screen.width, 160f),
-            "MatheMonster",
-            _titleStyle);
+        if (_playPage == PlayPage.Overview)
+        {
+            Rect panel = CenteredPanel(760f, 500f);
+            GUI.Box(panel, GUIContent.none, _panelBoxStyle);
+            GUI.Label(new Rect(panel.x, panel.y + 24f, panel.width, 60f), "Play", _titleStyle);
+            float y = panel.y + 125f;
+            DrawPanelButton(panel, ref y, "Singleplayer", () => _playPage = PlayPage.SinglePlayer);
+            DrawPanelButton(panel, ref y, "Multiplayer", () => _playPage = PlayPage.Multiplayer);
+            DrawPanelButton(panel, ref y, "Puzzles", () => _playPage = PlayPage.Puzzles);
+            return;
+        }
 
-        DrawBottomRightPlayButton();
+        if (_playPage == PlayPage.SinglePlayer) { DrawSinglePlayer(); return; }
+        if (_playPage == PlayPage.Multiplayer) { DrawMultiplayer(); return; }
+        DrawComingSoon("Puzzles", () => _playPage = PlayPage.Overview);
     }
-
-    private void DrawBottomRightPlayButton()
-    {
-        const float w = 200f;
-        const float h = 60f;
-        const float margin = 24f;
-
-        var r = new Rect(
-            Screen.width  - w - margin,
-            Screen.height - h - margin,
-            w, h);
-
-        if (GUI.Button(r, "Play", _bottomPlayStyle))
-            StartGame();
-    }
-
-    // ------------------------------------------------------------
-    // NOT IMPLEMENTED placeholder
-    // ------------------------------------------------------------
-
-    private void DrawNotImplemented(string name)
-    {
-        Rect panel = CenteredPanel(760f, 360f);
-        GUI.Box(panel, GUIContent.none, _panelBoxStyle);
-
-        GUI.Label(new Rect(panel.x, panel.y + 20f, panel.width, 50f),
-                  name, _titleStyle);
-
-        GUI.Label(new Rect(panel.x + 30f, panel.y + 130f,
-                           panel.width - 60f, 120f),
-                  "Not implemented yet.",
-                  _hintStyle);
-
-        DrawBackButton(panel);
-    }
-
-    // ------------------------------------------------------------
-    // SINGLE PLAYER
-    // ------------------------------------------------------------
 
     private void DrawSinglePlayer()
     {
         Rect panel = CenteredPanel(760f, 520f);
         GUI.Box(panel, GUIContent.none, _panelBoxStyle);
-
-        GUI.Label(new Rect(panel.x, panel.y + 20f, panel.width, 50f),
-                  "Single Player", _titleStyle);
-
-        float cx = panel.x + panel.width * 0.5f;
-        float y  = panel.y + 110f;
-
-        if (GUI.Button(new Rect(cx - PanelButtonWidth * 0.5f, y,
-                                PanelButtonWidth, PanelButtonHeight),
-                       "Play", _panelButtonStyle))
-            StartGame();
-        y += PanelButtonHeight + PanelButtonGap;
-
-        if (GUI.Button(new Rect(cx - PanelButtonWidth * 0.5f, y,
-                                PanelButtonWidth, PanelButtonHeight),
-                       "Play (Dev)", _panelButtonStyle))
-            StartGame(dev: true);
-        y += PanelButtonHeight + PanelButtonGap;
-
-        if (GUI.Button(new Rect(cx - PanelButtonWidth * 0.5f, y,
-                                PanelButtonWidth, PanelButtonHeight),
-                       "Build Mode", _panelButtonStyle))
-            StartGame(build: true);
-
-        GUI.Label(new Rect(panel.x + 20f, panel.yMax - 60f, panel.width - 40f, 40f),
-                  "Dev spawns SUM tests. Build mode starts empty for sandboxing.",
-                  _hintStyle);
-
-        DrawBackButton(panel);
+        GUI.Label(new Rect(panel.x, panel.y + 20f, panel.width, 50f), "Singleplayer", _titleStyle);
+        float y = panel.y + 110f;
+        DrawPanelButton(panel, ref y, "Play", () => StartGame());
+        DrawPanelButton(panel, ref y, "Play (Dev)", () => StartGame(dev: true));
+        DrawPanelButton(panel, ref y, "Build Mode", () => StartGame(build: true));
+        GUI.Label(new Rect(panel.x + 24f, panel.yMax - 60f, panel.width - 48f, 40f),
+            "Dev spawns SUM tests. Build mode starts empty for sandboxing.", _hintStyle);
+        DrawBackButton(panel, () => _playPage = PlayPage.Overview);
     }
-
-    // ------------------------------------------------------------
-    // MULTIPLAYER
-    // ------------------------------------------------------------
 
     private void DrawMultiplayer()
     {
         Rect panel = CenteredPanel(760f, 500f);
         GUI.Box(panel, GUIContent.none, _panelBoxStyle);
-
-        GUI.Label(new Rect(panel.x, panel.y + 20f, panel.width, 50f),
-                  "Multiplayer", _titleStyle);
-
-        float cx = panel.x + panel.width * 0.5f;
+        GUI.Label(new Rect(panel.x, panel.y + 20f, panel.width, 50f), "Multiplayer", _titleStyle);
         float y = panel.y + 120f;
-
         if (PlayModeMultiplayerClient.HasSavedResumeToken())
         {
-            if (GUI.Button(new Rect(cx - PanelButtonWidth * 0.5f, y,
-                                    PanelButtonWidth, PanelButtonHeight),
-                           "Reconnect to Game", _panelButtonStyle))
-                StartGame(multiplayer: true);
-            y += PanelButtonHeight + PanelButtonGap;
+            DrawPanelButton(panel, ref y, "Reconnect to Game", () => StartGame(multiplayer: true));
+            GUI.Label(new Rect(panel.x + 30f, y, panel.width - 60f, 48f),
+                "Your previous game may still be available to reconnect to.", _hintStyle);
+            y += 58f;
+        }
+        DrawPanelButton(panel, ref y, "Host / Join Match", () => StartGame(multiplayer: true));
+        GUI.Label(new Rect(panel.x + 30f, panel.yMax - 115f, panel.width - 60f, 70f),
+            "Host a new game, join a friend's match, or find an open custom game.", _hintStyle);
+        DrawBackButton(panel, () => _playPage = PlayPage.Overview);
+    }
 
-            GUI.Label(new Rect(panel.x + 30f, y,
-                               panel.width - 60f, 48f),
-                      "Your previous game is waiting for you. Reconnect is available for up to 90 seconds after disconnecting.",
-                      _hintStyle);
-            y += 62f;
+    private void DrawSettings()
+    {
+        Rect area = ContentArea();
+        GUI.Box(area, GUIContent.none, _panelBoxStyle);
+        float sideWidth = Mathf.Clamp(area.width * 0.25f, 170f, 250f);
+        Rect side = new Rect(area.x + 14f, area.y + 14f, sideWidth, area.height - 28f);
+        Rect right = new Rect(side.xMax + 14f, side.y, area.xMax - side.xMax - 42f, side.height);
+
+        GUI.Label(new Rect(side.x, side.y, side.width, 42f), "Settings", _titleStyle);
+        string[] categories = { "Keybinds", "Video", "Audio", "Gameplay" };
+        float y = side.y + 58f;
+        for (int i = 0; i < categories.Length; i++)
+        {
+            if (GUI.Button(new Rect(side.x, y, side.width, 46f), categories[i], _sideButtonStyle))
+                _settingsTarget = i;
+            y += 54f;
         }
 
-        if (GUI.Button(new Rect(cx - PanelButtonWidth * 0.5f, y,
-                                PanelButtonWidth, PanelButtonHeight),
-                       "Host / Join Match", _panelButtonStyle))
-            StartGame(multiplayer: true);
+        float contentHeight = 4f * 190f;
+        _settingsScroll = GUI.BeginScrollView(right, _settingsScroll,
+            new Rect(0, 0, right.width - 18f, contentHeight));
+        DrawSettingsSection(0, "Keybinds", "Keybind customization will be available here.");
+        DrawSettingsSection(1, "Video", "Video settings will be available here.");
+        DrawSettingsSection(2, "Audio", "Audio settings will be available here.");
+        DrawSettingsSection(3, "Gameplay", "");
+        GUI.Label(new Rect(24f, 3 * 190f + 76f, right.width - 60f, 28f), "Mini Board", _sectionStyle);
+        DrawToggle(new Rect(24f, 3 * 190f + 110f, right.width - 60f, 32f), "Mini Board",
+            "MatheMonster.Settings.MiniBoard", true);
+        DrawToggle(new Rect(24f, 3 * 190f + 150f, right.width - 60f, 32f), "Calculator",
+            "MatheMonster.Settings.Calculator", true);
+        GUI.EndScrollView();
 
-        GUI.Label(new Rect(panel.x + 30f, panel.yMax - 115f,
-                           panel.width - 60f, 70f),
-                  "Host a new game, join a friend's match, or find an open custom game.",
-                  _hintStyle);
-
-        DrawBackButton(panel);
+        if (_settingsTarget >= 0)
+        {
+            _settingsScroll.y = _settingsTarget * 190f;
+            _settingsTarget = -1;
+        }
     }
 
-    // ------------------------------------------------------------
-    // RULES
-    // ------------------------------------------------------------
-
-    private void DrawRules()
+    private void DrawSettingsSection(int index, string title, string description)
     {
-        Rect panel = CenteredPanel(900f, 600f);
+        float y = index * 190f;
+        GUI.Label(new Rect(24f, y + 12f, 500f, 44f), title, _sectionStyle);
+        if (!string.IsNullOrEmpty(description))
+            GUI.Label(new Rect(24f, y + 58f, 500f, 70f), description, _hintStyle);
+        GUI.Box(new Rect(20f, y + 174f, 500f, 1f), GUIContent.none);
+    }
+
+    private void DrawToggle(Rect rect, string label, string key, bool defaultValue)
+    {
+        bool value = PlayerPrefs.GetInt(key, defaultValue ? 1 : 0) != 0;
+        bool next = GUI.Toggle(rect, value, label);
+        if (next != value)
+        {
+            PlayerPrefs.SetInt(key, next ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+    }
+
+    private void DrawCollection()
+    {
+        if (_collectionPage == CollectionPage.Overview)
+        {
+            Rect panel = CenteredPanel(760f, 500f);
+            GUI.Box(panel, GUIContent.none, _panelBoxStyle);
+            GUI.Label(new Rect(panel.x, panel.y + 24f, panel.width, 60f), "Collection", _titleStyle);
+            float y = panel.y + 125f;
+            DrawPanelButton(panel, ref y, "Math", () => _collectionPage = CollectionPage.Math);
+            DrawPanelButton(panel, ref y, "Bags", () => _collectionPage = CollectionPage.Bags);
+            DrawPanelButton(panel, ref y, "Tiles", () => _collectionPage = CollectionPage.Tiles);
+            return;
+        }
+        if (_collectionPage == CollectionPage.Math)
+        {
+            DrawComingSoon("Math", () => _collectionPage = CollectionPage.Overview);
+            return;
+        }
+        if (_collectionPage == CollectionPage.Bags)
+        {
+            DrawComingSoon("Bags", () => _collectionPage = CollectionPage.Overview);
+            return;
+        }
+        DrawTiles();
+    }
+
+    private void DrawTiles()
+    {
+        Rect area = ContentArea();
+        GUI.Box(area, GUIContent.none, _panelBoxStyle);
+        float sideWidth = Mathf.Clamp(area.width * 0.25f, 170f, 250f);
+        Rect side = new Rect(area.x + 14f, area.y + 14f, sideWidth, area.height - 28f);
+        Rect right = new Rect(side.xMax + 14f, side.y, area.xMax - side.xMax - 42f, side.height);
+        GUI.Label(new Rect(side.x, side.y, side.width, 42f), "Tiles", _titleStyle);
+
+        string[] categories = { "Monster", "Operators", "  Directional Operators", "  Non-directional Operators", "Functions", "Numbers" };
+        float y = side.y + 58f;
+        for (int i = 0; i < categories.Length; i++)
+        {
+            if (GUI.Button(new Rect(side.x, y, side.width, 42f), categories[i], _sideButtonStyle))
+                _tilesTarget = i;
+            y += 48f;
+        }
+
+        const float sectionHeight = 170f;
+        _tilesScroll = GUI.BeginScrollView(right, _tilesScroll,
+            new Rect(0, 0, right.width - 18f, categories.Length * sectionHeight));
+        for (int i = 0; i < categories.Length; i++)
+        {
+            float sy = i * sectionHeight;
+            GUI.Label(new Rect(24f, sy + 12f, right.width - 60f, 42f), categories[i].Trim(), _sectionStyle);
+            GUI.Label(new Rect(24f, sy + 58f, right.width - 60f, 82f),
+                "Tile reference information will be populated from the game's tile definitions.", _hintStyle);
+            GUI.Box(new Rect(20f, sy + 160f, right.width - 50f, 1f), GUIContent.none);
+        }
+        GUI.EndScrollView();
+        if (_tilesTarget >= 0)
+        {
+            _tilesScroll.y = _tilesTarget * sectionHeight;
+            _tilesTarget = -1;
+        }
+    }
+
+    private void DrawComingSoon(string title, System.Action back)
+    {
+        Rect panel = CenteredPanel(760f, 360f);
         GUI.Box(panel, GUIContent.none, _panelBoxStyle);
-
-        GUI.Label(new Rect(panel.x, panel.y + 20f, panel.width, 50f),
-                  "Rules", _titleStyle);
-
-        const string body =
-            "Place balls on the grid to form equations.\n\n" +
-            "• Numbers merge when adjacent.\n" +
-            "• +, *, -, / and ^ combine operands.\n" +
-            "• Triangles (-, /, ^) point at their output.\n" +
-            "• Use = to split an equation into sides.\n" +
-            "• Empty (blank) balls solve for their value.\n" +
-            "• Variable balls (x, y, …) resolve if the equation\n" +
-            "  determines a unique value.\n" +
-            "• Right-click or press Space over an empty cell to\n" +
-            "  spawn a blank ball and start typing.\n" +
-            "• Tab cycles bracket levels on a ball (1–3).\n" +
-            "• Shift+click/drag to lasso-select balls.";
-
-        GUI.Label(new Rect(panel.x + 30f, panel.y + 90f,
-                           panel.width - 60f, panel.height - 180f),
-                  body, _hintStyle);
-
-        DrawBackButton(panel);
+        GUI.Label(new Rect(panel.x, panel.y + 20f, panel.width, 50f), title, _titleStyle);
+        GUI.Label(new Rect(panel.x + 30f, panel.y + 130f, panel.width - 60f, 100f),
+            "Coming Soon", _hintStyle);
+        DrawBackButton(panel, back);
     }
 
-    // ------------------------------------------------------------
-    // Shared helpers
-    // ------------------------------------------------------------
-
-    private void DrawBackButton(Rect panel)
+    private void DrawPanelButton(Rect panel, ref float y, string label, System.Action action)
     {
-        var r = new Rect(panel.x + 20f, panel.yMax - 70f, 160f, 46f);
-        if (GUI.Button(r, "← Back", _backStyle))
-            _screen = MenuScreen.Root;
+        Rect r = new Rect(panel.center.x - PanelButtonWidth * 0.5f, y, PanelButtonWidth, PanelButtonHeight);
+        if (GUI.Button(r, label, _panelButtonStyle)) action();
+        y += PanelButtonHeight + PanelButtonGap;
     }
 
-    private Rect CenteredPanel(float w, float h)
+    private void DrawBackButton(Rect panel, System.Action action)
     {
-        return new Rect(
-            (Screen.width  - w) * 0.5f,
-            (Screen.height - h) * 0.5f,
-            w, h);
+        if (GUI.Button(new Rect(panel.x + 20f, panel.yMax - 70f, 160f, 46f), "← Back", _backStyle))
+            action();
     }
+
+    private Rect CenteredPanel(float w, float h) =>
+        new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
+
+    private Rect ContentArea() =>
+        new Rect(24f, TopBarButtonHeight + TopBarMargin * 2f + 18f,
+            Screen.width - 48f, Screen.height - TopBarButtonHeight - TopBarMargin * 2f - 42f);
 
     private void StartGame(bool dev = false, bool build = false, bool multiplayer = false)
     {
-        // GameCore loads the selected mode scene additively after building
-        // the shared gameplay systems.
         PendingGameLaunch.Mode = build ? PendingGameLaunch.LaunchMode.Build
-                              : dev   ? PendingGameLaunch.LaunchMode.Dev
-                              : multiplayer ? PendingGameLaunch.LaunchMode.Multiplayer
-                                            : PendingGameLaunch.LaunchMode.Play;
-
+            : dev ? PendingGameLaunch.LaunchMode.Dev
+            : multiplayer ? PendingGameLaunch.LaunchMode.Multiplayer
+            : PendingGameLaunch.LaunchMode.Play;
         SceneManager.LoadScene(GameSceneName);
     }
 
@@ -343,78 +306,39 @@ public class MainMenuUI : MonoBehaviour
 #endif
     }
 
-    // ============================================================
-    // Styles
-    // ============================================================
-
     private void EnsureStyles()
     {
         if (_titleStyle != null) return;
-
-        _bgTex          = SolidTex(new Color(0.06f, 0.08f, 0.10f, 1f));
-        _buttonTex      = SolidTex(new Color(0.14f, 0.17f, 0.21f, 1f));
+        _bgTex = SolidTex(new Color(0.06f, 0.08f, 0.10f, 1f));
+        _buttonTex = SolidTex(new Color(0.14f, 0.17f, 0.21f, 1f));
         _buttonHoverTex = SolidTex(new Color(0.18f, 0.24f, 0.30f, 1f));
-        _accentTex      = SolidTex(new Color(0.12f, 0.48f, 0.42f, 1f));
-        _topBarTex      = SolidTex(new Color(0.10f, 0.12f, 0.15f, 1f));
-
-        _titleStyle = new GUIStyle(GUI.skin.label)
-        {
-            fontSize  = 72,
-            fontStyle = FontStyle.Bold,
-            alignment = TextAnchor.MiddleCenter,
-        };
+        _accentTex = SolidTex(new Color(0.12f, 0.48f, 0.42f, 1f));
+        _topBarTex = SolidTex(new Color(0.10f, 0.12f, 0.15f, 1f));
+        _titleStyle = new GUIStyle(GUI.skin.label) { fontSize = 42, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
         _titleStyle.normal.textColor = Color.white;
-
-        _topButtonStyle   = new GUIStyle(GUI.skin.button) { fontSize = 16, fontStyle = FontStyle.Bold };
+        _topButtonStyle = new GUIStyle(GUI.skin.button) { fontSize = 20, fontStyle = FontStyle.Bold };
         _panelButtonStyle = new GUIStyle(GUI.skin.button) { fontSize = 22, fontStyle = FontStyle.Bold };
-
-        foreach (var s in new[] { _topButtonStyle, _panelButtonStyle })
+        _sideButtonStyle = new GUIStyle(GUI.skin.button) { fontSize = 15, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(12, 8, 4, 4) };
+        foreach (GUIStyle style in new[] { _topButtonStyle, _panelButtonStyle, _sideButtonStyle })
         {
-            s.alignment         = TextAnchor.MiddleCenter;
-            s.normal.background = _buttonTex;
-            s.hover.background  = _buttonHoverTex;
-            s.active.background = _accentTex;
-            s.normal.textColor  = Color.white;
-            s.hover.textColor   = Color.white;
-            s.active.textColor  = Color.white;
+            style.alignment = style == _sideButtonStyle ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
+            style.normal.background = _buttonTex; style.hover.background = _buttonHoverTex; style.active.background = _accentTex;
+            style.normal.textColor = Color.white; style.hover.textColor = Color.white; style.active.textColor = Color.white;
         }
-
         _backStyle = new GUIStyle(_panelButtonStyle) { fontSize = 16 };
-
-        _bottomPlayStyle = new GUIStyle(_panelButtonStyle)
-        {
-            fontSize  = 26,
-            fontStyle = FontStyle.Bold,
-        };
-        _bottomPlayStyle.normal.background = _accentTex;
-        _bottomPlayStyle.hover.background  = _buttonHoverTex;
-        _bottomPlayStyle.active.background = _accentTex;
-
-        _panelBoxStyle = new GUIStyle(GUI.skin.box)
-        {
-            padding = new RectOffset(12, 12, 12, 12),
-        };
+        _sectionStyle = new GUIStyle(GUI.skin.label) { fontSize = 24, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
+        _sectionStyle.normal.textColor = new Color(0.55f, 0.85f, 0.78f);
+        _panelBoxStyle = new GUIStyle(GUI.skin.box) { padding = new RectOffset(12, 12, 12, 12) };
         _panelBoxStyle.normal.background = SolidTex(new Color(0.10f, 0.12f, 0.14f, 0.98f));
-
-        _hintStyle = new GUIStyle(GUI.skin.label)
-        {
-            fontSize  = 15,
-            wordWrap  = true,
-            alignment = TextAnchor.UpperLeft,
-        };
+        _hintStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, wordWrap = true, alignment = TextAnchor.MiddleLeft };
         _hintStyle.normal.textColor = new Color(0.78f, 0.82f, 0.86f);
     }
 
-    private static Texture2D SolidTex(Color c)
+    private static Texture2D SolidTex(Color color)
     {
-        var t = new Texture2D(1, 1) { hideFlags = HideFlags.HideAndDontSave };
-        t.SetPixel(0, 0, c);
-        t.Apply();
-        return t;
+        var texture = new Texture2D(1, 1) { hideFlags = HideFlags.HideAndDontSave };
+        texture.SetPixel(0, 0, color); texture.Apply(); return texture;
     }
 
-    private static void SafeDestroy(Object o)
-    {
-        if (o != null) Destroy(o);
-    }
+    private static void SafeDestroy(Object value) { if (value != null) Destroy(value); }
 }
