@@ -1020,21 +1020,21 @@ public class MainMenuUI : MonoBehaviour
             ? new[] { "All", "Monster" }
             : new[] { "All", "Numbers", "Operators", "Functions", "Letters", "Text", "Other" };
         float categoryY = catalogPanel.y + 36f;
-        float categoryWidth = Mathf.Max(42f, (catalogPanel.width - 18f) / categories.Length);
-        for (int i = 0; i < categories.Length; i++)
+        int selectedCategoryIndex = System.Array.IndexOf(categories, selectedCategory);
+        if (selectedCategoryIndex < 0) selectedCategoryIndex = 0;
+        GUIStyle categoryStyle = new GUIStyle(_sideButtonStyle) { fontSize = 11, alignment = TextAnchor.MiddleCenter, padding = new RectOffset(2, 2, 1, 1) };
+        int nextCategory = GUI.SelectionGrid(new Rect(catalogPanel.x + 7f, categoryY,
+            catalogPanel.width - 14f, categories.Length > 2 ? 44f : 24f),
+            selectedCategoryIndex, categories, 2, categoryStyle);
+        if (nextCategory != selectedCategoryIndex)
         {
-            GUI.backgroundColor = selectedCategory == categories[i] ? new Color(0.4f, 0.9f, 0.8f) : Color.white;
-            if (GUI.Button(new Rect(catalogPanel.x + 7f + i * categoryWidth, categoryY,
-                categoryWidth - 2f, 24f), categories[i], _sideButtonStyle))
-            {
-                selectedCategory = categories[i];
-                if (kind == BagKind.Monster) _monsterBagAddCategory = selectedCategory;
-                else _numberBagAddCategory = selectedCategory;
-            }
-            GUI.backgroundColor = Color.white;
+            selectedCategory = categories[nextCategory];
+            if (kind == BagKind.Monster) _monsterBagAddCategory = selectedCategory;
+            else _numberBagAddCategory = selectedCategory;
         }
-        Rect catalogRect = new Rect(catalogPanel.x + 6f, categoryY + 30f,
-            catalogPanel.width - 12f, catalogPanel.height - (categoryY - catalogPanel.y) - 38f);
+        float categoryHeight = categories.Length > 2 ? 48f : 28f;
+        Rect catalogRect = new Rect(catalogPanel.x + 6f, categoryY + categoryHeight,
+            catalogPanel.width - 12f, catalogPanel.height - (categoryY - catalogPanel.y) - categoryHeight - 8f);
         float catalogRows = GetCatalogItemCount(kind, manager, selectedCategory);
         Rect catalogContent = new Rect(0f, 0f, catalogRect.width - 18f, Mathf.Max(catalogRect.height, catalogRows * 38f + 8f));
         if (kind == BagKind.Monster)
@@ -1113,23 +1113,54 @@ public class MainMenuUI : MonoBehaviour
         catalog.Sort(System.StringComparer.OrdinalIgnoreCase);
         float y = 2f;
         int shown = 0;
+        Event evt = Event.current;
         foreach (string content in catalog)
         {
             string category = BagCatalogCategory(content, kind);
             if (selectedCategory != "All" && category != selectedCategory) continue;
             shown++;
-            DrawBallIcon(new Rect(rect.x + 4f, y + 2f, 30f, 30f), content, kind);
-            GUI.Label(new Rect(rect.x + 42f, y + 2f, rect.width - 108f, 30f), content, _hintStyle);
-            if (custom != null && GUI.Button(new Rect(rect.xMax - 58f, y + 2f, 54f, 28f), "Add", _sideButtonStyle))
+            Rect itemRect = new Rect(rect.x + 2f, y, rect.width - 4f, 36f);
+            GUI.Box(itemRect, GUIContent.none, _panelBoxStyle);
+            DrawBallIcon(new Rect(itemRect.x + 3f, itemRect.y + 3f, 30f, 30f), content, kind);
+            GUI.Label(new Rect(itemRect.x + 40f, itemRect.y + 2f, itemRect.width - 104f, 30f), content, _hintStyle);
+
+            // Drag a type from this catalogue and release it over the Contents pane.
+            if (custom != null && itemRect.Contains(evt.mousePosition))
+            {
+                if (evt.type == EventType.MouseDown && evt.button == 0)
+                {
+                    _draggedBagContent = content;
+                    _draggedBagKind = kind;
+                    evt.Use();
+                }
+                else if (evt.type == EventType.MouseUp && evt.button == 0 &&
+                    !string.IsNullOrEmpty(_draggedBagContent))
+                {
+                    if (_draggedBagKind == kind && _bagContentDropRect.Contains(evt.mousePosition))
+                    {
+                        CustomBagLibraryStore.AddEntry(custom.id, _draggedBagContent, 1);
+                        if (manager != null) manager.RequestSelectCustomBag(kind, custom.id);
+                    }
+                    _draggedBagContent = "";
+                    evt.Use();
+                }
+            }
+            if (custom != null && GUI.Button(new Rect(itemRect.xMax - 58f, itemRect.y + 4f, 54f, 28f), "Add", _sideButtonStyle))
             {
                 CustomBagLibraryStore.AddEntry(custom.id, content, 1);
                 if (manager != null) manager.RequestSelectCustomBag(kind, custom.id);
             }
-            y += 36f;
+            y += 38f;
         }
         if (shown == 0)
             GUI.Label(new Rect(rect.x + 6f, y + 2f, rect.width - 12f, 32f),
                 "No ball types in this category.", _hintStyle);
+
+        if (evt.type == EventType.MouseUp && !string.IsNullOrEmpty(_draggedBagContent))
+        {
+            _draggedBagContent = "";
+            evt.Use();
+        }
     }
 
     private string BagCatalogCategory(string content, BagKind kind)
