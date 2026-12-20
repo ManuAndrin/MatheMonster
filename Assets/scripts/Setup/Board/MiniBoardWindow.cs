@@ -134,6 +134,7 @@ public class MiniBoardWindow : MonoBehaviour
         _focusEnabled        = true;
         _focusT              = 0f;
         _lastAppliedFocusT   = -1f;
+        panelGo.SetActive(PlayerPrefs.GetInt("MatheMonster.Settings.MiniBoard", 1) != 0);
     }
 
         private void Update()
