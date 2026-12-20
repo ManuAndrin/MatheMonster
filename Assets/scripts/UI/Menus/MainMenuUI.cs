@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -30,11 +31,7 @@ public class MainMenuUI : MonoBehaviour
     private int _settingsTarget = -1;
     private int _tilesTarget = -1;
     private string _selectedCustomBagId = "";
-    private string _newCustomBagName = "My Bag";
     private string _renameCustomBag = "";
-    private string _newBagEntryContent = "";
-    private string _newBagEntryCount = "1";
-    private BagKind _newCustomBagKind = BagKind.Regular;
     private Vector2 _bagEditorScroll;
     private int _bagLibraryCategory; // 0 = Official, 1 = Custom
     private int _selectedOfficialBagIndex = -1;
