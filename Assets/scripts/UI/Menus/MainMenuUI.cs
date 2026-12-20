@@ -1633,9 +1633,9 @@ public class MainMenuUI : MonoBehaviour
 
     private void DrawBallIcon(Rect rect, string content, BagKind kind, bool neutralLibraryTile = false)
     {
-        // The library is a neutral source: its tiles stay white until they
-        // are placed into a bag. Bag membership, not the tile's content,
-        // determines whether a tile is Normal or Monster.
+        // Keep the bag/library tint consistent with the rack, but resolve the
+        // sprite using the exact same content -> BallShape -> BallTypeDefinition
+        // rules as TileRackUI.BuildTile.
         bool isMonster = !neutralLibraryTile && kind == BagKind.Monster;
         Color tileColor = neutralLibraryTile
             ? Color.white
@@ -1643,17 +1643,13 @@ public class MainMenuUI : MonoBehaviour
                 ? new Color(0xE5 / 255f, 0xBE / 255f, 0x3E / 255f, 1f)
                 : new Color(0x0B / 255f, 0x54 / 255f, 0x72 / 255f, 1f);
 
-        Color previousColor = GUI.color;
-        GUI.color = tileColor;
-        GUI.DrawTexture(rect, Texture2D.whiteTexture);
-        GUI.color = previousColor;
-
         string displayContent = (content ?? string.Empty).Trim();
         var multiDefinition = isMonster
             ? MultiBallMonsterFactory.FindDefinition(displayContent)
             : null;
         bool isMultiBall = multiDefinition != null &&
-            multiDefinition.Components != null && multiDefinition.Components.Count > 0;
+            multiDefinition.Components != null &&
+            multiDefinition.Components.Count > 0;
         string spriteContent = isMultiBall
             ? multiDefinition.Components[0].Content
             : displayContent;
@@ -1667,6 +1663,7 @@ public class MainMenuUI : MonoBehaviour
         Sprite sprite = null;
         if (factory != null)
         {
+            // This intentionally mirrors TileRackUI.BuildTile.
             BallShape shape = isTextBall
                 ? BallShape.Text
                 : BallShapes.ShapeOf(spriteContent);
@@ -1683,39 +1680,27 @@ public class MainMenuUI : MonoBehaviour
             }
             else
             {
-                BallTypeDefinition definition = factory.FindDefinition(spriteContent, shape);
-                if (definition != null && definition.Sprite != null)
-                    sprite = definition.Sprite;
-                else
-                {
-                    switch (shape)
+                BallTypeDefinition definition =
+                    factory.FindDefinition(spriteContent, shape);
+                sprite = definition != null && definition.Sprite != null
+                    ? definition.Sprite
+                    : shape switch
                     {
-                        case BallShape.DirectionalOperatorTurn:
-                        case BallShape.DirectionalOperatorStraight:
-                            sprite = factory.DirectionalOperator;
-                            break;
-                        case BallShape.Function:
-                            sprite = factory.Function;
-                            break;
-                        case BallShape.NonDirectionalOperator:
-                            sprite = factory.NonDirectionalOperator;
-                            break;
-                        case BallShape.FunctionalOperator:
-                        case BallShape.Text:
-                            sprite = factory.EmptyText;
-                            break;
-                        default:
-                            sprite = string.IsNullOrEmpty(spriteContent)
-                                ? factory.Empty
-                                : factory.Number;
-                            break;
-                    }
-                }
+                        BallShape.DirectionalOperatorTurn => factory.DirectionalOperatorTurn,
+                        BallShape.DirectionalOperatorStraight => factory.DirectionalOperatorStraight,
+                        BallShape.Function => factory.Function,
+                        BallShape.NonDirectionalOperator => factory.NonDirectionalOperator,
+                        BallShape.FunctionalOperator => factory.FunctionalOperator,
+                        BallShape.Text => factory.Text,
+                        _ => string.IsNullOrEmpty(displayContent)
+                            ? factory.Empty
+                            : factory.Number
+                    };
             }
         }
 
-        // Leave a little room around the sprite, just as the rack's Image
-        // component preserves the sprite's aspect ratio inside an 80x80 tile.
+        // Draw the actual sprite silhouette (not a square tile background),
+        // exactly as the rack's Image component does with preserveAspect.
         if (sprite != null && sprite.texture != null)
         {
             Texture2D texture = sprite.texture;
@@ -1744,7 +1729,19 @@ public class MainMenuUI : MonoBehaviour
                 rect.center.y - drawHeight * 0.5f,
                 drawWidth,
                 drawHeight);
+
+            Color previousColor = GUI.color;
+            GUI.color = tileColor;
             GUI.DrawTextureWithTexCoords(spriteRect, texture, uvRect, true);
+            GUI.color = previousColor;
+        }
+        else
+        {
+            // Keep the tile visible if the sprite factory is not available.
+            Color previousColor = GUI.color;
+            GUI.color = tileColor;
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = previousColor;
         }
 
         string fullLabel = isMultiBall && multiDefinition != null
@@ -1760,7 +1757,8 @@ public class MainMenuUI : MonoBehaviour
                 label.Length == 4 ? 14 :
                 label.Length == 3 ? 17 : 20;
             labelStyle.fontStyle = FontStyle.Bold;
-            labelStyle.normal.textColor = (neutralLibraryTile || isMonster) ? Color.black : Color.white;
+            labelStyle.normal.textColor =
+                (neutralLibraryTile || isMonster) ? Color.black : Color.white;
 
             Rect labelRect = new Rect(
                 rect.x + 2f,
