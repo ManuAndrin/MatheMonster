@@ -1349,6 +1349,9 @@ public class GridDragController : MonoBehaviour
         cell = default;
         layerIndex = 0;
 
+        // Central spawn gate: no empty-cell spawner may target the board while
+        // the calculator owns the pointer, regardless of which listener calls it.
+        if (MiniBoardWindow.IsCalculatorBlockingBoardInput) return false;
         if (!FindBoardAtScreenPos(Input.mousePosition, out var ctx)) return false;
         // Do not spawn into the cell beneath a visually displaced sprite.
         if (FindBallUnderCursor(out _) != null) return false;
