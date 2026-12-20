@@ -281,13 +281,12 @@ public class MainMenuUI : MonoBehaviour
         float halfWidth = (middle.width - 12f) * 0.5f;
         Rect monsterColumn = new Rect(middle.x, middle.y, halfWidth, middle.height);
         Rect regularColumn = new Rect(monsterColumn.xMax + 12f, middle.y, halfWidth, middle.height);
-        DrawBagListColumn(monsterColumn, "Monster Bags", BagKind.Monster,
-            _bagLibraryCategory == 0 ? monsterLibrary : null);
-        DrawBagListColumn(regularColumn, "Number Bags", BagKind.Regular,
-            _bagLibraryCategory == 0 ? regularLibrary : null);
-
-        // Custom bags are separated into the same two columns.
-        if (_bagLibraryCategory == 1)
+        if (_bagLibraryCategory == 0)
+        {
+            DrawBagListColumn(monsterColumn, "Monster Bags", BagKind.Monster, monsterLibrary);
+            DrawBagListColumn(regularColumn, "Number Bags", BagKind.Regular, regularLibrary);
+        }
+        else
         {
             DrawCustomBagListColumn(monsterColumn, "Monster Bags", BagKind.Monster);
             DrawCustomBagListColumn(regularColumn, "Number Bags", BagKind.Regular);
@@ -406,9 +405,16 @@ public class MainMenuUI : MonoBehaviour
         float top = right.y + 52f;
         if (custom != null)
         {
-            _renameCustomBag = GUI.TextField(new Rect(right.x + 16f, top, right.width - 150f, 30f), _renameCustomBag);
-            if (GUI.Button(new Rect(right.xMax - 120f, top, 104f, 30f), "Rename", _sideButtonStyle))
+            _renameCustomBag = GUI.TextField(new Rect(right.x + 16f, top, right.width - 270f, 30f), _renameCustomBag);
+            if (GUI.Button(new Rect(right.xMax - 246f, top, 92f, 30f), "Rename", _sideButtonStyle))
                 CustomBagLibraryStore.Rename(custom.id, _renameCustomBag);
+            if (GUI.Button(new Rect(right.xMax - 144f, top, 128f, 30f), "Delete Bag", _sideButtonStyle))
+            {
+                CustomBagLibraryStore.Delete(custom.id);
+                _selectedCustomBagId = "";
+                _renameCustomBag = "";
+                return;
+            }
             top += 38f;
         }
         else
@@ -485,13 +491,6 @@ public class MainMenuUI : MonoBehaviour
         DrawBagAddCatalog(new Rect(4f, 0f, catalogRect.width - 26f, 520f), kind, custom, manager);
         GUI.EndScrollView();
 
-        if (custom != null && GUI.Button(new Rect(right.x + 16f, right.yMax - 38f, 150f, 28f),
-            "Delete Custom Bag", _sideButtonStyle))
-        {
-            CustomBagLibraryStore.Delete(custom.id);
-            _selectedCustomBagId = "";
-            _renameCustomBag = "";
-        }
     }
 
     private int GetSelectedEntryCount(CustomBagLibraryStore.CustomBagData custom, BagDefinition official)
