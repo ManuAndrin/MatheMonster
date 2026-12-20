@@ -1643,6 +1643,11 @@ public class MainMenuUI : MonoBehaviour
                 ? new Color(0xE5 / 255f, 0xBE / 255f, 0x3E / 255f, 1f)
                 : new Color(0x0B / 255f, 0x54 / 255f, 0x72 / 255f, 1f);
 
+        Color previousColor = GUI.color;
+        GUI.color = tileColor;
+        GUI.DrawTexture(rect, Texture2D.whiteTexture);
+        GUI.color = previousColor;
+
         string displayContent = (content ?? string.Empty).Trim();
         var multiDefinition = isMonster
             ? MultiBallMonsterFactory.FindDefinition(displayContent)
@@ -1739,13 +1744,7 @@ public class MainMenuUI : MonoBehaviour
                 rect.center.y - drawHeight * 0.5f,
                 drawWidth,
                 drawHeight);
-            // Tint the actual shape sprite, not a square panel behind it.
-            // This mirrors the board/rack: the sprite silhouette defines the
-            // ball shape, while the bag slot defines its blue/orange/white fill.
-            Color previousSpriteColor = GUI.color;
-            GUI.color = tileColor;
             GUI.DrawTextureWithTexCoords(spriteRect, texture, uvRect, true);
-            GUI.color = previousSpriteColor;
         }
 
         string fullLabel = isMultiBall && multiDefinition != null
