@@ -38,6 +38,9 @@ public class MiniBoardWindow : MonoBehaviour
     private float _focusT;                 // 0 = resting, 1 = focused
     private float _lastAppliedFocusT = -1f;
     private bool  _focusEnabled;           // true only after Initialize
+    private bool _asBottomStrip;
+    private bool _lastMiniBoardEnabled = true;
+    private bool _lastCalculatorEnabled = true;
 
         public void Initialize(
         Transform canvasTransform,
@@ -47,6 +50,9 @@ public class MiniBoardWindow : MonoBehaviour
         float cellSize = 1f,
         float startingZoomCells = 10f)
     {
+        _asBottomStrip = asBottomStrip;
+        bool calculatorEnabledAtStart = PlayerPrefs.GetInt("MatheMonster.Settings.Calculator", 1) != 0;
+
         // 1. RenderTexture — dimensions depend on layout.
         //    - Square panel: 512×512 gives cameraAspect = 1, matching a 400×400
         //      panel's ~1:1 aspect. Cells stay round.
@@ -107,7 +113,7 @@ public class MiniBoardWindow : MonoBehaviour
             rect.anchorMin = new Vector2(0f, 0f);
             rect.anchorMax = new Vector2(1f, 0f);
             rect.pivot = new Vector2(0.5f, 0f);
-            rect.anchoredPosition = new Vector2(10f, 220f);
+            rect.anchoredPosition = new Vector2(10f, calculatorEnabledAtStart ? 220f : 10f);
             rect.sizeDelta = new Vector2(-20f, 200f);
         }
         else
@@ -116,7 +122,7 @@ public class MiniBoardWindow : MonoBehaviour
             rect.anchorMin = new Vector2(0f, 0f);
             rect.anchorMax = new Vector2(0f, 0f);
             rect.pivot = new Vector2(0f, 0f);
-            rect.anchoredPosition = new Vector2(20f, 110f);
+            rect.anchoredPosition = new Vector2(20f, calculatorEnabledAtStart ? 110f : 20f);
             rect.sizeDelta = new Vector2(400f, 400f);
         }
 
@@ -143,7 +149,9 @@ public class MiniBoardWindow : MonoBehaviour
         _focusEnabled        = true;
         _focusT              = 0f;
         _lastAppliedFocusT   = -1f;
-        panelGo.SetActive(PlayerPrefs.GetInt("MatheMonster.Settings.MiniBoard", 1) != 0);
+        _lastMiniBoardEnabled = PlayerPrefs.GetInt("MatheMonster.Settings.MiniBoard", 1) != 0;
+        _lastCalculatorEnabled = calculatorEnabledAtStart;
+        panelGo.SetActive(_lastMiniBoardEnabled);
         CreateCalculator(canvasTransform, asBottomStrip);
     }
 
@@ -290,6 +298,33 @@ public class MiniBoardWindow : MonoBehaviour
             _calculatorResultText.text = "…";
     }
 
+    private void SyncGameplaySettings()
+    {
+        bool miniBoardEnabled = PlayerPrefs.GetInt("MatheMonster.Settings.MiniBoard", 1) != 0;
+        bool calculatorEnabled = PlayerPrefs.GetInt("MatheMonster.Settings.Calculator", 1) != 0;
+
+        if (UiRect != null && _lastMiniBoardEnabled != miniBoardEnabled)
+        {
+            UiRect.gameObject.SetActive(miniBoardEnabled);
+            _lastMiniBoardEnabled = miniBoardEnabled;
+            _isHovered = false;
+            _focusT = 0f;
+            _lastAppliedFocusT = -1f;
+        }
+
+        if (UiRect != null && _lastCalculatorEnabled != calculatorEnabled)
+        {
+            // Keep the mini board in the corner when the calculator is hidden,
+            // and lift it only when there is room for the calculator beneath it.
+            _restingAnchoredPos = _asBottomStrip
+                ? new Vector2(10f, calculatorEnabled ? 220f : 10f)
+                : new Vector2(20f, calculatorEnabled ? 110f : 20f);
+            UiRect.anchoredPosition = _restingAnchoredPos;
+            _lastCalculatorEnabled = calculatorEnabled;
+            _lastAppliedFocusT = -1f;
+        }
+    }
+
     private void UpdateCalculator()
     {
         if (_calculatorRect == null) return;
@@ -349,6 +384,7 @@ public class MiniBoardWindow : MonoBehaviour
     
     private void Update()
     {
+        SyncGameplaySettings();
         UpdateCalculator();
         if (!_focusEnabled) return;
         if (UiRect == null || MiniCamera == null) return;
