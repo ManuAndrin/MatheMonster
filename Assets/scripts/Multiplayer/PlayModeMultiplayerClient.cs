@@ -10,6 +10,7 @@ using System.Runtime.InteropServices;
 using MatheMonster.GameCore;
 using MatheMonster.Multiplayer;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
@@ -45,6 +46,9 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private bool _browserSocketOpen;
     private ClientMessage _pendingInitialRequest;
 #endif
+    [Header("Scene flow")]
+    public string MainMenuSceneName = "MainMenu";
+
     private string _serverUrl = "ws://127.0.0.1:5080/ws";
     private string _playerName = "";
     private string _joinMatchId = "";
@@ -194,12 +198,6 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         if (_endTurnButton != null)
             _endTurnButton.interactable = IsConnected && IsMyTurn;
 
-        // Bag editing changes the local BagManager, which is not authoritative
-        // in a WebSocket match. Keep the local bag editor unavailable there.
-        BagPanelUI bagPanel = FindFirstObjectByType<BagPanelUI>();
-        if (bagPanel != null && bagPanel.enabled != !IsSessionActive)
-            bagPanel.enabled = !IsSessionActive;
-
         bool localActionsEnabled = !IsSessionActive;
         if (_lastLocalActionsEnabled != localActionsEnabled)
         {
@@ -314,6 +312,9 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             GUILayout.Label(_lastError, CenteredLabelStyle(14));
             GUI.color = Color.white;
         }
+        GUILayout.Space(8f);
+        if (GUILayout.Button("← MAIN MENU", GUILayout.Height(46f)))
+            ReturnToMainMenu();
         GUILayout.EndArea();
     }
 
@@ -392,6 +393,67 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             GUILayout.FlexibleSpace();
         }
         if (GUILayout.Button("Leave Lobby", GUILayout.Height(46f))) Disconnect();
+    }
+
+    private async void ReturnToMainMenu()
+    {
+        try
+        {
+            // If a connection request is still in progress, closing the socket
+            // below cancels it. Otherwise, notify the server before leaving.
+            if (!_busy && IsConnected && _inLobby)
+            {
+                await SendMessageAsync(new ClientMessage
+                {
+                    type = GameProtocol.LeaveMatch,
+                    matchId = _matchId
+                },
+#if UNITY_WEBGL && !UNITY_EDITOR
+                default
+#else
+                _cancellation != null ? _cancellation.Token : CancellationToken.None
+#endif
+                );
+                ClearResumeToken();
+            }
+            else if (!_busy && _inQueue)
+            {
+                await SendMessageAsync(new ClientMessage { type = GameProtocol.LeaveQueue },
+#if UNITY_WEBGL && !UNITY_EDITOR
+                    default
+#else
+                    _cancellation != null ? _cancellation.Token : CancellationToken.None
+#endif
+                );
+            }
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning("[MatheMonster Multiplayer] Could not cleanly leave before returning to the main menu: " + exception.Message);
+        }
+
+        await DisposeSocketAsync();
+        MarkResumeDisconnected();
+        _matchId = "";
+        _playerId = "";
+        _activePlayerId = "";
+        _inLobby = false;
+        _inQueue = false;
+        _queueStatus = "";
+        _showCustomGames = false;
+        _isHost = false;
+        _isReady = false;
+        _lobbyPlayers = Array.Empty<string>();
+        _playerRacks = Array.Empty<PlayerRackSummary>();
+        _lobbyPlayerIds = Array.Empty<string>();
+        _lobbyHostPlayerId = "";
+        _lobbyReady = Array.Empty<bool>();
+        _lobbyConnected = Array.Empty<bool>();
+        _revision = -1;
+        _privateRevision = -1;
+        _commandPending = false;
+        _connectionRequested = false;
+        SceneManager.LoadScene(MainMenuSceneName);
     }
 
     private void CopyMatchId()
@@ -501,7 +563,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
                 queueKind = capacity == 2 ? GameProtocol.QuickPlayTwo : capacity == 3 ? GameProtocol.QuickPlayThree : GameProtocol.QuickPlayFour,
                 initialSharedBoard = initialMatch.sharedBoard,
                 initialPrivatePlayerState = initialPlayer,
-                initialBag = BagStateAdapter.Capture(BagManager.Instance)
+                initialBag = BagStateAdapter.CaptureOfficial(BagManager.Instance)
             };
 
             _queueStartedAt = Time.realtimeSinceStartup;

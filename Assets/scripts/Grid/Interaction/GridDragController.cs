@@ -134,6 +134,11 @@ public class GridDragController : MonoBehaviour
         if (multiplayerActive && !multiplayer.IsConnected)
             return;
 
+        // Treat the calculator like the rack/mini-board UI: keyboard shortcuts
+        // and fresh board interactions must not pass through to the main board.
+        if (MiniBoardWindow.IsCalculatorBlockingBoardInput && !_isDragging && !IsDraggingRack)
+            return;
+
         // Local undo history is not authoritative during a network match.
         // ---- Ctrl+Z / Ctrl+Y ----
         bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl) ||
@@ -1344,6 +1349,9 @@ public class GridDragController : MonoBehaviour
         cell = default;
         layerIndex = 0;
 
+        // Central spawn gate: no empty-cell spawner may target the board while
+        // the calculator owns the pointer, regardless of which listener calls it.
+        if (MiniBoardWindow.IsCalculatorBlockingBoardInput) return false;
         if (!FindBoardAtScreenPos(Input.mousePosition, out var ctx)) return false;
         // Do not spawn into the cell beneath a visually displaced sprite.
         if (FindBallUnderCursor(out _) != null) return false;

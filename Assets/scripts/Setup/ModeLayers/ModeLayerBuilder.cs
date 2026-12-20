@@ -191,14 +191,15 @@ public static class ModeLayerBuilder
         var bagPanel = layerRoot.GetComponent<BagPanelUI>();
         var ghost = layerRoot.GetComponentInChildren<GhostUIRenderer>(true);
 
-        if (pauseMenu == null || bagPanel == null || ghost == null)
+        if (pauseMenu == null || ghost == null)
         {
-            Debug.LogError("CommonUI prefab must contain PauseMenuDialog, BagPanelUI and GhostUIRenderer.", layerRoot);
+            Debug.LogError("CommonUI prefab must contain PauseMenuDialog and GhostUIRenderer.", layerRoot);
             return;
         }
 
         pauseMenu.enabled = mode == null || mode.WantsPauseMenu;
-        bagPanel.enabled = mode == null || mode.WantsBagPanel;
+        // Bag editing now lives in Collection > Bags in the main menu.
+        if (bagPanel != null) bagPanel.enabled = false;
         ghost.transform.SetAsLastSibling();
     }
 

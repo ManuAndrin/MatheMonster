@@ -19,6 +19,32 @@ public static class BagStateAdapter
         };
     }
 
+    /// <summary>
+    /// Captures the official asset definitions rather than the player's local
+    /// active selection. Quick Play uses this so local custom bags never enter
+    /// public matchmaking.
+    /// </summary>
+    public static GameBagState CaptureOfficial(BagManager manager)
+    {
+        if (manager == null) throw new ArgumentNullException(nameof(manager));
+        return new GameBagState
+        {
+            regularEntries = CaptureDefinition(manager.Library, manager.GetActiveIndex(BagKind.Regular)),
+            monsterEntries = CaptureDefinition(manager.MonsterLibrary, manager.GetActiveIndex(BagKind.Monster))
+        };
+    }
+
+    private static MatheMonster.GameCore.BagEntryState[] CaptureDefinition(BagLibrary library, int index)
+    {
+        BagDefinition definition = library != null ? library.Get(index) : null;
+        if (definition == null || definition.entries == null)
+            return Array.Empty<MatheMonster.GameCore.BagEntryState>();
+        var entries = new List<(string content, int count)>();
+        foreach (BagDefinition.Entry entry in definition.entries)
+            if (entry != null) entries.Add((entry.content, entry.count));
+        return CaptureEntries(entries);
+    }
+
     private static MatheMonster.GameCore.BagEntryState[] CaptureEntries(
         List<(string content, int count)> entries)
     {
