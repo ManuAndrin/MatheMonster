@@ -1,5 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
+using System.Collections.Generic;
+using System.Globalization;
 
 /// <summary>
 /// Creates a secondary grid board rendered into a RenderTexture,
@@ -11,6 +13,13 @@ public class MiniBoardWindow : MonoBehaviour
     public Camera MiniCamera { get; private set; }
     public RectTransform UiRect { get; private set; }
     private RenderTexture _renderTexture;
+
+    private RectTransform _calculatorRect;
+    private InputField _calculatorInput;
+    private Text _calculatorHistoryText;
+    private Text _calculatorResultText;
+    private string _lastCalculatorExpression = string.Empty;
+    private bool _calculatorWasHovered;
 
     [Header("Focus Behavior")]
     [Tooltip("Focused panel size as a fraction of the screen's shorter side.")]
@@ -98,7 +107,7 @@ public class MiniBoardWindow : MonoBehaviour
             rect.anchorMin = new Vector2(0f, 0f);
             rect.anchorMax = new Vector2(1f, 0f);
             rect.pivot = new Vector2(0.5f, 0f);
-            rect.anchoredPosition = new Vector2(10f, 10f);
+            rect.anchoredPosition = new Vector2(10f, 220f);
             rect.sizeDelta = new Vector2(-20f, 200f);
         }
         else
@@ -107,7 +116,7 @@ public class MiniBoardWindow : MonoBehaviour
             rect.anchorMin = new Vector2(0f, 0f);
             rect.anchorMax = new Vector2(0f, 0f);
             rect.pivot = new Vector2(0f, 0f);
-            rect.anchoredPosition = new Vector2(20f, 20f);
+            rect.anchoredPosition = new Vector2(20f, 110f);
             rect.sizeDelta = new Vector2(400f, 400f);
         }
 
@@ -135,10 +144,200 @@ public class MiniBoardWindow : MonoBehaviour
         _focusT              = 0f;
         _lastAppliedFocusT   = -1f;
         panelGo.SetActive(PlayerPrefs.GetInt("MatheMonster.Settings.MiniBoard", 1) != 0);
+        CreateCalculator(canvasTransform, asBottomStrip);
     }
 
-        private void Update()
+    private void CreateCalculator(Transform canvasTransform, bool asBottomStrip)
     {
+        var root = new GameObject("MiniBoardCalculator");
+        root.transform.SetParent(canvasTransform, false);
+        _calculatorRect = root.AddComponent<RectTransform>();
+        _calculatorRect.anchorMin = Vector2.zero;
+        _calculatorRect.anchorMax = Vector2.zero;
+        _calculatorRect.pivot = Vector2.zero;
+        _calculatorRect.anchoredPosition = asBottomStrip
+            ? new Vector2(10f, 10f)
+            : new Vector2(20f, 20f);
+        _calculatorRect.sizeDelta = new Vector2(400f, 74f);
+
+        var background = root.AddComponent<Image>();
+        background.color = new Color(0.075f, 0.09f, 0.11f, 0.97f);
+
+        _calculatorHistoryText = CreateCalculatorText(
+            root.transform, "LastExpression", new Vector2(8f, -3f),
+            new Vector2(-16f, 20f), 12, TextAnchor.MiddleLeft);
+        _calculatorHistoryText.text = "Last: —";
+        _calculatorHistoryText.color = new Color(0.68f, 0.74f, 0.78f);
+
+        var inputGo = new GameObject("ExpressionInput");
+        inputGo.transform.SetParent(root.transform, false);
+        var inputRect = inputGo.AddComponent<RectTransform>();
+        inputRect.anchorMin = Vector2.zero;
+        inputRect.anchorMax = Vector2.zero;
+        inputRect.pivot = Vector2.zero;
+        inputRect.anchoredPosition = new Vector2(8f, 8f);
+        inputRect.sizeDelta = new Vector2(278f, 38f);
+        var inputBackground = inputGo.AddComponent<Image>();
+        inputBackground.color = new Color(0.15f, 0.18f, 0.21f, 1f);
+        _calculatorInput = inputGo.AddComponent<InputField>();
+        _calculatorInput.lineType = InputField.LineType.SingleLine;
+        _calculatorInput.characterLimit = 256;
+        _calculatorInput.targetGraphic = inputBackground;
+
+        var textGo = new GameObject("Text");
+        textGo.transform.SetParent(inputGo.transform, false);
+        var textRect = textGo.AddComponent<RectTransform>();
+        textRect.anchorMin = Vector2.zero;
+        textRect.anchorMax = Vector2.one;
+        textRect.offsetMin = new Vector2(8f, 2f);
+        textRect.offsetMax = new Vector2(-8f, -2f);
+        var inputText = textGo.AddComponent<Text>();
+        inputText.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        inputText.fontSize = 19;
+        inputText.color = Color.white;
+        inputText.alignment = TextAnchor.MiddleLeft;
+        _calculatorInput.textComponent = inputText;
+
+        var placeholderGo = new GameObject("Placeholder");
+        placeholderGo.transform.SetParent(inputGo.transform, false);
+        var placeholderRect = placeholderGo.AddComponent<RectTransform>();
+        placeholderRect.anchorMin = Vector2.zero;
+        placeholderRect.anchorMax = Vector2.one;
+        placeholderRect.offsetMin = new Vector2(8f, 2f);
+        placeholderRect.offsetMax = new Vector2(-8f, -2f);
+        var placeholder = placeholderGo.AddComponent<Text>();
+        placeholder.font = inputText.font;
+        placeholder.fontSize = 16;
+        placeholder.fontStyle = FontStyle.Italic;
+        placeholder.color = new Color(0.55f, 0.6f, 0.64f);
+        placeholder.alignment = TextAnchor.MiddleLeft;
+        placeholder.text = "Type an expression...";
+        _calculatorInput.placeholder = placeholder;
+        _calculatorInput.onValueChanged.AddListener(_ => RefreshCalculatorResult());
+
+        var separatorGo = new GameObject("ResultSeparator");
+        separatorGo.transform.SetParent(root.transform, false);
+        var separatorRect = separatorGo.AddComponent<RectTransform>();
+        separatorRect.anchorMin = Vector2.zero;
+        separatorRect.anchorMax = Vector2.zero;
+        separatorRect.pivot = Vector2.zero;
+        separatorRect.anchoredPosition = new Vector2(292f, 8f);
+        separatorRect.sizeDelta = new Vector2(1f, 38f);
+        var separator = separatorGo.AddComponent<Image>();
+        separator.color = new Color(0.38f, 0.44f, 0.49f, 1f);
+
+        _calculatorResultText = CreateCalculatorText(
+            root.transform, "Result", new Vector2(302f, 8f),
+            new Vector2(-310f, 38f), 19, TextAnchor.MiddleLeft);
+        _calculatorResultText.color = new Color(0.45f, 0.9f, 0.72f);
+        _calculatorResultText.text = "—";
+        root.SetActive(PlayerPrefs.GetInt("MatheMonster.Settings.Calculator", 1) != 0);
+    }
+
+    private Text CreateCalculatorText(
+        Transform parent, string objectName, Vector2 anchoredPosition,
+        Vector2 sizeDelta, int fontSize, TextAnchor alignment)
+    {
+        var go = new GameObject(objectName);
+        go.transform.SetParent(parent, false);
+        var rect = go.AddComponent<RectTransform>();
+        rect.anchorMin = new Vector2(0f, 1f);
+        rect.anchorMax = new Vector2(1f, 1f);
+        rect.pivot = new Vector2(0.5f, 1f);
+        rect.anchoredPosition = anchoredPosition;
+        rect.sizeDelta = sizeDelta;
+        var label = go.AddComponent<Text>();
+        label.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        label.fontSize = fontSize;
+        label.alignment = alignment;
+        label.color = Color.white;
+        label.horizontalOverflow = HorizontalWrapMode.Overflow;
+        label.verticalOverflow = VerticalWrapMode.Truncate;
+        return label;
+    }
+
+    private void RefreshCalculatorResult()
+    {
+        if (_calculatorInput == null || _calculatorResultText == null) return;
+        string expression = _calculatorInput.text;
+        if (string.IsNullOrWhiteSpace(expression))
+        {
+            _calculatorResultText.text = "—";
+            return;
+        }
+
+        var variables = new Dictionary<char, double>();
+        if (BoardManager != null)
+        {
+            foreach (BallNumber ball in BoardManager.AllBalls())
+            {
+                if (ball == null || !ball.HasResolvedVariable) continue;
+                if (!ball.IsPureVariableBall(out char letter)) continue;
+                variables[letter] = ball.ResolvedVariableValue;
+            }
+        }
+
+        if (MathEquationSolver.TryEvaluateNumericExpression(expression, variables, out double value)
+            && double.IsFinite(value))
+            _calculatorResultText.text = value.ToString("G", CultureInfo.InvariantCulture);
+        else
+            _calculatorResultText.text = "…";
+    }
+
+    private void UpdateCalculator()
+    {
+        if (_calculatorRect == null) return;
+        bool enabledNow = PlayerPrefs.GetInt("MatheMonster.Settings.Calculator", 1) != 0;
+        if (_calculatorRect.gameObject.activeSelf != enabledNow)
+            _calculatorRect.gameObject.SetActive(enabledNow);
+        if (!enabledNow || _calculatorInput == null) return;
+
+        bool hovered = RectTransformUtility.RectangleContainsScreenPoint(
+            _calculatorRect, Input.mousePosition, null);
+        if (hovered && !_calculatorWasHovered)
+        {
+            _calculatorInput.Select();
+            _calculatorInput.ActivateInputField();
+        }
+        else if (!hovered && _calculatorWasHovered)
+        {
+            _calculatorInput.DeactivateInputField();
+        }
+        _calculatorWasHovered = hovered;
+
+        if (hovered && _calculatorInput.isFocused)
+        {
+            if (Input.GetKeyDown(KeyCode.Delete))
+            {
+                _calculatorInput.text = string.Empty;
+                _calculatorInput.caretPosition = 0;
+            }
+            else if (Input.GetKeyDown(KeyCode.UpArrow) &&
+                     !string.IsNullOrEmpty(_lastCalculatorExpression))
+            {
+                _calculatorInput.text = _lastCalculatorExpression;
+                _calculatorInput.caretPosition = _calculatorInput.text.Length;
+            }
+            else if (Input.GetKeyDown(KeyCode.Return) ||
+                     Input.GetKeyDown(KeyCode.KeypadEnter))
+            {
+                string current = _calculatorInput.text.Trim();
+                if (!string.IsNullOrEmpty(current))
+                {
+                    _lastCalculatorExpression = current;
+                    _calculatorHistoryText.text = "Last: " + current;
+                }
+            }
+        }
+
+        // Variables may resolve or become unresolved while the expression is unchanged.
+        RefreshCalculatorResult();
+    }
+
+    
+    private void Update()
+    {
+        UpdateCalculator();
         if (!_focusEnabled) return;
         if (UiRect == null || MiniCamera == null) return;
         if (PauseMenuDialog.IsOpen) return;
