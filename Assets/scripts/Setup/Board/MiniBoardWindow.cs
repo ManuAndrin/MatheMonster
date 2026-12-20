@@ -18,7 +18,11 @@ public class MiniBoardWindow : MonoBehaviour
     private InputField _calculatorInput;
     private Text _calculatorResultText;
     private bool _calculatorWasHovered;
-    public static bool IsCalculatorBlockingBoardInput { get; private set; }
+    private static MiniBoardWindow _activeInstance;
+
+    // Resolve hover synchronously: ball hover callbacks may run before Update.
+    public static bool IsCalculatorBlockingBoardInput =>
+        _activeInstance != null && _activeInstance.IsPointerOverCalculator();
 
     [Header("Focus Behavior")]
     [Tooltip("Focused panel size as a fraction of the screen's shorter side.")]
@@ -49,6 +53,7 @@ public class MiniBoardWindow : MonoBehaviour
         float cellSize = 1f,
         float startingZoomCells = 10f)
     {
+        _activeInstance = this;
         _asBottomStrip = asBottomStrip;
         bool calculatorEnabledAtStart = PlayerPrefs.GetInt("MatheMonster.Settings.Calculator", 1) != 0;
 
@@ -318,6 +323,17 @@ public class MiniBoardWindow : MonoBehaviour
         }
     }
 
+    private bool IsPointerOverCalculator()
+    {
+        if (_calculatorRect == null || !_calculatorRect.gameObject.activeInHierarchy ||
+            PauseMenuDialog.IsOpen ||
+            PlayerPrefs.GetInt("MatheMonster.Settings.Calculator", 1) == 0)
+            return false;
+
+        return RectTransformUtility.RectangleContainsScreenPoint(
+            _calculatorRect, Input.mousePosition, null);
+    }
+
     private void UpdateCalculator()
     {
         if (_calculatorRect == null) return;
@@ -326,7 +342,7 @@ public class MiniBoardWindow : MonoBehaviour
             _calculatorRect.gameObject.SetActive(enabledNow);
         if (!enabledNow || _calculatorInput == null)
         {
-            IsCalculatorBlockingBoardInput = false;
+
             _calculatorWasHovered = false;
             return;
         }
@@ -334,13 +350,12 @@ public class MiniBoardWindow : MonoBehaviour
         {
             if (_calculatorInput.isFocused) _calculatorInput.DeactivateInputField();
             _calculatorWasHovered = false;
-            IsCalculatorBlockingBoardInput = false;
+
             return;
         }
 
-        bool hovered = RectTransformUtility.RectangleContainsScreenPoint(
-            _calculatorRect, Input.mousePosition, null);
-        IsCalculatorBlockingBoardInput = hovered;
+        bool hovered = IsPointerOverCalculator();
+
         if (hovered && !_calculatorWasHovered)
         {
             _calculatorInput.Select();
@@ -441,7 +456,8 @@ public class MiniBoardWindow : MonoBehaviour
 
     private void OnDestroy()
     {
-        IsCalculatorBlockingBoardInput = false;
+        if (_activeInstance == this) _activeInstance = null;
+
         if (MiniCamera != null) MiniCamera.targetTexture = null;
         if (_renderTexture == null) return;
 
