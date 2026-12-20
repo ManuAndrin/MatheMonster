@@ -134,6 +134,11 @@ public class GridDragController : MonoBehaviour
         if (multiplayerActive && !multiplayer.IsConnected)
             return;
 
+        // Treat the calculator like the rack/mini-board UI: keyboard shortcuts
+        // and fresh board interactions must not pass through to the main board.
+        if (MiniBoardWindow.IsCalculatorBlockingBoardInput && !_isDragging && !IsDraggingRack)
+            return;
+
         // Local undo history is not authoritative during a network match.
         // ---- Ctrl+Z / Ctrl+Y ----
         bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl) ||
