@@ -33,7 +33,6 @@ public class MainMenuUI : MonoBehaviour
     private string _selectedCustomBagId = "";
     private string _renameCustomBag = "";
     private Vector2 _bagEditorScroll;
-    private int _bagLibraryCategory; // 0 = Official, 1 = Custom
     private int _selectedOfficialBagIndex = -1;
     private BagKind _selectedOfficialBagKind = BagKind.Regular;
     private string _bagLibrarySearch = "";
