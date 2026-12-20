@@ -365,18 +365,6 @@ public class MainMenuUI : MonoBehaviour
 
         OpenBagReference(kind, reference);
         DrawSelectedBagDetails(rect, BagManager.Instance);
-        if (GUI.Button(new Rect(rect.xMax - 116f, rect.y + 8f, 100f, 30f), "Replace", _sideButtonStyle))
-        {
-            _bagPickerKind = kind;
-            _bagPickerOpen = true;
-        }
-        if (GUI.Button(new Rect(rect.xMax - 116f, rect.y + 44f, 100f, 30f), "Remove", _sideButtonStyle))
-        {
-            BagSetLibraryStore.SetBag(set.id, kind, "");
-            ApplyBagSet(set);
-            _selectedCustomBagId = "";
-            _selectedOfficialBagIndex = -1;
-        }
     }
 
     private void DrawBagSetButton(Rect rect, BagSetLibraryStore.SetData set)
@@ -743,8 +731,23 @@ public class MainMenuUI : MonoBehaviour
             top += 32f;
         }
 
-        GUI.Label(new Rect(right.x + 16f, top, right.width - 32f, 28f),
-            "This bag belongs to the selected set.", _hintStyle);
+        BagSetLibraryStore.SetData ownerSet = BagSetLibraryStore.Find(_selectedBagSetId);
+        if (ownerSet != null)
+        {
+            if (GUI.Button(new Rect(right.x + 16f, top, 112f, 30f), "Replace Bag", _sideButtonStyle))
+            {
+                _bagPickerKind = kind;
+                _bagPickerOpen = true;
+            }
+            if (GUI.Button(new Rect(right.x + 136f, top, 112f, 30f), "Remove Bag", _sideButtonStyle))
+            {
+                BagSetLibraryStore.SetBag(ownerSet.id, kind, "");
+                ApplyBagSet(ownerSet);
+                _selectedCustomBagId = "";
+                _selectedOfficialBagIndex = -1;
+                return;
+            }
+        }
         top += 40f;
 
         float addAreaHeight = Mathf.Min(250f, right.height * 0.34f);
