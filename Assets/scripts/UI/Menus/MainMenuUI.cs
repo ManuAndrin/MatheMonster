@@ -248,8 +248,8 @@ public class MainMenuUI : MonoBehaviour
         BagManager manager = BagManager.Instance;
         if (manager != null)
         {
-            DrawOfficialBagNames("Regular", manager.Library);
-            DrawOfficialBagNames("Monster", manager.MonsterLibrary);
+            DrawOfficialBagNames("Regular", manager.Library, BagKind.Regular);
+            DrawOfficialBagNames("Monster", manager.MonsterLibrary, BagKind.Monster);
         }
         else GUILayout.Label("Official bag library is not available in this scene.", _hintStyle);
 
@@ -353,16 +353,26 @@ public class MainMenuUI : MonoBehaviour
         GUI.EndScrollView();
     }
 
-    private void DrawOfficialBagNames(string label, BagLibrary library)
+    private void DrawOfficialBagNames(string label, BagLibrary library, BagKind kind)
     {
-        GUILayout.Label(label, _hintStyle);
+        GUILayout.Label(label + " — Official (editable: no)", _hintStyle);
         if (library == null || library.Count == 0)
         {
             GUILayout.Label("  (none assigned)", _hintStyle);
             return;
         }
+
+        BagManager manager = BagManager.Instance;
         for (int i = 0; i < library.Count; i++)
-            GUILayout.Label("  " + library.GetName(i) + "  🔒", _hintStyle);
+        {
+            bool active = manager != null &&
+                string.IsNullOrEmpty(manager.GetActiveCustomBagId(kind)) &&
+                manager.GetActiveIndex(kind) == i;
+            string buttonLabel = (active ? "✓  " : "") + library.GetName(i);
+            if (GUILayout.Button(buttonLabel, _sideButtonStyle, GUILayout.Height(32f)) &&
+                manager != null)
+                manager.RequestSelectBag(kind, i);
+        }
     }
 
     private void DrawTiles()
