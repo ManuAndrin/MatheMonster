@@ -41,6 +41,7 @@ public class MainMenuUI : MonoBehaviour
     private string _selectedBagSetId = "default-level-one";
     private BagKind _bagPickerKind = BagKind.Regular;
     private bool _bagPickerOpen;
+    private bool _bagSetSelectionInitialized;
 
     private GUIStyle _titleStyle, _topButtonStyle, _panelButtonStyle, _backStyle;
     private GUIStyle _panelBoxStyle, _hintStyle, _sectionStyle, _sideButtonStyle;
@@ -121,14 +122,38 @@ public class MainMenuUI : MonoBehaviour
 
     private void DrawSinglePlayer()
     {
-        Rect panel = CenteredPanel(760f, 520f);
+        EnsureSelectedBagSet();
+        Rect panel = CenteredPanel(760f, 600f);
         GUI.Box(panel, GUIContent.none, _panelBoxStyle);
-        GUI.Label(new Rect(panel.x, panel.y + 20f, panel.width, 50f), "Singleplayer", _titleStyle);
-        float y = panel.y + 110f;
+        GUI.Label(new Rect(panel.x, panel.y + 12f, panel.width, 50f), "Singleplayer", _titleStyle);
+        GUI.Label(new Rect(panel.x + 28f, panel.y + 70f, panel.width - 56f, 30f),
+            "Choose a Bag Set", _sectionStyle);
+
+        var sets = BagSetLibraryStore.Sets;
+        float setY = panel.y + 106f;
+        float buttonGap = 8f;
+        float buttonWidth = (panel.width - 72f - buttonGap) * 0.5f;
+        for (int i = 0; i < sets.Count; i++)
+        {
+            var set = sets[i];
+            if (set == null) continue;
+            int row = i / 2;
+            int col = i % 2;
+            Rect buttonRect = new Rect(panel.x + 28f + col * (buttonWidth + buttonGap),
+                setY + row * 38f, buttonWidth, 32f);
+            bool selected = set.id == _selectedBagSetId;
+            GUI.backgroundColor = selected ? new Color(0.4f, 0.9f, 0.8f) : Color.white;
+            if (GUI.Button(buttonRect, set.displayName, _sideButtonStyle))
+                SelectBagSet(set);
+            GUI.backgroundColor = Color.white;
+        }
+
+        float actionsY = setY + Mathf.Max(2, (sets.Count + 1) / 2) * 42f + 8f;
+        float y = actionsY;
         DrawPanelButton(panel, ref y, "Play", () => StartGame());
         DrawPanelButton(panel, ref y, "Play (Dev)", () => StartGame(dev: true));
         DrawPanelButton(panel, ref y, "Build Mode", () => StartGame(build: true));
-        GUI.Label(new Rect(panel.x + 24f, panel.yMax - 60f, panel.width - 48f, 40f),
+        GUI.Label(new Rect(panel.x + 24f, panel.yMax - 54f, panel.width - 48f, 30f),
             "Dev spawns SUM tests. Build mode starts empty for sandboxing.", _hintStyle);
         DrawBackButton(panel, () => _playPage = PlayPage.Overview);
     }
@@ -240,6 +265,7 @@ public class MainMenuUI : MonoBehaviour
 
     private void DrawBagEditor()
     {
+        EnsureSelectedBagSet();
         Rect area = ContentArea();
         GUI.Box(area, GUIContent.none, _panelBoxStyle);
 
@@ -315,6 +341,16 @@ public class MainMenuUI : MonoBehaviour
             DrawBagPicker(right, selectedSet, _bagPickerKind);
         else
             DrawSelectedBagDetails(right, BagManager.Instance);
+    }
+
+    private void EnsureSelectedBagSet()
+    {
+        if (_bagSetSelectionInitialized) return;
+        _bagSetSelectionInitialized = true;
+        string savedId = PlayerPrefs.GetString("SelectedBagSetId", "default-level-one");
+        var saved = BagSetLibraryStore.Find(savedId);
+        if (saved == null) saved = BagSetLibraryStore.Find("default-level-one");
+        if (saved != null) SelectBagSet(saved);
     }
 
     private void DrawBagSetButton(Rect rect, BagSetLibraryStore.SetData set)
@@ -406,20 +442,21 @@ public class MainMenuUI : MonoBehaviour
             return;
         }
 
-        GUI.Label(new Rect(rect.x + 12f, rect.y + 58f, rect.width - 24f, 54f), bagName, _sectionStyle);
-        if (GUI.Button(new Rect(rect.x + 12f, rect.y + 120f, rect.width - 24f, 38f), "Edit Bag", _sideButtonStyle))
+        GUI.Label(new Rect(rect.x + 12f, rect.y + 54f, rect.width - 24f, 42f), bagName, _sectionStyle);
+        DrawBagSlotPreview(new Rect(rect.x + 12f, rect.y + 98f, rect.width - 24f, 72f), kind, reference);
+        if (GUI.Button(new Rect(rect.x + 12f, rect.y + 176f, rect.width - 24f, 34f), "Edit Bag", _sideButtonStyle))
         {
             OpenBagReference(kind, reference);
             _bagPickerOpen = false;
         }
-        if (GUI.Button(new Rect(rect.x + 12f, rect.y + 164f, rect.width - 24f, 38f), "Replace Bag", _sideButtonStyle))
+        if (GUI.Button(new Rect(rect.x + 12f, rect.y + 214f, rect.width - 24f, 34f), "Replace Bag", _sideButtonStyle))
         {
             _bagPickerKind = kind;
             _bagPickerOpen = true;
             _selectedCustomBagId = "";
             _selectedOfficialBagIndex = -1;
         }
-        if (GUI.Button(new Rect(rect.x + 12f, rect.y + 208f, rect.width - 24f, 38f), "Remove Bag", _sideButtonStyle))
+        if (GUI.Button(new Rect(rect.x + 12f, rect.y + 252f, rect.width - 24f, 34f), "Remove Bag", _sideButtonStyle))
         {
             BagSetLibraryStore.SetBag(set.id, kind, "");
             ApplyBagSet(set);
@@ -439,6 +476,55 @@ public class MainMenuUI : MonoBehaviour
             var custom = CustomBagLibraryStore.Find(_selectedCustomBagId);
             _renameCustomBag = custom != null ? custom.displayName : "";
         }
+    }
+
+    private void DrawBagSlotPreview(Rect rect, BagKind kind, string reference)
+    {
+        BagDefinition definition = null;
+        CustomBagLibraryStore.CustomBagData custom = null;
+        BagManager manager = BagManager.Instance;
+        if (reference.StartsWith("official:"))
+        {
+            int index;
+            BagLibrary library = manager == null ? null :
+                (kind == BagKind.Monster ? manager.MonsterLibrary : manager.Library);
+            if (int.TryParse(reference.Substring("official:".Length), out index) &&
+                library != null && index >= 0 && index < library.Count)
+                definition = library.Get(index);
+        }
+        else if (reference.StartsWith("custom:"))
+            custom = CustomBagLibraryStore.Find(reference.Substring("custom:".Length));
+
+        int count = custom != null && custom.entries != null ? custom.entries.Count :
+            definition != null && definition.entries != null ? definition.entries.Count : 0;
+        if (count == 0)
+        {
+            GUI.Label(rect, "No tiles in this bag.", _hintStyle);
+            return;
+        }
+
+        int shown = Mathf.Min(3, count);
+        float rowWidth = rect.width / shown;
+        for (int i = 0; i < shown; i++)
+        {
+            string content;
+            int amount;
+            if (custom != null)
+            {
+                content = custom.entries[i].content;
+                amount = custom.entries[i].count;
+            }
+            else
+            {
+                content = definition.entries[i].content;
+                amount = definition.entries[i].count;
+            }
+            DrawBallIcon(new Rect(rect.x + i * rowWidth, rect.y + 4f, 34f, 34f), content, kind);
+            GUI.Label(new Rect(rect.x + i * rowWidth + 38f, rect.y + 6f,
+                Mathf.Max(24f, rowWidth - 40f), 30f), amount.ToString(), _hintStyle);
+        }
+        if (count > shown)
+            GUI.Label(new Rect(rect.x, rect.y + 42f, rect.width, 24f), "+" + (count - shown) + " more tile types", _hintStyle);
     }
 
     private void DrawBagPicker(Rect rect, BagSetLibraryStore.SetData set, BagKind kind)
@@ -631,17 +717,8 @@ public class MainMenuUI : MonoBehaviour
             top += 32f;
         }
 
-        if (manager != null)
-        {
-            bool active = manager.GetActiveCustomBagId(kind) == (custom != null ? custom.id : "") &&
-                (custom != null || manager.GetActiveIndex(kind) == _selectedOfficialBagIndex);
-            if (GUI.Button(new Rect(right.x + 16f, top, 210f, 30f),
-                active ? "Selected for Gameplay ✓" : "Use for Gameplay", _sideButtonStyle))
-            {
-                if (custom != null) manager.RequestSelectCustomBag(kind, custom.id);
-                else if (_selectedOfficialBagIndex >= 0) manager.RequestSelectBag(kind, _selectedOfficialBagIndex);
-            }
-        }
+        GUI.Label(new Rect(right.x + 16f, top, right.width - 32f, 28f),
+            "This bag belongs to the selected set.", _hintStyle);
         top += 40f;
 
         float addAreaHeight = Mathf.Min(250f, right.height * 0.34f);
