@@ -324,7 +324,12 @@ public class MiniBoardWindow : MonoBehaviour
         bool enabledNow = PlayerPrefs.GetInt("MatheMonster.Settings.Calculator", 1) != 0;
         if (_calculatorRect.gameObject.activeSelf != enabledNow)
             _calculatorRect.gameObject.SetActive(enabledNow);
-        if (!enabledNow || _calculatorInput == null) return;
+        if (!enabledNow || _calculatorInput == null)
+        {
+            IsCalculatorBlockingBoardInput = false;
+            _calculatorWasHovered = false;
+            return;
+        }
         if (PauseMenuDialog.IsOpen)
         {
             if (_calculatorInput.isFocused) _calculatorInput.DeactivateInputField();
