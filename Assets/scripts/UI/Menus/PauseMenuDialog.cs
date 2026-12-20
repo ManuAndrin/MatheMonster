@@ -11,7 +11,7 @@ public class PauseMenuDialog : MonoBehaviour
 
     [Header("Layout")]
     public float PanelWidth = 480f;
-    public float PanelHeight = 280f;
+    public float PanelHeight = 360f;
     public float ButtonWidth = 300f;
     public float ButtonHeight = 56f;
     public float ButtonGap = 16f;
@@ -73,6 +73,10 @@ public class PauseMenuDialog : MonoBehaviour
         if (GUI.Button(new Rect(cx - ButtonWidth * 0.5f, y, ButtonWidth, ButtonHeight),
             "Resume", _buttonStyle))
             Close();
+        y += ButtonHeight + ButtonGap;
+        if (GUI.Button(new Rect(cx - ButtonWidth * 0.5f, y, ButtonWidth, ButtonHeight),
+            "Quit", _buttonStyle))
+            QuitGame();
 
         GUI.Label(new Rect(panel.x + 20f, panel.yMax - 34f, panel.width - 40f, 24f),
             "Press Esc to resume", _hintStyle);
@@ -84,6 +88,15 @@ public class PauseMenuDialog : MonoBehaviour
         PlayModeMultiplayerClient multiplayer = PlayModeMultiplayerClient.Instance;
         if (multiplayer != null) await multiplayer.DisconnectForMainMenuAsync();
         SceneManager.LoadScene(MainMenuSceneName);
+    }
+
+    private static void QuitGame()
+    {
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
     }
 
     private void EnsureStyles()
