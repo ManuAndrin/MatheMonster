@@ -164,13 +164,17 @@ public class MiniBoardWindow : MonoBehaviour
         var root = new GameObject("MiniBoardCalculator");
         root.transform.SetParent(canvasTransform, false);
         _calculatorRect = root.AddComponent<RectTransform>();
-        _calculatorRect.anchorMin = Vector2.zero;
-        _calculatorRect.anchorMax = Vector2.zero;
+        _calculatorRect.anchorMin = asBottomStrip ? new Vector2(0f, 0f) : Vector2.zero;
+        _calculatorRect.anchorMax = asBottomStrip ? new Vector2(1f, 0f) : Vector2.zero;
         _calculatorRect.pivot = Vector2.zero;
         _calculatorRect.anchoredPosition = asBottomStrip
             ? new Vector2(10f, 10f)
             : new Vector2(20f, 20f);
-        _calculatorRect.sizeDelta = new Vector2(500f, 90f);
+        // Match the mini board width: 400 UI units in the floating layout,
+        // or the same screen-width strip with 10px margins in bottom-strip mode.
+        _calculatorRect.sizeDelta = asBottomStrip
+            ? new Vector2(-20f, 90f)
+            : new Vector2(400f, 90f);
 
         var background = root.AddComponent<Image>();
         background.color = new Color(0.075f, 0.09f, 0.11f, 0.97f);
@@ -179,10 +183,10 @@ public class MiniBoardWindow : MonoBehaviour
         inputGo.transform.SetParent(root.transform, false);
         var inputRect = inputGo.AddComponent<RectTransform>();
         inputRect.anchorMin = Vector2.zero;
-        inputRect.anchorMax = Vector2.zero;
+        inputRect.anchorMax = new Vector2(0.72f, 1f);
         inputRect.pivot = Vector2.zero;
-        inputRect.anchoredPosition = new Vector2(8f, 8f);
-        inputRect.sizeDelta = new Vector2(350f, 54f);
+        inputRect.offsetMin = new Vector2(8f, 8f);
+        inputRect.offsetMax = new Vector2(-8f, -8f);
         var inputBackground = inputGo.AddComponent<Image>();
         inputBackground.color = new Color(0.15f, 0.18f, 0.21f, 1f);
         _calculatorInput = inputGo.AddComponent<InputField>();
@@ -199,7 +203,7 @@ public class MiniBoardWindow : MonoBehaviour
         textRect.offsetMax = new Vector2(-8f, -2f);
         var inputText = textGo.AddComponent<Text>();
         inputText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        inputText.fontSize = 23;
+        inputText.fontSize = 30;
         inputText.color = Color.white;
         inputText.alignment = TextAnchor.MiddleLeft;
         _calculatorInput.textComponent = inputText;
@@ -213,7 +217,7 @@ public class MiniBoardWindow : MonoBehaviour
         placeholderRect.offsetMax = new Vector2(-8f, -2f);
         var placeholder = placeholderGo.AddComponent<Text>();
         placeholder.font = inputText.font;
-        placeholder.fontSize = 18;
+        placeholder.fontSize = 20;
         placeholder.fontStyle = FontStyle.Italic;
         placeholder.color = new Color(0.55f, 0.6f, 0.64f);
         placeholder.alignment = TextAnchor.MiddleLeft;
@@ -224,23 +228,25 @@ public class MiniBoardWindow : MonoBehaviour
         var separatorGo = new GameObject("ResultSeparator");
         separatorGo.transform.SetParent(root.transform, false);
         var separatorRect = separatorGo.AddComponent<RectTransform>();
-        separatorRect.anchorMin = Vector2.zero;
-        separatorRect.anchorMax = Vector2.zero;
-        separatorRect.pivot = Vector2.zero;
-        separatorRect.anchoredPosition = new Vector2(368f, 8f);
-        separatorRect.sizeDelta = new Vector2(1f, 54f);
+        separatorRect.anchorMin = new Vector2(0.74f, 0f);
+        separatorRect.anchorMax = new Vector2(0.74f, 1f);
+        separatorRect.pivot = new Vector2(0f, 0f);
+        separatorRect.anchoredPosition = Vector2.zero;
+        separatorRect.sizeDelta = new Vector2(1f, 0f);
+        separatorRect.offsetMin = new Vector2(0f, 8f);
+        separatorRect.offsetMax = Vector2.zero;
         var separator = separatorGo.AddComponent<Image>();
         separator.color = new Color(0.38f, 0.44f, 0.49f, 1f);
 
         _calculatorResultText = CreateCalculatorText(
-            root.transform, "Result", new Vector2(380f, 8f),
-            new Vector2(-388f, 54f), 22, TextAnchor.MiddleLeft);
+            root.transform, "Result", Vector2.zero,
+            Vector2.zero, 30, TextAnchor.MiddleLeft);
         var resultRect = _calculatorResultText.GetComponent<RectTransform>();
-        resultRect.anchorMin = Vector2.zero;
-        resultRect.anchorMax = Vector2.zero;
-        resultRect.pivot = Vector2.zero;
-        resultRect.anchoredPosition = new Vector2(380f, 8f);
-        resultRect.sizeDelta = new Vector2(110f, 54f);
+        resultRect.anchorMin = new Vector2(0.76f, 0f);
+        resultRect.anchorMax = new Vector2(1f, 1f);
+        resultRect.pivot = new Vector2(0f, 0f);
+        resultRect.offsetMin = new Vector2(8f, 8f);
+        resultRect.offsetMax = new Vector2(-8f, -8f);
         _calculatorResultText.color = new Color(0.45f, 0.9f, 0.72f);
         _calculatorResultText.text = "—";
         root.SetActive(PlayerPrefs.GetInt("MatheMonster.Settings.Calculator", 1) != 0);
