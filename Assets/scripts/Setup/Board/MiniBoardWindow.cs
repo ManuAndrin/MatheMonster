@@ -229,6 +229,12 @@ public class MiniBoardWindow : MonoBehaviour
         _calculatorResultText = CreateCalculatorText(
             root.transform, "Result", new Vector2(302f, 8f),
             new Vector2(-310f, 38f), 19, TextAnchor.MiddleLeft);
+        var resultRect = _calculatorResultText.GetComponent<RectTransform>();
+        resultRect.anchorMin = Vector2.zero;
+        resultRect.anchorMax = Vector2.zero;
+        resultRect.pivot = Vector2.zero;
+        resultRect.anchoredPosition = new Vector2(302f, 8f);
+        resultRect.sizeDelta = new Vector2(90f, 38f);
         _calculatorResultText.color = new Color(0.45f, 0.9f, 0.72f);
         _calculatorResultText.text = "—";
         root.SetActive(PlayerPrefs.GetInt("MatheMonster.Settings.Calculator", 1) != 0);
@@ -291,6 +297,12 @@ public class MiniBoardWindow : MonoBehaviour
         if (_calculatorRect.gameObject.activeSelf != enabledNow)
             _calculatorRect.gameObject.SetActive(enabledNow);
         if (!enabledNow || _calculatorInput == null) return;
+        if (PauseMenuDialog.IsOpen)
+        {
+            if (_calculatorInput.isFocused) _calculatorInput.DeactivateInputField();
+            _calculatorWasHovered = false;
+            return;
+        }
 
         bool hovered = RectTransformUtility.RectangleContainsScreenPoint(
             _calculatorRect, Input.mousePosition, null);
