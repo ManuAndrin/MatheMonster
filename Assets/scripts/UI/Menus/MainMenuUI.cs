@@ -487,8 +487,8 @@ public class MainMenuUI : MonoBehaviour
         addY += 30f;
         Rect catalogRect = new Rect(right.x + 12f, addY, right.width - 24f, right.yMax - addY - 10f);
         _bagAddScroll = GUI.BeginScrollView(catalogRect, _bagAddScroll,
-            new Rect(0f, 0f, catalogRect.width - 18f, 520f));
-        DrawBagAddCatalog(new Rect(4f, 0f, catalogRect.width - 26f, 520f), kind, custom, manager);
+            new Rect(0f, 0f, catalogRect.width - 18f, 4000f));
+        DrawBagAddCatalog(new Rect(4f, 0f, catalogRect.width - 26f, 4000f), kind, custom, manager);
         GUI.EndScrollView();
 
     }
