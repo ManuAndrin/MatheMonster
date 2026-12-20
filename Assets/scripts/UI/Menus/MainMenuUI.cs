@@ -269,11 +269,9 @@ public class MainMenuUI : MonoBehaviour
         Rect area = ContentArea();
         GUI.Box(area, GUIContent.none, _panelBoxStyle);
 
-        float leftWidth = Mathf.Clamp(area.width * 0.22f, 190f, 250f);
-        float middleWidth = Mathf.Clamp(area.width * 0.35f, 300f, 440f);
+        float leftWidth = Mathf.Clamp(area.width * 0.20f, 180f, 240f);
         Rect left = new Rect(area.x + 14f, area.y + 14f, leftWidth, area.height - 28f);
-        Rect middle = new Rect(left.xMax + 12f, left.y, middleWidth, left.height);
-        Rect right = new Rect(middle.xMax + 12f, left.y, area.xMax - middle.xMax - 40f, left.height);
+        Rect editor = new Rect(left.xMax + 16f, left.y, area.xMax - left.xMax - 42f, left.height);
 
         GUI.Label(new Rect(left.x, left.y, left.width, 42f), "Bag Sets", _titleStyle);
         if (GUI.Button(new Rect(left.x, left.yMax - 44f, 130f, 36f), "← Back", _backStyle))
@@ -311,46 +309,74 @@ public class MainMenuUI : MonoBehaviour
         var selectedSet = BagSetLibraryStore.Find(_selectedBagSetId);
         if (selectedSet == null)
         {
-            GUI.Label(new Rect(middle.x + 12f, middle.y + 18f, middle.width - 24f, 50f),
+            GUI.Label(new Rect(editor.x + 12f, editor.y + 18f, editor.width - 24f, 50f),
                 "Select a set on the left.", _hintStyle);
             return;
         }
 
-        GUI.Label(new Rect(middle.x, middle.y, middle.width, 40f), selectedSet.displayName, _sectionStyle);
+        GUI.Label(new Rect(editor.x, editor.y, editor.width, 40f), selectedSet.displayName, _sectionStyle);
         if (!selectedSet.isDefault)
         {
-            if (GUI.Button(new Rect(middle.x + 8f, middle.y + 46f, middle.width - 16f, 30f),
-                "Delete Set", _sideButtonStyle))
+            string renamed = GUI.TextField(new Rect(editor.x + 8f, editor.y + 44f, editor.width - 130f, 30f),
+                selectedSet.displayName);
+            if (GUI.Button(new Rect(editor.xMax - 112f, editor.y + 44f, 104f, 30f), "Rename", _sideButtonStyle))
+                BagSetLibraryStore.Rename(selectedSet.id, renamed);
+            if (GUI.Button(new Rect(editor.xMax - 112f, editor.y + 80f, 104f, 30f), "Delete Set", _sideButtonStyle))
             {
                 BagSetLibraryStore.Delete(selectedSet.id);
-                _selectedBagSetId = "default-level-one";
-                SelectBagSet(BagSetLibraryStore.Find(_selectedBagSetId));
+                SelectBagSet(BagSetLibraryStore.Find("default-level-one"));
                 return;
             }
         }
 
-        float slotsTop = middle.y + (selectedSet.isDefault ? 52f : 84f);
-        float slotGap = 12f;
-        float slotWidth = (middle.width - slotGap) * 0.5f;
-        DrawBagSetSlot(new Rect(middle.x, slotsTop, slotWidth, middle.height - (slotsTop - middle.y)),
-            selectedSet, BagKind.Regular, "Number Bag");
-        DrawBagSetSlot(new Rect(middle.x + slotWidth + slotGap, slotsTop, slotWidth,
-            middle.height - (slotsTop - middle.y)), selectedSet, BagKind.Monster, "Monster Bag");
+        float panelTop = editor.y + (selectedSet.isDefault ? 48f : 120f);
+        float gap = 12f;
+        float panelWidth = (editor.width - gap) * 0.5f;
+        Rect numberPanel = new Rect(editor.x, panelTop, panelWidth, editor.yMax - panelTop);
+        Rect monsterPanel = new Rect(numberPanel.xMax + gap, panelTop, panelWidth, numberPanel.height);
 
-        if (_bagPickerOpen)
-            DrawBagPicker(right, selectedSet, _bagPickerKind);
-        else
-            DrawSelectedBagDetails(right, BagManager.Instance);
+        DrawBagSetSidePanel(numberPanel, selectedSet, BagKind.Regular, "Number Bag");
+        DrawBagSetSidePanel(monsterPanel, selectedSet, BagKind.Monster, "Monster Bag");
     }
 
-    private void EnsureSelectedBagSet()
+    private void DrawBagSetSidePanel(Rect rect, BagSetLibraryStore.SetData set, BagKind kind, string title)
     {
-        if (_bagSetSelectionInitialized) return;
-        _bagSetSelectionInitialized = true;
-        string savedId = PlayerPrefs.GetString("SelectedBagSetId", "default-level-one");
-        var saved = BagSetLibraryStore.Find(savedId);
-        if (saved == null) saved = BagSetLibraryStore.Find("default-level-one");
-        if (saved != null) SelectBagSet(saved);
+        string reference = BagSetLibraryStore.GetBag(set, kind);
+        if (_bagPickerOpen && _bagPickerKind == kind)
+        {
+            DrawBagPicker(rect, set, kind);
+            return;
+        }
+
+        if (string.IsNullOrEmpty(reference))
+        {
+            GUI.Box(rect, GUIContent.none, _panelBoxStyle);
+            GUI.Label(new Rect(rect.x + 14f, rect.y + 12f, rect.width - 28f, 38f), title, _sectionStyle);
+            GUI.Label(new Rect(rect.x + 16f, rect.y + 66f, rect.width - 32f, 54f),
+                "This slot is empty.", _hintStyle);
+            if (GUI.Button(new Rect(rect.x + 16f, rect.y + 128f, rect.width - 32f, 46f),
+                "＋ Add Bag", _panelButtonStyle))
+            {
+                _bagPickerKind = kind;
+                _bagPickerOpen = true;
+            }
+            return;
+        }
+
+        OpenBagReference(kind, reference);
+        DrawSelectedBagDetails(rect, BagManager.Instance);
+        if (GUI.Button(new Rect(rect.xMax - 116f, rect.y + 8f, 100f, 30f), "Replace", _sideButtonStyle))
+        {
+            _bagPickerKind = kind;
+            _bagPickerOpen = true;
+        }
+        if (GUI.Button(new Rect(rect.xMax - 116f, rect.y + 44f, 100f, 30f), "Remove", _sideButtonStyle))
+        {
+            BagSetLibraryStore.SetBag(set.id, kind, "");
+            ApplyBagSet(set);
+            _selectedCustomBagId = "";
+            _selectedOfficialBagIndex = -1;
+        }
     }
 
     private void DrawBagSetButton(Rect rect, BagSetLibraryStore.SetData set)
