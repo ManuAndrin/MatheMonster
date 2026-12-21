@@ -47,7 +47,8 @@ public static class PlayModeStateAdapter
         string playerId,
         GridBoardManager mainBoard,
         GridBoardManager miniBoard,
-        TileRackUI rack)
+        TileRackUI rack,
+        bool restoreMiniBoard = true)
     {
         EnsurePlayMode();
         if (match == null) throw new ArgumentNullException(nameof(match));
@@ -63,11 +64,12 @@ public static class PlayModeStateAdapter
         ValidateNoMultiBall(player.miniBoard, "mini board");
         ValidateUniqueIds(match.sharedBoard, player.miniBoard, player.rack);
 
-        // The main board is public and identical for both players. The rack
-        // and mini board are restored only from the requesting player's state.
+        // Rack and main-board updates are independent of the private mini board.
+        // Only rebuild the mini board when its dedicated revision has changed.
         GridBoardStateAdapter.Restore(mainBoard, match.sharedBoard);
         RackStateAdapter.Restore(rack, player.rack);
-        GridBoardStateAdapter.Restore(miniBoard, player.miniBoard);
+        if (restoreMiniBoard)
+            GridBoardStateAdapter.Restore(miniBoard, player.miniBoard);
     }
 
     private static void EnsurePlayMode()
