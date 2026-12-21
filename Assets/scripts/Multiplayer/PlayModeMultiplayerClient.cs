@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.IO;
 #if !UNITY_WEBGL || UNITY_EDITOR
 using System.Net.WebSockets;
@@ -89,6 +90,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private Text _turnStatusLabel;
     private bool _multiplayerMenuActive = true;
     private bool _lastLocalActionsEnabled = true;
+    private readonly ConcurrentQueue<ServerMessage> _incomingMessages = new ConcurrentQueue<ServerMessage>();
     public bool HasBeenInMatch { get; private set; }
     public bool IsSessionActive => _busy || _connectionRequested || IsConnected || HasBeenInMatch;
 
@@ -255,6 +257,16 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
     private void Update()
     {
+        // Unity scene mutations must run on the main thread. Defer snapshots while
+        // a piece is held so a restore cannot recreate a ball during an active drag.
+        bool pointerHoldingPiece = _context != null && _context.DragController != null &&
+                                   _context.DragController.IsPointerHeldByPiece;
+        if (!pointerHoldingPiece)
+        {
+            while (_incomingMessages.TryDequeue(out ServerMessage incoming))
+                HandleServerMessage(incoming);
+        }
+
         if (_multiplayerMenuActive && _context != null)
         {
             if (_context.PlayLayerCanvasRoot != null)
@@ -893,7 +905,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
                     string json = Encoding.UTF8.GetString(stream.ToArray());
                     ServerMessage message = JsonUtility.FromJson<ServerMessage>(json);
                     if (message != null)
-                        HandleServerMessage(message);
+                        _incomingMessages.Enqueue(message);
                 }
             }
         }
@@ -956,7 +968,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         {
             ServerMessage message = JsonUtility.FromJson<ServerMessage>(json);
             if (message != null)
-                HandleServerMessage(message);
+                _incomingMessages.Enqueue(message);
         }
         catch (Exception exception)
         {
@@ -1071,6 +1083,11 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         }
 
         if (message.type != GameProtocol.State) return;
+
+        // Ignore delayed packets that would roll public or private state backwards.
+        if (HasBeenInMatch && message.matchId == _matchId &&
+            (message.revision < _revision || message.privateRevision < _privateRevision))
+            return;
 
         SaveResumeToken(message.resumeToken);
         _inLobby = false;
@@ -1226,6 +1243,16 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         if (command == null) return false;
         command.ballId = ballId;
         command.boardId = boardId;
+        return SendGameplayCommand(command);
+    }
+
+    public bool SetBallFacing(string ballId, string boardId, DirectionalOperator.Facing facing)
+    {
+        var command = CreateCommand(GameProtocol.SetBallFacing);
+        if (command == null) return false;
+        command.ballId = ballId;
+        command.boardId = boardId;
+        command.facing = (int)facing;
         return SendGameplayCommand(command);
     }
 
