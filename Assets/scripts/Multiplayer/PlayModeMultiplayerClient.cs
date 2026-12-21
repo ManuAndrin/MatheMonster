@@ -79,6 +79,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private long _miniBoardRevision = -1;
     private bool _busy;
     private bool _commandPending;
+    private string _pendingMiniTransferBallId = "";
     private bool _connectionRequested;
     private bool _showCustomGames;
     private LobbySummary[] _customLobbies = Array.Empty<LobbySummary>();
@@ -1057,6 +1058,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
                 " activePlayer=" + message.activePlayerId +
                 " localPlayer=" + _playerId);
             _commandPending = false;
+            _pendingMiniTransferBallId = "";
             if (string.IsNullOrEmpty(_matchId))
             {
                 if (message.message != null &&
@@ -1171,6 +1173,22 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
                 _context.MainBoard, _context.MiniBoard, _context.Rack, restoreMiniBoard);
             if (restoreMiniBoard)
                 _miniBoardRevision = message.miniBoardRevision;
+
+            // The server confirms the shared-board transfer, but the mini
+            // board itself remains client-owned. Remove only the transferred
+            // tile instead of rebuilding the whole private board snapshot.
+            if (!string.IsNullOrEmpty(_pendingMiniTransferBallId))
+            {
+                string transferredBallId = _pendingMiniTransferBallId;
+                _pendingMiniTransferBallId = "";
+                GridDragController controller = GridDragController.InstanceOrNull;
+                if (controller != null)
+                {
+                    controller.RemoveTransferredMiniBall(transferredBallId);
+                    controller.BeginNetworkPlacementRotation(transferredBallId);
+                }
+            }
+
             SetBagCount(BagKind.Regular, message.regularBagRemaining);
             SetBagCount(BagKind.Monster, message.monsterBagRemaining);
         }
@@ -1255,7 +1273,8 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         return SendGameplayCommand(command);
     }
 
-    public bool MoveBoardBall(string ballId, string sourceBoardId, string targetBoardId, int x, int y)
+    public bool MoveBoardBall(
+        string ballId, string sourceBoardId, string targetBoardId, int x, int y, int facing = -1)
     {
         var command = CreateCommand(GameProtocol.MoveBoardBall);
         if (command == null) return false;
@@ -1264,7 +1283,11 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         command.targetBoardId = targetBoardId;
         command.x = x;
         command.y = y;
-        return SendGameplayCommand(command);
+        command.facing = facing;
+        bool sent = SendGameplayCommand(command);
+        if (sent && sourceBoardId == "mini" && targetBoardId == "shared")
+            _pendingMiniTransferBallId = ballId;
+        return sent;
     }
 
     public bool MoveBallGroup(string[] ballIds, string boardId, int anchorX, int anchorY)
