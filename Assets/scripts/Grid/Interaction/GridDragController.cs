@@ -225,7 +225,18 @@ public class GridDragController : MonoBehaviour
             return;
         }
 
-        _pendingClickBall = FindBallUnderCursor(out _);
+        BoardContext pointerBoard = null;
+        bool pointerOverBoard = FindBoardAtScreenPos(Input.mousePosition, out pointerBoard);
+        _pendingClickBall = FindBallUnderCursor(out BoardContext hitBoard);
+        PlayModeMultiplayerClient multiplayer = PlayModeMultiplayerClient.Instance;
+        if (multiplayer != null && multiplayer.IsSessionActive)
+        {
+            Debug.Log("[MM MP Input] MouseDown overBoard=" + pointerOverBoard +
+                " board=" + (pointerBoard != null ? pointerBoard.Name : "none") +
+                " hitBoard=" + (hitBoard != null ? hitBoard.Name : "none") +
+                " ball=" + (_pendingClickBall != null ? _pendingClickBall.BallId : "none") +
+                " placed=" + (_pendingClickBall != null && _pendingClickBall.IsPlaced));
+        }
         if (_pendingClickBall != null && _pendingClickBall.IsPlaced &&
             (LassoSelection.IsCellSelected(_pendingClickBall.Board, _pendingClickBall.Cell) ||
              _pendingClickBall.GetComponent<MultiBallMonsterPart>() != null))
@@ -353,6 +364,11 @@ public class GridDragController : MonoBehaviour
         _originBoard = ball.Board;
         _originCell = ball.Cell;
         _originCamera = GetCameraForBoard(_originBoard);
+        if (PlayModeMultiplayerClient.Instance != null &&
+            PlayModeMultiplayerClient.Instance.IsSessionActive)
+            Debug.Log("[MM MP Drag] Begin board=" +
+                PlayModeMultiplayerClient.Instance.GetBoardId(_originBoard) +
+                " ball=" + ball.BallId + " cell=" + _originCell);
         _originalLayer = ball.gameObject.layer;
 
         BoardContext originCtx = GetOriginContext();
@@ -705,6 +721,8 @@ public class GridDragController : MonoBehaviour
 
         if (!FindBoardAtScreenPos(Input.mousePosition, out BoardContext targetContext))
         {
+            Debug.Log("[MM MP Drag] Drop cancelled: pointer is not over a board. source=" +
+                multiplayer.GetBoardId(_originBoard));
             CancelDrag();
             return;
         }
@@ -716,6 +734,9 @@ public class GridDragController : MonoBehaviour
             : AskModeValidate(_dragBallNumber, targetContext.Board);
         if (drop.Result == DropResult.Kind.Reject)
         {
+            Debug.Log("[MM MP Drag] Drop rejected by PlayMode validation. source=" +
+                multiplayer.GetBoardId(_originBoard) + " target=" +
+                (targetContext != null ? targetContext.Name : "none"));
             CancelDrag();
             return;
         }
@@ -733,8 +754,11 @@ public class GridDragController : MonoBehaviour
 
         Vector3 world = ScreenToWorldOnBoard(targetContext, Input.mousePosition);
         Vector2Int targetCell = destination.WorldToCell(world);
-        multiplayer.MoveBoardBall(
+        bool commandSent = multiplayer.MoveBoardBall(
             _dragBall.BallId, sourceId, targetId, targetCell.x, targetCell.y);
+        Debug.Log("[MM MP Drag] Move command sent=" + commandSent +
+            " ball=" + _dragBall.BallId + " source=" + sourceId +
+            " target=" + targetId + " cell=" + targetCell);
         // Keep the live board at its last authoritative state until the server
         // accepts the command and sends the replacement snapshot.
         CancelDrag();
@@ -1223,13 +1247,8 @@ public class GridDragController : MonoBehaviour
             return;
         }
 
-        if (PlayModeMultiplayerClient.Instance != null &&
-            PlayModeMultiplayerClient.Instance.IsSessionActive)
-        {
-            _pendingClickBall = null;
-            return;
-        }
-
+        // Multiplayer clicks must still reach directional rotation. SetFacing
+        // performs the authoritative turn check and sends the server command.
         if (_pendingClickBall != null)
         {
             var rot = _pendingClickBall.GetComponent<GridTriangleRotation>();
@@ -1238,6 +1257,10 @@ public class GridDragController : MonoBehaviour
                 if (FindBoardAtScreenPos(Input.mousePosition, out var clickCtx))
                 {
                     Vector3 world = ScreenToWorldOnBoard(clickCtx, Input.mousePosition);
+                    if (PlayModeMultiplayerClient.Instance != null &&
+                        PlayModeMultiplayerClient.Instance.IsSessionActive)
+                        Debug.Log("[MM MP Rotation] Edge click board=" + clickCtx.Name +
+                            " ball=" + _pendingClickBall.BallId);
                     rot.HandleEdgeClick(world);
                 }
             }
