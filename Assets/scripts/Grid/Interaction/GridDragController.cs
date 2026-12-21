@@ -754,6 +754,25 @@ public class GridDragController : MonoBehaviour
 
         Vector3 world = ScreenToWorldOnBoard(targetContext, Input.mousePosition);
         Vector2Int targetCell = destination.WorldToCell(world);
+        // Ordinary mini-board rearrangement is private and must never be
+        // sent to the server. Apply the same move/swap behaviour locally.
+        if (sourceId == "mini" && targetId == "mini")
+        {
+            CompleteLocalMiniBoardMove(targetContext, targetCell);
+            return;
+        }
+
+        // A mini-board tile can only be promoted into an empty shared cell.
+        // This avoids asking the server to displace a shared tile into its
+        // stale copy of the private mini board.
+        if (sourceId == "mini" && targetId == "shared" &&
+            destination.GetOrNull(targetCell) != null)
+        {
+            Debug.Log("[MM MP Drag] Mini-to-main transfer rejected locally: destination occupied. cell=" + targetCell);
+            CancelDrag();
+            return;
+        }
+
         bool commandSent = multiplayer.MoveBoardBall(
             _dragBall.BallId, sourceId, targetId, targetCell.x, targetCell.y);
         Debug.Log("[MM MP Drag] Move command sent=" + commandSent +
@@ -762,6 +781,101 @@ public class GridDragController : MonoBehaviour
         // Keep the live board at its last authoritative state until the server
         // accepts the command and sends the replacement snapshot.
         CancelDrag();
+    }
+
+    private void CompleteLocalMiniBoardMove(BoardContext targetContext, Vector2Int targetCell)
+    {
+        if (_dragBall == null || _dragBallNumber == null || _originBoard == null ||
+            targetContext == null || targetContext.Board != _originBoard)
+        {
+            CancelDrag();
+            return;
+        }
+
+        GridBoardManager board = _originBoard;
+        var occupant = board.GetOrNull(targetCell);
+        Vector2Int finalCell = targetCell;
+
+        if (occupant == _dragBallNumber)
+        {
+            finalCell = _originCell;
+        }
+        else if (occupant != null)
+        {
+            var occupantBall = occupant.GetComponent<GridBall>();
+            board.Remove(targetCell);
+            board.Place(_originCell, occupant);
+            occupantBall?.SetPlacement(board, _originCell);
+        }
+
+        if (finalCell != _originCell)
+            board.ClearBracket(_originCell);
+
+        board.Place(finalCell, _dragBallNumber);
+        _dragBall.SetPlacement(board, finalCell);
+        _dragBall.SetGhost(false);
+
+        var sprite = _dragBall.GetComponentInChildren<SpriteRenderer>();
+        if (sprite != null) sprite.enabled = true;
+        if (GhostUIRenderer.Instance != null) GhostUIRenderer.Instance.Hide();
+
+        ApplyLayerRecursive(_dragBall.gameObject, targetContext.LayerIndex);
+        if (Highlighter != null) Highlighter.Hide();
+
+        var rotation = _dragBall.GetComponent<GridTriangleRotation>();
+        if (rotation != null)
+        {
+            MiniBoardWindow miniWindow = board.GetComponentInParent<MiniBoardWindow>();
+            rotation.BeginPending(board, finalCell, targetContext.Camera, miniWindow);
+        }
+
+        HistoryFor(board)?.Commit();
+        _dragBall = null;
+        _dragBallNumber = null;
+        _originBoard = null;
+        _originCamera = null;
+    }
+
+    /// <summary>
+    /// Starts the normal post-drop cursor rotation after the server confirms
+    /// that a mini-board tile was placed on the shared board.
+    /// </summary>
+    public void BeginNetworkPlacementRotation(string ballId)
+    {
+        if (string.IsNullOrEmpty(ballId) || Boards == null) return;
+        GridBall[] balls = FindObjectsByType<GridBall>(FindObjectsSortMode.None);
+        foreach (GridBall ball in balls)
+        {
+            if (ball == null || ball.BallId != ballId || !ball.IsPlaced || ball.Board == null)
+                continue;
+
+            Camera camera = GetCameraForBoard(ball.Board);
+            if (camera == null) return;
+            MiniBoardWindow miniWindow = ball.Board.GetComponentInParent<MiniBoardWindow>();
+            GridTriangleRotation rotation = ball.GetComponent<GridTriangleRotation>();
+            if (rotation != null)
+                rotation.BeginPending(ball.Board, ball.Cell, camera, miniWindow);
+            return;
+        }
+    }
+
+    /// <summary>Removes a mini-board tile after its shared-board transfer is accepted.</summary>
+    public void RemoveTransferredMiniBall(string ballId)
+    {
+        if (string.IsNullOrEmpty(ballId)) return;
+        GridBall[] balls = FindObjectsByType<GridBall>(FindObjectsSortMode.None);
+        foreach (GridBall ball in balls)
+        {
+            if (ball == null || ball.BallId != ballId || !ball.IsPlaced || ball.Board == null)
+                continue;
+            PlayModeMultiplayerClient multiplayer = PlayModeMultiplayerClient.Instance;
+            if (multiplayer == null || multiplayer.GetBoardId(ball.Board) != "mini") return;
+            GridBoardManager board = ball.Board;
+            board.ClearBracket(ball.Cell);
+            board.Remove(ball.Cell);
+            Destroy(ball.gameObject);
+            return;
+        }
     }
 
     private void EndNetworkGroupDrag(PlayModeMultiplayerClient multiplayer)
