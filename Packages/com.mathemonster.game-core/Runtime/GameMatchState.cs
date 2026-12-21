@@ -46,6 +46,9 @@ namespace MatheMonster.GameCore
         public RackTileState[] rack = new RackTileState[0];
         public GameBoardState miniBoard = new GameBoardState();
         public long privateRevision;
+        // Advances only when this player's mini board changes. Rack/bag updates
+        // must not cause the client to rebuild an otherwise unchanged mini board.
+        public long miniBoardRevision;
 
         public GamePlayerState()
         {
@@ -60,7 +63,8 @@ namespace MatheMonster.GameCore
         {
             var copy = new GamePlayerState(playerId)
             {
-                privateRevision = privateRevision
+                privateRevision = privateRevision,
+                miniBoardRevision = miniBoardRevision
             };
             RackTileState[] sourceRack = rack ?? Array.Empty<RackTileState>();
             copy.rack = new RackTileState[sourceRack.Length];
