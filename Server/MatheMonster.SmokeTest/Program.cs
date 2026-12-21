@@ -700,6 +700,46 @@ static void RunDirectCommandRejectionChecks()
     Require(applied && publicChanged && !privateChanged && facingBall.facing == 2,
         "Directional facing command was not applied as a public board change.");
 
+    var miniTransferPlayer = new GamePlayerState("mini-transfer-player")
+    {
+        miniBoard = new GameBoardState
+        {
+            balls = new[]
+            {
+                new GameBallState("mini-transfer-ball", "-", 4, 2)
+                {
+                    isBagBall = true,
+                    facing = 0
+                }
+            }
+        }
+    };
+    var miniTransferState = new GameMatchState
+    {
+        sharedBoard = new GameBoardState(),
+        players = new[] { miniTransferPlayer }
+    };
+    var miniTransferCommand = new ClientMessage
+    {
+        type = GameProtocol.MoveBoardBall,
+        sourceBoardId = "mini",
+        targetBoardId = "shared",
+        ballId = "mini-transfer-ball",
+        x = 7,
+        y = 3,
+        facing = 2
+    };
+    applied = PlayModeCommandProcessor.TryApply(
+        miniTransferState, miniTransferPlayer.playerId, miniTransferCommand,
+        out publicChanged, out privateChanged, out error);
+    Require(applied && publicChanged && privateChanged &&
+            miniTransferState.sharedBoard.TryGetBall("mini-transfer-ball", out GameBallState transferred) &&
+            transferred.x == 7 && transferred.y == 3 && transferred.facing == 2,
+        "Mini-to-shared transfer did not preserve the submitted tile facing.");
+    Require(!GameProtocol.IsMiniBoardAction(miniTransferCommand),
+        "Mini-to-shared transfer incorrectly requested a private mini-board rebuild.");
+    Console.WriteLine("Mini-to-shared transfer preserved local facing without advancing the mini-board revision.");
+
     var multiBallPlayer = new GamePlayerState("multi-ball-player")
     {
         rack = new[] { new RackTileState("multi-tile", "Monster", true, true, true) }
