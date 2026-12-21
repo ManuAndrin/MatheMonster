@@ -846,9 +846,11 @@ public class GridDragController : MonoBehaviour
     {
         if (string.IsNullOrEmpty(ballId) || Boards == null) return;
         GridBall[] balls = FindObjectsByType<GridBall>(FindObjectsSortMode.None);
+        PlayModeMultiplayerClient multiplayer = PlayModeMultiplayerClient.Instance;
         foreach (GridBall ball in balls)
         {
-            if (ball == null || ball.BallId != ballId || !ball.IsPlaced || ball.Board == null)
+            if (ball == null || ball.BallId != ballId || !ball.IsPlaced || ball.Board == null ||
+                multiplayer == null || multiplayer.GetBoardId(ball.Board) != "shared")
                 continue;
 
             Camera camera = GetCameraForBoard(ball.Board);
@@ -871,7 +873,7 @@ public class GridDragController : MonoBehaviour
             if (ball == null || ball.BallId != ballId || !ball.IsPlaced || ball.Board == null)
                 continue;
             PlayModeMultiplayerClient multiplayer = PlayModeMultiplayerClient.Instance;
-            if (multiplayer == null || multiplayer.GetBoardId(ball.Board) != "mini") return;
+            if (multiplayer == null || multiplayer.GetBoardId(ball.Board) != "mini") continue;
             GridBoardManager board = ball.Board;
             board.ClearBracket(ball.Cell);
             board.Remove(ball.Cell);
