@@ -863,7 +863,7 @@ public class GridDragController : MonoBehaviour
         }
     }
 
-    /// <summary>Removes a mini-board tile after its shared-board transfer is accepted.</summary>
+    /// <summary>Removes a mini-board tile after the server confirms its removal.</summary>
     public void RemoveConfirmedMiniBall(string ballId)
     {
         if (string.IsNullOrEmpty(ballId)) return;
