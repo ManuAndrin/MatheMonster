@@ -1184,7 +1184,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             {
                 string transferredBallId = _pendingMiniTransferBallId;
                 _pendingMiniTransferBallId = "";
-                controller?.RemoveTransferredMiniBall(transferredBallId);
+                controller?.RemoveConfirmedMiniBall(transferredBallId);
             }
             if (!string.IsNullOrEmpty(_pendingNetworkRotationBallId))
             {
