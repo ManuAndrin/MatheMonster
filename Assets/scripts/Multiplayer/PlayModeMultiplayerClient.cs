@@ -1317,7 +1317,10 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         if (command == null) return false;
         command.ballId = ballId;
         command.boardId = boardId;
-        return SendGameplayCommand(command);
+        bool sent = SendGameplayCommand(command);
+        if (sent && boardId == "mini")
+            _pendingMiniTransferBallId = ballId;
+        return sent;
     }
 
     public bool SetBallFacing(string ballId, string boardId, DirectionalOperator.Facing facing)
@@ -1338,7 +1341,10 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         command.boardId = boardId;
         command.rackTileId = rackTileId;
         command.bagKind = (int)kind;
-        return SendGameplayCommand(command);
+        bool sent = SendGameplayCommand(command);
+        if (sent && boardId == "mini")
+            _pendingMiniTransferBallId = ballId;
+        return sent;
     }
 
     public string GetBoardId(GridBoardManager board)
