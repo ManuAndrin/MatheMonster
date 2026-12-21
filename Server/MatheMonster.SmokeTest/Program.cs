@@ -671,6 +671,26 @@ static void RunDirectCommandRejectionChecks()
             fullRackState.bag.GetRemainingCount(GameBagKind.Regular) == 1,
         "A rejected full-rack draw mutated the rack or bag.");
 
+    var facingPlayer = new GamePlayerState("facing-player");
+    var facingBall = new GameBallState("directional-1", "-", 2, 3) { facing = 0 };
+    var facingState = new GameMatchState
+    {
+        sharedBoard = new GameBoardState { balls = new[] { facingBall } },
+        players = new[] { facingPlayer }
+    };
+    applied = PlayModeCommandProcessor.TryApply(
+        facingState, facingPlayer.playerId,
+        new ClientMessage
+        {
+            type = GameProtocol.SetBallFacing,
+            boardId = "shared",
+            ballId = "directional-1",
+            facing = 2
+        },
+        out publicChanged, out privateChanged, out error);
+    Require(applied && publicChanged && !privateChanged && facingBall.facing == 2,
+        "Directional facing command was not applied as a public board change.");
+
     var multiBallPlayer = new GamePlayerState("multi-ball-player")
     {
         rack = new[] { new RackTileState("multi-tile", "Monster", true, true, true) }
