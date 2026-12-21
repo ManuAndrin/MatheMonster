@@ -292,6 +292,8 @@ Require(aPlacedOnMini.privatePlayerState.rack.Length == 1,
     "Dropping a rack tile onto the mini board should leave the original in the rack.");
 Require(aPlacedOnMini.privatePlayerState.miniBoard.balls.Length == 2,
     "Rack-to-mini-board placement did not create a private copy.");
+Require(aPlacedOnMini.privatePlayerState.miniBoardRevision == aPlaced.privatePlayerState.miniBoardRevision + 1,
+    "Rack-to-mini-board placement did not advance only the mini-board revision.");
 GameBallState rackMiniCopy = aPlacedOnMini.privatePlayerState.miniBoard.balls[1];
 Require(!rackMiniCopy.isBagBall && !rackMiniCopy.isMonster,
     "Rack-to-mini-board copy should be an ordinary non-bag ball.");
@@ -341,7 +343,9 @@ Require(aMovedMini.privatePlayerState.miniBoard.TryGetBall("mini-a-1", out GameB
     "Mini-board ball movement was not applied.");
 Require(aMovedMini.revision == aCopiedToMini.revision,
     "Private mini-board movement incorrectly advanced the public revision.");
-Console.WriteLine("Private mini-board movement was accepted.");
+Require(aMovedMini.privatePlayerState.miniBoardRevision == aCopiedToMini.privatePlayerState.miniBoardRevision + 1,
+    "Private mini-board movement did not advance the mini-board revision.");
+Console.WriteLine("Private mini-board movement was accepted and its own revision advanced.");
 
 await SendAsync(playerA, new ClientMessage
 {
@@ -545,6 +549,11 @@ for (int drawIndex = 0; drawIndex < 3; drawIndex++)
             aSawEmptyBagDraw.regularBagRemaining == 2 - drawIndex &&
             aSawEmptyBagDraw.revision == bDrewForEmptyBag.revision,
         "The regular bag count or public revision did not synchronize consistently while emptying it.");
+    Require(bDrewForEmptyBag.privatePlayerState.miniBoardRevision == 0 &&
+            bDrewForEmptyBag.privatePlayerState.miniBoard.TryGetBall(
+                "mini-b-1", out GameBallState miniBoardSurvivor) &&
+            miniBoardSurvivor.x == 1 && miniBoardSurvivor.y == 0,
+        "Drawing from the bag changed or erased the player's unchanged mini board.");
 }
 
 await SendAsync(playerB, new ClientMessage
@@ -585,7 +594,7 @@ Require(aTurnAfterRejectedActions.revision == revision + 1 &&
         bTurnAfterRejectedActions.revision == aTurnAfterRejectedActions.revision &&
         aTurnAfterRejectedActions.activePlayerId == firstPlayerId,
     "A rejected action unexpectedly broadcast a state update or changed the turn.");
-Console.WriteLine("Drawing from an empty bag was rejected without changing state or notifying the opponent.");
+Console.WriteLine("Bag draws preserved the private mini board; drawing from an empty bag was rejected without changing state or notifying the opponent.");
 
 RunDirectCommandRejectionChecks();
 Console.WriteLine("Rack-limit and unsupported multi-ball commands were rejected without mutation.");
@@ -670,6 +679,66 @@ static void RunDirectCommandRejectionChecks()
             fullRackPlayer.rack.Length == PlayModeCommandProcessor.MaxRackSize &&
             fullRackState.bag.GetRemainingCount(GameBagKind.Regular) == 1,
         "A rejected full-rack draw mutated the rack or bag.");
+
+    var facingPlayer = new GamePlayerState("facing-player");
+    var facingBall = new GameBallState("directional-1", "-", 2, 3) { facing = 0 };
+    var facingState = new GameMatchState
+    {
+        sharedBoard = new GameBoardState { balls = new[] { facingBall } },
+        players = new[] { facingPlayer }
+    };
+    applied = PlayModeCommandProcessor.TryApply(
+        facingState, facingPlayer.playerId,
+        new ClientMessage
+        {
+            type = GameProtocol.SetBallFacing,
+            boardId = "shared",
+            ballId = "directional-1",
+            facing = 2
+        },
+        out publicChanged, out privateChanged, out error);
+    Require(applied && publicChanged && !privateChanged && facingBall.facing == 2,
+        "Directional facing command was not applied as a public board change.");
+
+    var miniTransferPlayer = new GamePlayerState("mini-transfer-player")
+    {
+        miniBoard = new GameBoardState
+        {
+            balls = new[]
+            {
+                new GameBallState("mini-transfer-ball", "-", 4, 2)
+                {
+                    isBagBall = true,
+                    facing = 0
+                }
+            }
+        }
+    };
+    var miniTransferState = new GameMatchState
+    {
+        sharedBoard = new GameBoardState(),
+        players = new[] { miniTransferPlayer }
+    };
+    var miniTransferCommand = new ClientMessage
+    {
+        type = GameProtocol.MoveBoardBall,
+        sourceBoardId = "mini",
+        targetBoardId = "shared",
+        ballId = "mini-transfer-ball",
+        x = 7,
+        y = 3,
+        facing = 2
+    };
+    applied = PlayModeCommandProcessor.TryApply(
+        miniTransferState, miniTransferPlayer.playerId, miniTransferCommand,
+        out publicChanged, out privateChanged, out error);
+    Require(applied && publicChanged && privateChanged &&
+            miniTransferState.sharedBoard.TryGetBall("mini-transfer-ball", out GameBallState transferred) &&
+            transferred.x == 7 && transferred.y == 3 && transferred.facing == 2,
+        "Mini-to-shared transfer did not preserve the submitted tile facing.");
+    Require(!GameProtocol.IsMiniBoardAction(miniTransferCommand),
+        "Mini-to-shared transfer incorrectly requested a private mini-board rebuild.");
+    Console.WriteLine("Mini-to-shared transfer preserved local facing without advancing the mini-board revision.");
 
     var multiBallPlayer = new GamePlayerState("multi-ball-player")
     {

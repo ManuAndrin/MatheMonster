@@ -190,6 +190,33 @@
     // cursor sits in the same quadrant.
     if (FacingDirection == facing) return;
 
+    if (_ball == null) _ball = GetComponent<BallNumber>();
+    GridBall gridBall = _ball != null ? _ball.GetComponent<GridBall>() : null;
+    PlayModeMultiplayerClient multiplayer = PlayModeMultiplayerClient.Instance;
+    if (gridBall != null && gridBall.IsPlaced && multiplayer != null && multiplayer.IsConnected)
+    {
+        string boardId = multiplayer.GetBoardId(gridBall.Board);
+        if (!string.IsNullOrEmpty(boardId))
+        {
+            // The shared board is turn-locked; private mini-board rotations are not.
+            if (boardId == "shared" && !multiplayer.IsMyTurn)
+            {
+                Debug.Log("[MM MP Rotation] Blocked: main board rotation is out of turn. ball=" +
+                    gridBall.BallId);
+                return;
+            }
+            // Mini-board orientation is private local state. Only rotations
+            // on the shared board need server validation and synchronization.
+            if (boardId == "shared")
+            {
+                bool sent = multiplayer.SetBallFacing(gridBall.BallId, boardId, facing);
+                Debug.Log("[MM MP Rotation] SetFacing request board=" + boardId +
+                    " ball=" + gridBall.BallId + " facing=" + facing + " sent=" + sent);
+                if (!sent) return;
+            }
+        }
+    }
+
     FacingDirection = facing;
 
     if (_ball != null && BallSides.CanRotate(_ball))

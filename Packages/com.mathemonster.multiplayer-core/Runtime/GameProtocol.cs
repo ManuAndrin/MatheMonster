@@ -61,6 +61,7 @@ namespace MatheMonster.Multiplayer
         public string playerId = "";
         public long revision;
         public long privateRevision;
+        public long miniBoardRevision;
         public string activePlayerId = "";
         public string message = "";
         public string hostPlayerId = "";
@@ -147,6 +148,7 @@ namespace MatheMonster.Multiplayer
                            command.targetBoardId == "mini";
 
                 case ReturnBoardBallToRack:
+                case SetBallFacing:
                     return command.boardId == "mini";
 
                 default:
@@ -154,7 +156,35 @@ namespace MatheMonster.Multiplayer
             }
         }
 
-        public const int CurrentVersion = 2;
+        /// <summary>
+        /// Identifies commands that require rebuilding the caller's local mini
+        /// board from a server snapshot. Private-board moves, rotations and
+        /// removals are handled locally; server-side inventory bookkeeping for
+        /// a mini-to-shared transfer does not advance this revision.
+        /// </summary>
+        public static bool IsMiniBoardAction(ClientMessage command)
+        {
+            if (command == null) return false;
+            switch (command.type)
+            {
+                case PlaceRackBall:
+                    return command.targetBoardId == "mini";
+                case MoveBoardBall:
+                case MoveBall:
+                    // Moving a private tile onto the shared board changes the
+                    // shared board, but does not authorize a mini-board rebuild.
+                    return command.targetBoardId == "mini" ||
+                           (command.sourceBoardId == "mini" && command.targetBoardId == "mini");
+                case MoveBallGroup:
+                    return command.sourceBoardId == "mini";
+                case SetBallFacing:
+                    return command.boardId == "mini";
+                default:
+                    return false;
+            }
+        }
+
+        public const int CurrentVersion = 3;
 
         public const string CreateMatch = "create-match";
         public const string JoinMatch = "join-match";

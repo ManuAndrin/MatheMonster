@@ -48,6 +48,9 @@ public static class PlayModeCommandProcessor
             case GameProtocol.MoveBallGroup:
                 applied = MoveBallGroup(state, player, command, out error);
                 break;
+            case GameProtocol.SetBallFacing:
+                applied = SetBallFacing(state, player, command, out error);
+                break;
             case GameProtocol.ReturnBoardBallToRack:
                 applied = ReturnBoardBallToRack(state, player, command, out error);
                 break;
@@ -102,6 +105,11 @@ public static class PlayModeCommandProcessor
             case GameProtocol.MoveBallGroup:
                 if (command.sourceBoardId == "shared") publicChanged = true;
                 else privateChanged = true;
+                break;
+
+            case GameProtocol.SetBallFacing:
+                if (command.boardId == "mini") privateChanged = true;
+                else publicChanged = true;
                 break;
 
             case GameProtocol.ReturnBoardBallToRack:
@@ -396,6 +404,11 @@ public static class PlayModeCommandProcessor
         var moved = ball.Clone();
         moved.x = command.x;
         moved.y = command.y;
+        // A mini board is client-owned, so use the facing supplied with the
+        // transfer rather than the server's potentially stale private snapshot.
+        if (command.sourceBoardId == "mini" && command.targetBoardId == "shared" &&
+            command.facing >= 0 && command.facing <= 3)
+            moved.facing = command.facing;
         if (!target.TryPlaceBall(moved))
         {
             error = "Could not move the ball to the shared board.";
@@ -481,6 +494,28 @@ public static class PlayModeCommandProcessor
             ball.x += dx;
             ball.y += dy;
         }
+        return true;
+    }
+
+    private static bool SetBallFacing(
+        GameMatchState state, GamePlayerState player, ClientMessage command, out string error)
+    {
+        error = "";
+        if (command.facing < 0 || command.facing > 3)
+        {
+            error = "Invalid directional facing.";
+            return false;
+        }
+
+        if (!TryGetBoard(state, player, command.boardId, out GameBoardState board, out error))
+            return false;
+        if (!board.TryGetBall(command.ballId, out GameBallState ball))
+        {
+            error = "Ball not found on the selected board.";
+            return false;
+        }
+
+        ball.facing = command.facing;
         return true;
     }
 

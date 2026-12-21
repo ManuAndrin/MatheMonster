@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.IO;
 #if !UNITY_WEBGL || UNITY_EDITOR
 using System.Net.WebSockets;
@@ -75,8 +76,11 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private string _lastError = "";
     private long _revision = -1;
     private long _privateRevision = -1;
+    private long _miniBoardRevision = -1;
     private bool _busy;
     private bool _commandPending;
+    private string _pendingMiniTransferBallId = "";
+    private string _pendingNetworkRotationBallId = "";
     private bool _connectionRequested;
     private bool _showCustomGames;
     private LobbySummary[] _customLobbies = Array.Empty<LobbySummary>();
@@ -89,6 +93,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private Text _turnStatusLabel;
     private bool _multiplayerMenuActive = true;
     private bool _lastLocalActionsEnabled = true;
+    private readonly ConcurrentQueue<ServerMessage> _incomingMessages = new ConcurrentQueue<ServerMessage>();
     public bool HasBeenInMatch { get; private set; }
     public bool IsSessionActive => _busy || _connectionRequested || IsConnected || HasBeenInMatch;
 
@@ -255,6 +260,16 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
     private void Update()
     {
+        // Unity scene mutations must run on the main thread. Defer snapshots while
+        // a piece is held so a restore cannot recreate a ball during an active drag.
+        bool pointerHoldingPiece = _context != null && _context.DragController != null &&
+                                   _context.DragController.IsPointerHeldByPiece;
+        if (!pointerHoldingPiece)
+        {
+            while (_incomingMessages.TryDequeue(out ServerMessage incoming))
+                HandleServerMessage(incoming);
+        }
+
         if (_multiplayerMenuActive && _context != null)
         {
             if (_context.PlayLayerCanvasRoot != null)
@@ -725,7 +740,40 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     public async void JoinCustomLobby(string matchId)
     {
         if (_busy || _connectionRequested || IsConnected || string.IsNullOrWhiteSpace(matchId)) return;
-        await ConnectAndSendAsync(new ClientMessage { type = GameProtocol.JoinMatch, playerName = CleanPlayerName(), matchId = matchId });
+        if (_context == null || _context.MainBoard == null || _context.MiniBoard == null ||
+            _context.Rack == null)
+        {
+            _lastError = "Play Mode is not fully initialized yet.";
+            return;
+        }
+
+        try
+        {
+            // Every custom-lobby participant owns a private rack and mini board.
+            // Seed that state when joining, just as CreateMatch and QuickPlay do.
+            // The server ignores initialSharedBoard for JoinMatch, preserving the
+            // host's authoritative shared board.
+            var initialMatch = new GameMatchState();
+            var initialPlayer = new GamePlayerState("pending");
+            initialMatch.players = new[] { initialPlayer };
+            PlayModeStateAdapter.CaptureInto(
+                initialMatch, "pending",
+                _context.MainBoard, _context.MiniBoard, _context.Rack);
+
+            await ConnectAndSendAsync(new ClientMessage
+            {
+                type = GameProtocol.JoinMatch,
+                playerName = CleanPlayerName(),
+                matchId = matchId.Trim(),
+                initialPrivatePlayerState = initialPlayer
+            });
+        }
+        catch (Exception exception)
+        {
+            _lastError = exception.Message;
+            _status = "Could not prepare custom-game player state.";
+            Debug.LogException(exception);
+        }
     }
 
     public void SetLobbyCapacity(int capacity)
@@ -893,7 +941,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
                     string json = Encoding.UTF8.GetString(stream.ToArray());
                     ServerMessage message = JsonUtility.FromJson<ServerMessage>(json);
                     if (message != null)
-                        HandleServerMessage(message);
+                        _incomingMessages.Enqueue(message);
                 }
             }
         }
@@ -956,7 +1004,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         {
             ServerMessage message = JsonUtility.FromJson<ServerMessage>(json);
             if (message != null)
-                HandleServerMessage(message);
+                _incomingMessages.Enqueue(message);
         }
         catch (Exception exception)
         {
@@ -1005,7 +1053,14 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
         if (message.type == GameProtocol.Error)
         {
+            Debug.LogError("[MM MP Server] Command rejected: " + message.message +
+                " publicRevision=" + message.revision +
+                " privateRevision=" + message.privateRevision +
+                " activePlayer=" + message.activePlayerId +
+                " localPlayer=" + _playerId);
             _commandPending = false;
+            _pendingMiniTransferBallId = "";
+            _pendingNetworkRotationBallId = "";
             if (string.IsNullOrEmpty(_matchId))
             {
                 if (message.message != null &&
@@ -1072,6 +1127,11 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
         if (message.type != GameProtocol.State) return;
 
+        // Ignore delayed packets that would roll public or private state backwards.
+        if (HasBeenInMatch && message.matchId == _matchId &&
+            (message.revision < _revision || message.privateRevision < _privateRevision))
+            return;
+
         SaveResumeToken(message.resumeToken);
         _inLobby = false;
         _inQueue = false;
@@ -1079,6 +1139,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         _queueStatus = "";
         _commandPending = false;
         bool isFirstMatchState = !HasBeenInMatch;
+        bool restoreMiniBoard = message.miniBoardRevision > _miniBoardRevision;
         HasBeenInMatch = true;
         SetMultiplayerMenuActive(false);
         _connectionRequested = false;
@@ -1111,7 +1172,27 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         {
             PlayModeStateAdapter.RestoreFrom(
                 match, _playerId,
-                _context.MainBoard, _context.MiniBoard, _context.Rack);
+                _context.MainBoard, _context.MiniBoard, _context.Rack, restoreMiniBoard);
+            if (restoreMiniBoard)
+                _miniBoardRevision = message.miniBoardRevision;
+
+            // The server confirms the shared-board transfer, but the mini
+            // board itself remains client-owned. Remove only the transferred
+            // tile instead of rebuilding the whole private board snapshot.
+            GridDragController controller = GridDragController.InstanceOrNull;
+            if (!string.IsNullOrEmpty(_pendingMiniTransferBallId))
+            {
+                string transferredBallId = _pendingMiniTransferBallId;
+                _pendingMiniTransferBallId = "";
+                controller?.RemoveConfirmedMiniBall(transferredBallId);
+            }
+            if (!string.IsNullOrEmpty(_pendingNetworkRotationBallId))
+            {
+                string placedBallId = _pendingNetworkRotationBallId;
+                _pendingNetworkRotationBallId = "";
+                controller?.BeginNetworkPlacementRotation(placedBallId);
+            }
+
             SetBagCount(BagKind.Regular, message.regularBagRemaining);
             SetBagCount(BagKind.Monster, message.monsterBagRemaining);
         }
@@ -1193,10 +1274,14 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         command.targetBoardId = targetBoardId;
         command.x = x;
         command.y = y;
-        return SendGameplayCommand(command);
+        bool sent = SendGameplayCommand(command);
+        if (sent && targetBoardId == "shared")
+            _pendingNetworkRotationBallId = tileId;
+        return sent;
     }
 
-    public bool MoveBoardBall(string ballId, string sourceBoardId, string targetBoardId, int x, int y)
+    public bool MoveBoardBall(
+        string ballId, string sourceBoardId, string targetBoardId, int x, int y, int facing = -1)
     {
         var command = CreateCommand(GameProtocol.MoveBoardBall);
         if (command == null) return false;
@@ -1205,7 +1290,13 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         command.targetBoardId = targetBoardId;
         command.x = x;
         command.y = y;
-        return SendGameplayCommand(command);
+        command.facing = facing;
+        bool sent = SendGameplayCommand(command);
+        if (sent && targetBoardId == "shared")
+            _pendingNetworkRotationBallId = ballId;
+        if (sent && sourceBoardId == "mini" && targetBoardId == "shared")
+            _pendingMiniTransferBallId = ballId;
+        return sent;
     }
 
     public bool MoveBallGroup(string[] ballIds, string boardId, int anchorX, int anchorY)
@@ -1226,6 +1317,19 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         if (command == null) return false;
         command.ballId = ballId;
         command.boardId = boardId;
+        bool sent = SendGameplayCommand(command);
+        if (sent && boardId == "mini")
+            _pendingMiniTransferBallId = ballId;
+        return sent;
+    }
+
+    public bool SetBallFacing(string ballId, string boardId, DirectionalOperator.Facing facing)
+    {
+        var command = CreateCommand(GameProtocol.SetBallFacing);
+        if (command == null) return false;
+        command.ballId = ballId;
+        command.boardId = boardId;
+        command.facing = (int)facing;
         return SendGameplayCommand(command);
     }
 
@@ -1237,7 +1341,10 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         command.boardId = boardId;
         command.rackTileId = rackTileId;
         command.bagKind = (int)kind;
-        return SendGameplayCommand(command);
+        bool sent = SendGameplayCommand(command);
+        if (sent && boardId == "mini")
+            _pendingMiniTransferBallId = ballId;
+        return sent;
     }
 
     public string GetBoardId(GridBoardManager board)
@@ -1264,12 +1371,30 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
     private bool SendGameplayCommand(ClientMessage command)
     {
-        if (command == null || _commandPending) return false;
+        if (command == null)
+        {
+            Debug.LogWarning("[MM MP Command] Not sent: command could not be created (disconnected, busy, or another command pending).");
+            return false;
+        }
+        if (_commandPending)
+        {
+            Debug.LogWarning("[MM MP Command] Not sent: another command is awaiting a server response. type=" + command.type);
+            return false;
+        }
         if (_playerId != _activePlayerId && !GameProtocol.IsPrivateTurnAction(command))
         {
             _status = "It is not your turn.";
+            Debug.LogWarning("[MM MP Command] Not sent: turn restriction. type=" + command.type +
+                " board=" + command.boardId + " source=" + command.sourceBoardId +
+                " target=" + command.targetBoardId + " player=" + _playerId +
+                " activePlayer=" + _activePlayerId);
             return false;
         }
+        Debug.Log("[MM MP Command] Sending type=" + command.type +
+            " ball=" + command.ballId + " board=" + command.boardId +
+            " source=" + command.sourceBoardId + " target=" + command.targetBoardId +
+            " facing=" + command.facing + " publicRevision=" + command.expectedRevision +
+            " privateRevision=" + command.expectedPrivateRevision);
         _commandPending = true;
         SendCommandAsync(command);
         return true;

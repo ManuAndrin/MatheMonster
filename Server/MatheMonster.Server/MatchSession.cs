@@ -150,6 +150,17 @@ public sealed class MatchSession
             if (!_players.ContainsKey(playerId))
                 return;
 
+            bool traceGameplay = command.type == GameProtocol.MoveBoardBall ||
+                                 command.type == GameProtocol.MoveBall ||
+                                 command.type == GameProtocol.SetBallFacing;
+            if (traceGameplay)
+                Console.WriteLine("[MM MP Server] Received type=" + command.type +
+                    " player=" + playerId + " ball=" + command.ballId +
+                    " board=" + command.boardId + " source=" + command.sourceBoardId +
+                    " target=" + command.targetBoardId + " facing=" + command.facing +
+                    " expectedRevision=" + command.expectedRevision +
+                    " actualRevision=" + _state.revision);
+
             if (command.type == GameProtocol.SetReady)
             {
                 if (!_requireLobby || _started)
@@ -224,6 +235,8 @@ public sealed class MatchSession
             if (command.expectedRevision != _state.revision &&
                 !GameProtocol.IsPrivateTurnAction(command))
             {
+                if (traceGameplay)
+                    Console.WriteLine("[MM MP Server] Rejected: outdated public revision.");
                 await SendErrorToPlayerAsync(playerId, "Outdated match revision. Request the latest state.");
                 return;
             }
@@ -231,6 +244,8 @@ public sealed class MatchSession
             if (playerId != _state.activePlayerId &&
                 !GameProtocol.IsPrivateTurnAction(command))
             {
+                if (traceGameplay)
+                    Console.WriteLine("[MM MP Server] Rejected: not active player's turn.");
                 await SendErrorToPlayerAsync(playerId, "It is not your turn.");
                 return;
             }
@@ -241,6 +256,9 @@ public sealed class MatchSession
             if (command.expectedPrivateRevision >= 0 &&
                 command.expectedPrivateRevision != ownState.privateRevision)
             {
+                if (traceGameplay)
+                    Console.WriteLine("[MM MP Server] Rejected: outdated private revision. expected=" +
+                        command.expectedPrivateRevision + " actual=" + ownState.privateRevision);
                 await SendErrorToPlayerAsync(playerId, "Outdated private player state. Request your latest state.");
                 return;
             }
@@ -278,12 +296,20 @@ public sealed class MatchSession
                          _state, playerId, command,
                          out publicChanged, out privateChanged, out string commandError))
             {
+                if (traceGameplay)
+                    Console.WriteLine("[MM MP Server] Rejected by command processor: " + commandError);
                 await SendErrorToPlayerAsync(playerId, commandError);
                 return;
             }
 
+            if (traceGameplay)
+                Console.WriteLine("[MM MP Server] Applied type=" + command.type +
+                    " publicChanged=" + publicChanged + " privateChanged=" + privateChanged);
+
             if (privateChanged)
                 ownState.privateRevision++;
+            if (GameProtocol.IsMiniBoardAction(command))
+                ownState.miniBoardRevision++;
 
             if (publicChanged)
             {
@@ -530,6 +556,7 @@ public sealed class MatchSession
             resumeToken = resumeToken,
             revision = _state.revision,
             privateRevision = ownState.privateRevision,
+            miniBoardRevision = ownState.miniBoardRevision,
             activePlayerId = _state.activePlayerId,
             regularBagRemaining = _state.bag?.GetRemainingCount(GameBagKind.Regular) ?? 0,
             monsterBagRemaining = _state.bag?.GetRemainingCount(GameBagKind.Monster) ?? 0,
