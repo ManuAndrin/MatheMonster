@@ -157,8 +157,10 @@ namespace MatheMonster.Multiplayer
         }
 
         /// <summary>
-        /// Identifies commands that mutate the caller's private mini board.
-        /// Rack and bag actions deliberately do not advance this revision.
+        /// Identifies commands that require rebuilding the caller's local mini
+        /// board from a server snapshot. Private-board moves, rotations and
+        /// removals are handled locally; server-side inventory bookkeeping for
+        /// a mini-to-shared transfer does not advance this revision.
         /// </summary>
         public static bool IsMiniBoardAction(ClientMessage command)
         {
