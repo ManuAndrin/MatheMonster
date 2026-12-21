@@ -147,6 +147,7 @@ namespace MatheMonster.Multiplayer
                            command.targetBoardId == "mini";
 
                 case ReturnBoardBallToRack:
+                case SetBallFacing:
                     return command.boardId == "mini";
 
                 default:
