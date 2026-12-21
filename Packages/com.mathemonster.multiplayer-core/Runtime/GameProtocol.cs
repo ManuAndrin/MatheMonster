@@ -181,7 +181,7 @@ namespace MatheMonster.Multiplayer
             }
         }
 
-        public const int CurrentVersion = 2;
+        public const int CurrentVersion = 3;
 
         public const string CreateMatch = "create-match";
         public const string JoinMatch = "join-match";
