@@ -83,7 +83,11 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private Vector2 _customGamesScroll;
     private float _queueStartedAt;
     private float _nextLobbyRefreshAt;
+    private GameObject _turnPanel;
     private Button _endTurnButton;
+    private Image _endTurnButtonImage;
+    private Text _endTurnButtonLabel;
+    private Text _turnStatusLabel;
     private bool _multiplayerMenuActive = true;
     private bool _lastLocalActionsEnabled = true;
     public bool HasBeenInMatch { get; private set; }
@@ -128,35 +132,99 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
     private void CreateEndTurnButton()
     {
-        if (_context == null || _context.PlayLayerCanvasRoot == null || _endTurnButton != null) return;
-        var buttonObject = new GameObject("MultiplayerEndTurn", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
-        buttonObject.transform.SetParent(_context.PlayLayerCanvasRoot, false);
-        var rect = buttonObject.GetComponent<RectTransform>();
-        rect.anchorMin = new Vector2(1f, 0f);
-        rect.anchorMax = new Vector2(1f, 0f);
-        rect.pivot = new Vector2(1f, 0f);
-        rect.anchoredPosition = new Vector2(-20f, 680f);
-        rect.sizeDelta = new Vector2(180f, 72f);
-        var image = buttonObject.GetComponent<Image>();
-        image.color = new Color(0.12f, 0.48f, 0.42f, 1f);
+        if (_context == null || _context.PlayLayerCanvasRoot == null || _turnPanel != null) return;
+
+        // Keep the turn controls grouped and aligned with the rack's right edge.
+        // The rack itself is 120 UI units tall and sits 20 units from the bottom.
+        _turnPanel = new GameObject("MultiplayerTurnPanel",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        _turnPanel.transform.SetParent(_context.PlayLayerCanvasRoot, false);
+        RectTransform panelRect = _turnPanel.GetComponent<RectTransform>();
+        panelRect.anchorMin = new Vector2(1f, 0.02f);
+        panelRect.anchorMax = new Vector2(1f, 0.02f);
+        panelRect.pivot = new Vector2(1f, 0f);
+        panelRect.anchoredPosition = new Vector2(-20f, 128f);
+        panelRect.sizeDelta = new Vector2(320f, 112f);
+
+        Image panelImage = _turnPanel.GetComponent<Image>();
+        panelImage.color = new Color(0.08f, 0.10f, 0.14f, 0.96f);
+
+        var buttonObject = new GameObject("EndTurnButton",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+        buttonObject.transform.SetParent(_turnPanel.transform, false);
+        RectTransform buttonRect = buttonObject.GetComponent<RectTransform>();
+        buttonRect.anchorMin = new Vector2(0f, 0.48f);
+        buttonRect.anchorMax = new Vector2(1f, 1f);
+        buttonRect.offsetMin = new Vector2(8f, 4f);
+        buttonRect.offsetMax = new Vector2(-8f, -8f);
+
+        _endTurnButtonImage = buttonObject.GetComponent<Image>();
+        _endTurnButtonImage.color = new Color(0.12f, 0.48f, 0.25f, 1f);
         _endTurnButton = buttonObject.GetComponent<Button>();
-        _endTurnButton.targetGraphic = image;
+        _endTurnButton.targetGraphic = _endTurnButtonImage;
         _endTurnButton.onClick.AddListener(() => EndTurn());
 
-        var labelObject = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
-        labelObject.transform.SetParent(buttonObject.transform, false);
-        var labelRect = labelObject.GetComponent<RectTransform>();
-        labelRect.anchorMin = Vector2.zero;
-        labelRect.anchorMax = Vector2.one;
-        labelRect.offsetMin = new Vector2(4f, 4f);
-        labelRect.offsetMax = new Vector2(-4f, -4f);
-        var label = labelObject.GetComponent<Text>();
-        label.text = "END TURN";
-        label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        label.fontSize = 24;
-        label.fontStyle = FontStyle.Bold;
-        label.alignment = TextAnchor.MiddleCenter;
-        label.color = Color.white;
+        var buttonLabelObject = new GameObject("Label",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+        buttonLabelObject.transform.SetParent(buttonObject.transform, false);
+        RectTransform buttonLabelRect = buttonLabelObject.GetComponent<RectTransform>();
+        buttonLabelRect.anchorMin = Vector2.zero;
+        buttonLabelRect.anchorMax = Vector2.one;
+        buttonLabelRect.offsetMin = new Vector2(4f, 2f);
+        buttonLabelRect.offsetMax = new Vector2(-4f, -2f);
+        _endTurnButtonLabel = buttonLabelObject.GetComponent<Text>();
+        _endTurnButtonLabel.text = "END TURN";
+        _endTurnButtonLabel.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        _endTurnButtonLabel.fontSize = 22;
+        _endTurnButtonLabel.fontStyle = FontStyle.Bold;
+        _endTurnButtonLabel.alignment = TextAnchor.MiddleCenter;
+        _endTurnButtonLabel.color = Color.white;
+        _endTurnButtonLabel.raycastTarget = false;
+
+        var statusObject = new GameObject("TurnStatus",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+        statusObject.transform.SetParent(_turnPanel.transform, false);
+        RectTransform statusRect = statusObject.GetComponent<RectTransform>();
+        statusRect.anchorMin = Vector2.zero;
+        statusRect.anchorMax = new Vector2(1f, 0.48f);
+        statusRect.offsetMin = new Vector2(8f, 2f);
+        statusRect.offsetMax = new Vector2(-8f, -2f);
+        _turnStatusLabel = statusObject.GetComponent<Text>();
+        _turnStatusLabel.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        _turnStatusLabel.fontSize = 20;
+        _turnStatusLabel.fontStyle = FontStyle.Bold;
+        _turnStatusLabel.alignment = TextAnchor.MiddleCenter;
+        _turnStatusLabel.color = new Color(0.25f, 0.9f, 0.42f, 1f);
+        _turnStatusLabel.raycastTarget = false;
+
+        _turnPanel.SetActive(false);
+    }
+
+    private void UpdateTurnPanel()
+    {
+        if (_turnPanel == null) return;
+
+        bool show = HasBeenInMatch && !_multiplayerMenuActive;
+        if (_turnPanel.activeSelf != show)
+            _turnPanel.SetActive(show);
+        if (!show) return;
+
+        bool myTurn = IsMyTurn;
+        PlayerRackSummary activePlayer = Array.Find(
+            _playerRacks, rack => rack != null && rack.playerId == _activePlayerId);
+        string activeName = activePlayer != null && !string.IsNullOrWhiteSpace(activePlayer.playerName)
+            ? activePlayer.playerName
+            : "Opponent";
+
+        _turnStatusLabel.text = myTurn ? "YOUR TURN" : activeName + "'S TURN";
+        _turnStatusLabel.color = myTurn
+            ? new Color(0.25f, 0.9f, 0.42f, 1f)
+            : new Color(1f, 0.28f, 0.25f, 1f);
+
+        _endTurnButton.interactable = myTurn && IsConnected && !_commandPending;
+        _endTurnButtonImage.color = myTurn
+            ? new Color(0.12f, 0.48f, 0.25f, 1f)
+            : new Color(0.48f, 0.12f, 0.12f, 1f);
     }
 
     private void ApplyCanvasVisibility(Transform root, bool visible)
@@ -173,7 +241,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     {
         if (_context == null) return;
         _multiplayerMenuActive = active;
-        if (_endTurnButton != null) _endTurnButton.gameObject.SetActive(!active);
+        if (_turnPanel != null) _turnPanel.SetActive(!active && HasBeenInMatch);
         if (_context.PlayLayerCanvasRoot != null)
             ApplyCanvasVisibility(_context.PlayLayerCanvasRoot.transform, !active);
         if (_context.CommonUIRoot != null)
@@ -200,8 +268,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             Time.realtimeSinceStartup >= _nextLobbyRefreshAt)
             RequestCustomLobbies();
 
-        if (_endTurnButton != null)
-            _endTurnButton.interactable = IsConnected && IsMyTurn;
+        UpdateTurnPanel();
 
         bool localActionsEnabled = !IsSessionActive;
         if (_lastLocalActionsEnabled != localActionsEnabled)
