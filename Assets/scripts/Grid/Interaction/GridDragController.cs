@@ -548,7 +548,11 @@ public class GridDragController : MonoBehaviour
         }
 
         // ---- MODE: validate drop ----
-        var drop = AskModeValidate(_dragBallNumber, targetContext.Board);
+        // Moving a piece within its current board is always a move, never a
+        // Play Mode copy-to-mini operation. Copy rules apply only to transfers.
+        var drop = targetContext.Board == _originBoard
+            ? DropResult.Allow()
+            : AskModeValidate(_dragBallNumber, targetContext.Board);
         if (drop.Result == DropResult.Kind.Reject)
         {
             CancelDrag();
@@ -705,7 +709,11 @@ public class GridDragController : MonoBehaviour
             return;
         }
 
-        DropResult drop = AskModeValidate(_dragBallNumber, targetContext.Board);
+        // A mini-board tile dragged within the mini board must be moved, not
+        // reinterpreted as a new copy operation by Play Mode drop validation.
+        DropResult drop = targetContext.Board == _originBoard
+            ? DropResult.Allow()
+            : AskModeValidate(_dragBallNumber, targetContext.Board);
         if (drop.Result == DropResult.Kind.Reject)
         {
             CancelDrag();
