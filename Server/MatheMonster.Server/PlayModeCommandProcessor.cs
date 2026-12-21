@@ -404,6 +404,11 @@ public static class PlayModeCommandProcessor
         var moved = ball.Clone();
         moved.x = command.x;
         moved.y = command.y;
+        // A mini board is client-owned, so use the facing supplied with the
+        // transfer rather than the server's potentially stale private snapshot.
+        if (command.sourceBoardId == "mini" && command.targetBoardId == "shared" &&
+            command.facing >= 0 && command.facing <= 3)
+            moved.facing = command.facing;
         if (!target.TryPlaceBall(moved))
         {
             error = "Could not move the ball to the shared board.";
