@@ -76,6 +76,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private string _lastError = "";
     private long _revision = -1;
     private long _privateRevision = -1;
+    private long _miniBoardRevision = -1;
     private bool _busy;
     private bool _commandPending;
     private bool _connectionRequested;
@@ -1096,6 +1097,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         _queueStatus = "";
         _commandPending = false;
         bool isFirstMatchState = !HasBeenInMatch;
+        bool restoreMiniBoard = message.miniBoardRevision > _miniBoardRevision;
         HasBeenInMatch = true;
         SetMultiplayerMenuActive(false);
         _connectionRequested = false;
@@ -1128,7 +1130,9 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         {
             PlayModeStateAdapter.RestoreFrom(
                 match, _playerId,
-                _context.MainBoard, _context.MiniBoard, _context.Rack);
+                _context.MainBoard, _context.MiniBoard, _context.Rack, restoreMiniBoard);
+            if (restoreMiniBoard)
+                _miniBoardRevision = message.miniBoardRevision;
             SetBagCount(BagKind.Regular, message.regularBagRemaining);
             SetBagCount(BagKind.Monster, message.monsterBagRemaining);
         }
