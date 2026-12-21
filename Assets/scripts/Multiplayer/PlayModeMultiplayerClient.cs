@@ -86,7 +86,6 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private GameObject _turnPanel;
     private Button _endTurnButton;
     private Image _endTurnButtonImage;
-    private Text _endTurnButtonLabel;
     private Text _turnStatusLabel;
     private bool _multiplayerMenuActive = true;
     private bool _lastLocalActionsEnabled = true;
@@ -172,14 +171,14 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         buttonLabelRect.anchorMax = Vector2.one;
         buttonLabelRect.offsetMin = new Vector2(4f, 2f);
         buttonLabelRect.offsetMax = new Vector2(-4f, -2f);
-        _endTurnButtonLabel = buttonLabelObject.GetComponent<Text>();
-        _endTurnButtonLabel.text = "END TURN";
-        _endTurnButtonLabel.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        _endTurnButtonLabel.fontSize = 22;
-        _endTurnButtonLabel.fontStyle = FontStyle.Bold;
-        _endTurnButtonLabel.alignment = TextAnchor.MiddleCenter;
-        _endTurnButtonLabel.color = Color.white;
-        _endTurnButtonLabel.raycastTarget = false;
+        Text buttonLabel = buttonLabelObject.GetComponent<Text>();
+        buttonLabel.text = "END TURN";
+        buttonLabel.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        buttonLabel.fontSize = 22;
+        buttonLabel.fontStyle = FontStyle.Bold;
+        buttonLabel.alignment = TextAnchor.MiddleCenter;
+        buttonLabel.color = Color.white;
+        buttonLabel.raycastTarget = false;
 
         var statusObject = new GameObject("TurnStatus",
             typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
