@@ -738,7 +738,40 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     public async void JoinCustomLobby(string matchId)
     {
         if (_busy || _connectionRequested || IsConnected || string.IsNullOrWhiteSpace(matchId)) return;
-        await ConnectAndSendAsync(new ClientMessage { type = GameProtocol.JoinMatch, playerName = CleanPlayerName(), matchId = matchId });
+        if (_context == null || _context.MainBoard == null || _context.MiniBoard == null ||
+            _context.Rack == null)
+        {
+            _lastError = "Play Mode is not fully initialized yet.";
+            return;
+        }
+
+        try
+        {
+            // Every custom-lobby participant owns a private rack and mini board.
+            // Seed that state when joining, just as CreateMatch and QuickPlay do.
+            // The server ignores initialSharedBoard for JoinMatch, preserving the
+            // host's authoritative shared board.
+            var initialMatch = new GameMatchState();
+            var initialPlayer = new GamePlayerState("pending");
+            initialMatch.players = new[] { initialPlayer };
+            PlayModeStateAdapter.CaptureInto(
+                initialMatch, "pending",
+                _context.MainBoard, _context.MiniBoard, _context.Rack);
+
+            await ConnectAndSendAsync(new ClientMessage
+            {
+                type = GameProtocol.JoinMatch,
+                playerName = CleanPlayerName(),
+                matchId = matchId.Trim(),
+                initialPrivatePlayerState = initialPlayer
+            });
+        }
+        catch (Exception exception)
+        {
+            _lastError = exception.Message;
+            _status = "Could not prepare custom-game player state.";
+            Debug.LogException(exception);
+        }
     }
 
     public void SetLobbyCapacity(int capacity)
