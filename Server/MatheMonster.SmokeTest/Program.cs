@@ -417,9 +417,39 @@ Require(aTurnEnded.revision == bTurnEnded.revision, "Turn update was not synchro
 revision = aTurnEnded.revision;
 Console.WriteLine("Turn passed and both clients received the new active player.");
 
+// Returning a tile from the shared main board to a bag is still a main-board
+// action, so the previous player must not be able to do it out of turn.
+await SendAsync(playerA, new ClientMessage
+{
+    type = GameProtocol.ReturnBallToBag,
+    expectedRevision = revision,
+    expectedPrivateRevision = aTurnEnded.privateRevision,
+    boardId = "shared",
+    ballId = "ball-2"
+});
+await RequireErrorAsync(playerA, "It is not your turn.");
+Console.WriteLine("Out-of-turn shared-board return-to-bag was rejected.");
+
+// The active player can return a shared-board bag ball to its bag.
+await SendAsync(playerB, new ClientMessage
+{
+    type = GameProtocol.ReturnBallToBag,
+    expectedRevision = revision,
+    expectedPrivateRevision = bTurnEnded.privateRevision,
+    boardId = "shared",
+    ballId = "ball-2"
+});
+var bReturnedSharedBallToBag = await ReadAsync(playerB);
+var aSawSharedBallReturnedToBag = await ReadAsync(playerA);
+revision = bReturnedSharedBallToBag.revision;
+Require(!bReturnedSharedBallToBag.sharedBoard.TryGetBall("ball-2", out _) &&
+        bReturnedSharedBallToBag.regularBagRemaining == aSawSharedBallReturnedToBag.regularBagRemaining,
+    "Active-player shared-board return-to-bag was not applied and synchronized.");
+Console.WriteLine("Active-player shared-board return-to-bag was accepted and broadcast.");
+
 // Invalid commands must return an error without changing state or notifying
 // the other player.
-long bPrivateRevisionAfterTurn = bTurnEnded.privateRevision;
+long bPrivateRevisionAfterTurn = bReturnedSharedBallToBag.privateRevision;
 
 await SendAsync(playerB, new ClientMessage
 {
