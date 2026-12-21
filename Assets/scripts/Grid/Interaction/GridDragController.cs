@@ -773,8 +773,10 @@ public class GridDragController : MonoBehaviour
             return;
         }
 
+        DirectionalOperator directional = _dragBall.GetComponent<DirectionalOperator>();
+        int facing = directional != null ? (int)directional.FacingDirection : -1;
         bool commandSent = multiplayer.MoveBoardBall(
-            _dragBall.BallId, sourceId, targetId, targetCell.x, targetCell.y);
+            _dragBall.BallId, sourceId, targetId, targetCell.x, targetCell.y, facing);
         Debug.Log("[MM MP Drag] Move command sent=" + commandSent +
             " ball=" + _dragBall.BallId + " source=" + sourceId +
             " target=" + targetId + " cell=" + targetCell);
