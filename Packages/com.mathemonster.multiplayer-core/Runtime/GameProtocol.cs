@@ -169,7 +169,10 @@ namespace MatheMonster.Multiplayer
                     return command.targetBoardId == "mini";
                 case MoveBoardBall:
                 case MoveBall:
-                    return command.sourceBoardId == "mini" || command.targetBoardId == "mini";
+                    // Moving a private tile onto the shared board changes the
+                    // shared board, but does not authorize a mini-board rebuild.
+                    return command.targetBoardId == "mini" ||
+                           (command.sourceBoardId == "mini" && command.targetBoardId == "mini");
                 case MoveBallGroup:
                     return command.sourceBoardId == "mini";
                 case SetBallFacing:
