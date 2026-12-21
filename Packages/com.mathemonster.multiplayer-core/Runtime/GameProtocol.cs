@@ -61,6 +61,7 @@ namespace MatheMonster.Multiplayer
         public string playerId = "";
         public long revision;
         public long privateRevision;
+        public long miniBoardRevision;
         public string activePlayerId = "";
         public string message = "";
         public string hostPlayerId = "";
@@ -150,6 +151,31 @@ namespace MatheMonster.Multiplayer
                 case SetBallFacing:
                     return command.boardId == "mini";
 
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// Identifies commands that mutate the caller's private mini board.
+        /// Rack and bag actions deliberately do not advance this revision.
+        /// </summary>
+        public static bool IsMiniBoardAction(ClientMessage command)
+        {
+            if (command == null) return false;
+            switch (command.type)
+            {
+                case PlaceRackBall:
+                    return command.targetBoardId == "mini";
+                case MoveBoardBall:
+                case MoveBall:
+                    return command.sourceBoardId == "mini" || command.targetBoardId == "mini";
+                case MoveBallGroup:
+                    return command.sourceBoardId == "mini";
+                case SetBallFacing:
+                case ReturnBoardBallToRack:
+                case ReturnBallToBag:
+                    return command.boardId == "mini";
                 default:
                     return false;
             }
