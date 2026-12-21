@@ -1018,6 +1018,11 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
         if (message.type == GameProtocol.Error)
         {
+            Debug.LogError("[MM MP Server] Command rejected: " + message.message +
+                " publicRevision=" + message.revision +
+                " privateRevision=" + message.privateRevision +
+                " activePlayer=" + message.activePlayerId +
+                " localPlayer=" + _playerId);
             _commandPending = false;
             if (string.IsNullOrEmpty(_matchId))
             {
@@ -1295,12 +1300,30 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
     private bool SendGameplayCommand(ClientMessage command)
     {
-        if (command == null || _commandPending) return false;
+        if (command == null)
+        {
+            Debug.LogWarning("[MM MP Command] Not sent: command could not be created (disconnected, busy, or another command pending).");
+            return false;
+        }
+        if (_commandPending)
+        {
+            Debug.LogWarning("[MM MP Command] Not sent: another command is awaiting a server response. type=" + command.type);
+            return false;
+        }
         if (_playerId != _activePlayerId && !GameProtocol.IsPrivateTurnAction(command))
         {
             _status = "It is not your turn.";
+            Debug.LogWarning("[MM MP Command] Not sent: turn restriction. type=" + command.type +
+                " board=" + command.boardId + " source=" + command.sourceBoardId +
+                " target=" + command.targetBoardId + " player=" + _playerId +
+                " activePlayer=" + _activePlayerId);
             return false;
         }
+        Debug.Log("[MM MP Command] Sending type=" + command.type +
+            " ball=" + command.ballId + " board=" + command.boardId +
+            " source=" + command.sourceBoardId + " target=" + command.targetBoardId +
+            " facing=" + command.facing + " publicRevision=" + command.expectedRevision +
+            " privateRevision=" + command.expectedPrivateRevision);
         _commandPending = true;
         SendCommandAsync(command);
         return true;
