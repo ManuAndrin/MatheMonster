@@ -199,8 +199,16 @@
         if (!string.IsNullOrEmpty(boardId))
         {
             // The shared board is turn-locked; private mini-board rotations are not.
-            if (boardId == "shared" && !multiplayer.IsMyTurn) return;
-            if (!multiplayer.SetBallFacing(gridBall.BallId, boardId, facing)) return;
+            if (boardId == "shared" && !multiplayer.IsMyTurn)
+            {
+                Debug.Log("[MM MP Rotation] Blocked: main board rotation is out of turn. ball=" +
+                    gridBall.BallId);
+                return;
+            }
+            bool sent = multiplayer.SetBallFacing(gridBall.BallId, boardId, facing);
+            Debug.Log("[MM MP Rotation] SetFacing request board=" + boardId +
+                " ball=" + gridBall.BallId + " facing=" + facing + " sent=" + sent);
+            if (!sent) return;
         }
     }
 
