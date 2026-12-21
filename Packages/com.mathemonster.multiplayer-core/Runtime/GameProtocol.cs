@@ -176,8 +176,6 @@ namespace MatheMonster.Multiplayer
                 case MoveBallGroup:
                     return command.sourceBoardId == "mini";
                 case SetBallFacing:
-                case ReturnBoardBallToRack:
-                case ReturnBallToBag:
                     return command.boardId == "mini";
                 default:
                     return false;
