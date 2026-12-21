@@ -284,6 +284,8 @@ public sealed class MatchSession
 
             if (privateChanged)
                 ownState.privateRevision++;
+            if (GameProtocol.IsMiniBoardAction(command))
+                ownState.miniBoardRevision++;
 
             if (publicChanged)
             {
@@ -530,6 +532,7 @@ public sealed class MatchSession
             resumeToken = resumeToken,
             revision = _state.revision,
             privateRevision = ownState.privateRevision,
+            miniBoardRevision = ownState.miniBoardRevision,
             activePlayerId = _state.activePlayerId,
             regularBagRemaining = _state.bag?.GetRemainingCount(GameBagKind.Regular) ?? 0,
             monsterBagRemaining = _state.bag?.GetRemainingCount(GameBagKind.Monster) ?? 0,
