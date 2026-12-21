@@ -205,10 +205,15 @@
                     gridBall.BallId);
                 return;
             }
-            bool sent = multiplayer.SetBallFacing(gridBall.BallId, boardId, facing);
-            Debug.Log("[MM MP Rotation] SetFacing request board=" + boardId +
-                " ball=" + gridBall.BallId + " facing=" + facing + " sent=" + sent);
-            if (!sent) return;
+            // Mini-board orientation is private local state. Only rotations
+            // on the shared board need server validation and synchronization.
+            if (boardId == "shared")
+            {
+                bool sent = multiplayer.SetBallFacing(gridBall.BallId, boardId, facing);
+                Debug.Log("[MM MP Rotation] SetFacing request board=" + boardId +
+                    " ball=" + gridBall.BallId + " facing=" + facing + " sent=" + sent);
+                if (!sent) return;
+            }
         }
     }
 
