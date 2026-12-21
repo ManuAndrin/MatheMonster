@@ -210,10 +210,10 @@ public static class ModeLayerBuilder
 
         ctx.DragController.RegularBagButtonRef = CreateBagButton(
             canvasRoot, "BagButton", "BAG", BagKind.Regular,
-            new Vector2(-20f, 140f), 33, Color.white);
+            new Vector2(-20f, 0f), 33, Color.white);
         ctx.DragController.MonsterBagButtonRef = CreateBagButton(
             canvasRoot, "MonsterBagButton", "MONSTER BAG", BagKind.Monster,
-            new Vector2(-165f, 140f), 22,
+            new Vector2(-165f, 0f), 22,
             new Color(0xE5 / 255f, 0xBE / 255f, 0x3E / 255f, 1f));
     }
 
@@ -224,9 +224,11 @@ public static class ModeLayerBuilder
         buttonGo.transform.SetParent(canvasTransform, false);
         var rect = buttonGo.AddComponent<RectTransform>();
         buttonGo.AddComponent<CanvasRenderer>();
-        rect.anchorMin = new Vector2(1f, 0f);
-        rect.anchorMax = new Vector2(1f, 0f);
-        rect.pivot = new Vector2(1f, 0f);
+        // Keep the bag controls halfway down the right edge, away from
+        // the turn panel above the rack.
+        rect.anchorMin = new Vector2(1f, 0.5f);
+        rect.anchorMax = new Vector2(1f, 0.5f);
+        rect.pivot = new Vector2(1f, 0.5f);
         rect.anchoredPosition = anchoredPosition;
         rect.sizeDelta = new Vector2(135f, 135f);
 
@@ -259,7 +261,9 @@ public static class ModeLayerBuilder
     private static void BuildActionStrip(GameModeContext ctx, Transform canvasRoot)
     {
         GameMode mode = GameModeHost.CurrentMode;
-        if (mode == null || !mode.WantsActionStrip || mode.WantsTestMenu) return;
+        if (mode == null || !mode.WantsActionStrip || mode.WantsTestMenu ||
+            PendingGameLaunch.Mode == PendingGameLaunch.LaunchMode.Multiplayer)
+            return;
 
         BuildActionButton(canvasRoot, "ClearMain", "Clear Main",
             new Color(0x13 / 255f, 0x90 / 255f, 0xAC / 255f, 1f), Color.white,

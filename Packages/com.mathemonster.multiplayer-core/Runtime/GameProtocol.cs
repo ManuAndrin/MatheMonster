@@ -116,9 +116,9 @@ namespace MatheMonster.Multiplayer
     public static class GameProtocol
     {
         /// <summary>
-        /// Private rack/mini-board organization, bag draws, and returns to bags
-        /// are allowed outside the active player's turn. Main-board edits remain
-        /// turn-gated except returning a ball to a bag.
+        /// Bag draws and private rack/mini-board actions are allowed outside the
+        /// active player's turn. Returning a ball from the shared main board to
+        /// a bag is a main-board action and therefore requires the active turn.
         /// </summary>
         public static bool IsPrivateTurnAction(ClientMessage command)
         {
@@ -127,9 +127,12 @@ namespace MatheMonster.Multiplayer
             switch (command.type)
             {
                 case DrawFromBag:
-                case ReturnBallToBag:
                 case ReorderRack:
                     return true;
+
+                case ReturnBallToBag:
+                    return !string.IsNullOrWhiteSpace(command.rackTileId) ||
+                           command.boardId == "mini";
 
                 case PlaceRackBall:
                     return command.targetBoardId == "mini";
