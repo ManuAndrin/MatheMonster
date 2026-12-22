@@ -135,7 +135,9 @@ app.Map("/ws", async context =>
                             message.initialSharedBoard,
                             message.initialBag,
                             message.maxPlayers,
-                            requireLobby: true);
+                            requireLobby: true,
+                            bagSetId: message.bagSetId,
+                            bagSetName: message.bagSetName);
                         if (!matches.TryAdd(inviteCode, created))
                             throw new InvalidOperationException("Could not reserve the invitation code.");
 
@@ -256,70 +258,94 @@ static async Task JoinQuickPlayQueueAsync(
         return;
     }
 
+    if (!GameProtocol.IsDefaultQuickPlayBagSet(request.bagSetId))
+    {
+        await SendErrorAsync(connection.Socket, "Quick Play requires one of the default bag sets.", JsonOptions(), CancellationToken.None);
+        return;
+    }
+
+    if (!PlayModeStateValidator.ValidateSharedBoardAndBag(
+            request.initialSharedBoard, request.initialBag, out string bagError))
+    {
+        await SendErrorAsync(connection.Socket, "Invalid Quick Play bag set: " + bagError, JsonOptions(), CancellationToken.None);
+        return;
+    }
+
     var entry = new QueueEntry(connection, request, capacity);
     List<QueueEntry> queue = capacity == 2 ? queueTwo : capacity == 3 ? queueThree : queueFour;
-    List<QueueEntry>? group = null;
+    List<QueueEntry>? group;
 
     lock (queueLock)
     {
         queue.Add(entry);
         connection.QueueEntry = entry;
-        if (queue.Count >= capacity)
+        group = queue.Where(item => item.BagSetId == entry.BagSetId).Take(capacity).ToList();
+        if (group.Count == capacity)
         {
-            group = queue.Take(capacity).ToList();
-            queue.RemoveRange(0, capacity);
+            foreach (QueueEntry item in group)
+            {
+                queue.Remove(item);
+                item.Connection.QueueEntry = null;
+            }
         }
+        else group = null;
     }
 
     if (group == null)
     {
         await SendQueueStateAsync(connection.Socket, request.queueKind, "searching",
-            "Searching for " + capacity + " players.", capacity);
+            "Searching for " + capacity + " players using " + request.bagSetName + ".", capacity);
         return;
     }
 
-    var disconnected = group.Where(item => item.Connection.Socket.State != WebSocketState.Open).ToList();
-    var activeGroup = group.Where(item => item.Connection.Socket.State == WebSocketState.Open).ToList();
-    foreach (var item in disconnected)
-        item.Connection.QueueEntry = null;
-
-    if (activeGroup.Count < capacity)
+    while (true)
     {
+        var activeGroup = group
+            .Where(item => item.Connection.Socket.State == WebSocketState.Open)
+            .ToList();
+
+        if (activeGroup.Count == capacity)
+        {
+            group = activeGroup;
+            break;
+        }
+
         lock (queueLock)
         {
-            foreach (var item in activeGroup)
+            foreach (QueueEntry item in activeGroup)
             {
                 if (!queue.Contains(item))
+                {
                     queue.Add(item);
+                    item.Connection.QueueEntry = item;
+                }
             }
 
-            if (queue.Count >= capacity)
+            group = queue.Where(item => item.BagSetId == entry.BagSetId).Take(capacity).ToList();
+            if (group.Count == capacity)
             {
-                group = queue.Take(capacity).ToList();
-                queue.RemoveRange(0, capacity);
-                foreach (var item in group)
+                foreach (QueueEntry item in group)
+                {
+                    queue.Remove(item);
                     item.Connection.QueueEntry = null;
+                }
             }
-            else
-            {
-                group = null;
-            }
+            else group = null;
         }
 
         if (group == null)
         {
-            foreach (var item in activeGroup)
-                await SendQueueStateAsync(item.Connection.Socket,
-                    item.Capacity == 2 ? GameProtocol.QuickPlayTwo : item.Capacity == 3 ? GameProtocol.QuickPlayThree : GameProtocol.QuickPlayFour,
-                    "searching", "Searching for " + capacity + " players.", capacity);
+            foreach (QueueEntry item in activeGroup)
+            {
+                if (item.Connection.Socket.State == WebSocketState.Open)
+                    await SendQueueStateAsync(item.Connection.Socket,
+                        item.Capacity == 2 ? GameProtocol.QuickPlayTwo :
+                        item.Capacity == 3 ? GameProtocol.QuickPlayThree : GameProtocol.QuickPlayFour,
+                        "searching", "Searching for " + capacity + " players using " +
+                        item.Request.bagSetName + ".", capacity);
+            }
             return;
         }
-    }
-    else
-    {
-        group = activeGroup;
-        foreach (var item in group)
-            item.Connection.QueueEntry = null;
     }
 
     var first = group[0].Request;
@@ -332,7 +358,9 @@ static async Task JoinQuickPlayQueueAsync(
             first.initialSharedBoard,
             first.initialBag,
             capacity,
-            requireLobby: false);
+            requireLobby: false,
+            bagSetId: first.bagSetId,
+            bagSetName: first.bagSetName);
         matches.TryAdd(matchId, session);
     }
     catch (Exception ex)
@@ -358,7 +386,8 @@ static async Task JoinQuickPlayQueueAsync(
         {
             item.Connection.Session = session;
             await SendQueueStateAsync(item.Connection.Socket,
-                item.Capacity == 2 ? GameProtocol.QuickPlayTwo : item.Capacity == 3 ? GameProtocol.QuickPlayThree : GameProtocol.QuickPlayFour,
+                item.Capacity == 2 ? GameProtocol.QuickPlayTwo :
+                item.Capacity == 3 ? GameProtocol.QuickPlayThree : GameProtocol.QuickPlayFour,
                 "matched", "Match found. Joining game...", capacity);
         }
         else
@@ -485,6 +514,7 @@ sealed class QueueEntry
     public PlayerConnectionContext Connection { get; }
     public ClientMessage Request { get; }
     public int Capacity { get; }
+    public string BagSetId => Request.bagSetId;
 
     public QueueEntry(PlayerConnectionContext connection, ClientMessage request, int capacity)
     {
