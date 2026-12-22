@@ -14,35 +14,39 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   entries:
   - content: 1
-    count: 9
+    count: 5
   - content: 2
-    count: 8
-  - content: 3
-    count: 7
-  - content: 4
     count: 4
+  - content: 3
+    count: 2
+  - content: 4
+    count: 2
   - content: 5
-    count: 3
+    count: 1
   - content: 6
-    count: 2
+    count: 0
   - content: 7
-    count: 2
+    count: 0
   - content: 8
-    count: 2
+    count: 1
   - content: 9
-    count: 2
+    count: 0
   - content: -1
     count: 2
   - content: -2
-    count: 2
+    count: 1
   - content: -3
     count: 1
   - content: -4
-    count: 1
+    count: 0
   - content: -5
-    count: 1
+    count: 0
   - content: /2
     count: 2
+  - content: /3
+    count: 1
+  - content: /4
+    count: 1
   - content: e
     count: 2
   - content: pi
@@ -52,18 +56,22 @@ MonoBehaviour:
   - content: y
     count: 2
   - content: +
-    count: 9
+    count: 4
   - content: '-'
-    count: 6
+    count: 4
   - content: '*'
     count: 8
   - content: /
     count: 4
   - content: ^
-    count: 3
+    count: 4
   - content: ^2
     count: 2
   - content: ^3
+    count: 1
+  - content: "\u221A2"
+    count: 1
+  - content: "\u221A5"
     count: 1
   - content: sin
     count: 2
@@ -76,6 +84,6 @@ MonoBehaviour:
   - content: ln
     count: 1
   - content: root
-    count: 2
+    count: 4
   - content: =
     count: 12

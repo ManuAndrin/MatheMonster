@@ -25,9 +25,9 @@ MonoBehaviour:
     count: 1
   - content: 343
     count: 1
-  - content: 12
+  - content: 89
     count: 1
-  - content: 24
+  - content: 12.4
     count: 1
   - content: 60
     count: 1
@@ -35,7 +35,7 @@ MonoBehaviour:
     count: 1
   - content: 360
     count: 1
-  - content: 21
+  - content: 76
     count: 1
   - content: 496
     count: 1
