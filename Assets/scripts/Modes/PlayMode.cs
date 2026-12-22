@@ -7,7 +7,7 @@ public sealed class PlayMode : GameMode
     public override bool WantsRack => true;
     public override bool WantsMiniBoard => true;
     public override bool WantsBagButtons => true;
-    public override bool WantsActionStrip => true;
+    public override bool WantsActionStrip => false;
     public override bool WantsTestMenu => false;
     public override bool WantsBuildMenu => false;
     public override bool MiniBoardAsBottomStrip => false;
