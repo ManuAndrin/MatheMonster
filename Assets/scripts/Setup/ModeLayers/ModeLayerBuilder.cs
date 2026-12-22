@@ -121,6 +121,22 @@ public static class ModeLayerBuilder
         BuildBagButtons(ctx, canvasRoot.transform);
         BuildActionStrip(ctx, canvasRoot.transform);
 
+        // Single-player Play gets a small context menu. Dev and multiplayer
+        // keep their existing menu/input behaviour.
+        GameMode activeMode = GameModeHost.CurrentMode;
+        if (activeMode is PlayMode &&
+            PendingGameLaunch.Mode != PendingGameLaunch.LaunchMode.Multiplayer)
+        {
+            var menuObject = new GameObject("PlayContextMenu");
+            menuObject.transform.SetParent(canvasRoot.transform, false);
+            var playMenu = menuObject.AddComponent<PlayMenuUI>();
+            playMenu.menuWidth = 340f;
+            playMenu.menuHeight = 220f;
+            var opener = menuObject.AddComponent<BoardContextMenuOpener>();
+            opener.Board = ctx.MainBoard;
+            opener.Menu = playMenu;
+        }
+
         // Only sessions launched from the Main Menu Multiplayer tab create a
         // network client. Ordinary single-player Play Mode stays local.
         if (PendingGameLaunch.Mode == PendingGameLaunch.LaunchMode.Multiplayer)
