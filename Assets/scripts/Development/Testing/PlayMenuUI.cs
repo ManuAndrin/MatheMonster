@@ -26,8 +26,12 @@ public sealed class PlayMenuUI : BaseMenuUI
         Rect rect = GetMenuRect();
         GUI.Box(rect, GUIContent.none, windowStyle);
         GUILayout.BeginArea(new Rect(rect.x + 12f, rect.y + 8f, rect.width - 24f, rect.height - 16f));
-        DrawBaseHeader("BUTTONS");
-        GUILayout.Space(12f);
+        DrawBaseHeader("PLAY MODE");
+        if (GUILayout.Toggle(true, "BUTTONS", GUI.skin.button, GUILayout.Height(30)))
+        {
+            // The Play menu intentionally has only this one tab.
+        }
+        GUILayout.Space(10f);
 
         GUILayout.BeginHorizontal();
         if (GUILayout.Button("COPY", _actionButtonStyle) && board != null)
