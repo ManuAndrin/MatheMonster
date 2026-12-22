@@ -856,27 +856,43 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         return set == null ? "Unknown set" : set.displayName;
     }
 
+    private string _openBagSetDropdown = "";
+    private Vector2 _bagSetDropdownScroll;
+
     private void DrawBagSetDropdown(
         string label, bool defaultsOnly, string selectedId, Action<string> onSelected)
     {
         BagSetLibraryStore.SetData selected = BagSetLibraryStore.Find(selectedId);
+        GUILayout.BeginVertical(GUI.skin.box);
         GUILayout.BeginHorizontal();
         GUILayout.Label(label, GUILayout.Width(170f), GUILayout.Height(40f));
-        if (GUILayout.Button((selected == null ? "Select bag set" : selected.displayName) + "  ▼",
+        string arrow = _openBagSetDropdown == label ? "  ▲" : "  ▼";
+        if (GUILayout.Button((selected == null ? "Select bag set" : selected.displayName) + arrow,
             GUILayout.Height(40f), GUILayout.ExpandWidth(true)))
         {
-            Rect dropdownRect = GUILayoutUtility.GetLastRect();
-            var menu = new GenericMenu();
+            _openBagSetDropdown = _openBagSetDropdown == label ? "" : label;
+        }
+        GUILayout.EndHorizontal();
+
+        if (_openBagSetDropdown == label)
+        {
+            _bagSetDropdownScroll = GUILayout.BeginScrollView(
+                _bagSetDropdownScroll, GUILayout.Height(Mathf.Min(190f, 38f * BagSetLibraryStore.Sets.Count)));
             foreach (BagSetLibraryStore.SetData set in BagSetLibraryStore.Sets)
             {
                 if (set == null || (defaultsOnly && !set.isDefault)) continue;
-                string id = set.id;
-                menu.AddItem(new GUIContent(set.displayName), id == selectedId,
-                    () => onSelected?.Invoke(id));
+                bool isSelected = set.id == selectedId;
+                GUI.backgroundColor = isSelected ? new Color(0.35f, 0.75f, 0.65f) : Color.white;
+                if (GUILayout.Button(set.displayName, GUILayout.Height(34f)))
+                {
+                    onSelected?.Invoke(set.id);
+                    _openBagSetDropdown = "";
+                }
+                GUI.backgroundColor = Color.white;
             }
-            menu.DropDown(dropdownRect);
+            GUILayout.EndScrollView();
         }
-        GUILayout.EndHorizontal();
+        GUILayout.EndVertical();
     }
 
     public async void LeaveQueue()
