@@ -373,6 +373,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         {
             GUILayout.Label("PLAYER: " + _playerName, CenteredLabelStyle(16));
             GUILayout.Label("QUICK PLAY", CenteredLabelStyle(26));
+            GUILayout.Label("BAG SET: " + GetBagSetName(_quickPlayBagSetId), CenteredLabelStyle(16));
             GUILayout.Space(22f);
             GUILayout.Label(_queueStatus, CenteredLabelStyle(20));
             int elapsed = Mathf.Max(0, Mathf.FloorToInt(Time.realtimeSinceStartup - _queueStartedAt));
