@@ -389,6 +389,8 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             GUILayout.Label("QUICK MATCH", CenteredLabelStyle(26));
             GUILayout.Space(12f);
             DrawBagSetDropdown("BAG SET", true, _quickPlayBagSetId, id => _quickPlayBagSetId = id);
+            GUILayout.Space(10f);
+            if (GUILayout.Button("CUSTOM GAMES", GUILayout.Height(54f))) RequestCustomLobbies();
             GUILayout.Space(12f);
             GUILayout.Label("Choose how many players should be in your game.", CenteredLabelStyle(16));
             GUILayout.Space(18f);
@@ -397,8 +399,6 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             if (GUILayout.Button("3 PLAYERS", GUILayout.Height(76f))) QuickPlay(3);
             if (GUILayout.Button("4 PLAYERS", GUILayout.Height(76f))) QuickPlay(4);
             GUI.enabled = true;
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button("CUSTOM GAMES", GUILayout.Height(64f))) RequestCustomLobbies();
         }
         GUILayout.Space(12f);
         if (_busy) GUILayout.Label("Connecting...", CenteredLabelStyle(14));
