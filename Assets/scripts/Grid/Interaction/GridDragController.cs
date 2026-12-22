@@ -178,9 +178,21 @@ public class GridDragController : MonoBehaviour
 
         if (!_isDragging)
         {
-            // Editing and manual spawning are not yet part of the multiplayer
-            // command set. Keep those local-only shortcuts from diverging state.
-            if (multiplayerActive) return;
+            // Mini-board editing is private to each player in multiplayer.
+            // Allow Delete/Backspace locally there, but never edit the shared board.
+            if (multiplayerActive)
+            {
+                bool deletePressed = Input.GetKeyDown(KeyCode.Delete);
+                bool backspacePressed = Input.GetKeyDown(KeyCode.Backspace);
+                if ((deletePressed || backspacePressed) &&
+                    FindBoardAtScreenPos(Input.mousePosition, out var editContext) &&
+                    multiplayer.GetBoardId(editContext.Board) == "mini")
+                {
+                    if (deletePressed) EditingActions.TryDeleteUnderCursor();
+                    if (backspacePressed) EditingActions.TryClearContentUnderCursor();
+                }
+                return;
+            }
 
             bool shiftHeld = Input.GetKey(KeyCode.LeftShift) ||
                              Input.GetKey(KeyCode.RightShift);
