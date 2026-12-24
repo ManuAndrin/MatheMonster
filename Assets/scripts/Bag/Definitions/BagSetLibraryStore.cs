@@ -147,6 +147,15 @@ public static class BagSetLibraryStore
                 BagManager manager = BagManager.Instance;
                 BagLibrary library = manager == null ? null :
                     (kind == BagKind.Regular ? manager.Library : manager.MonsterLibrary);
+                if (library == null)
+                {
+                    foreach (BagSetDefinition asset in _officialAssets)
+                    {
+                        if (asset == null) continue;
+                        library = kind == BagKind.Regular ? asset.regularLibrary : asset.monsterLibrary;
+                        if (library != null) break;
+                    }
+                }
                 if (library != null && index >= 0 && index < library.Count)
                     return library.GetName(index);
             }
