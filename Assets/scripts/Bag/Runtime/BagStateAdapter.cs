@@ -34,6 +34,54 @@ public static class BagStateAdapter
         };
     }
 
+
+    /// <summary>
+    /// Captures the two bag definitions referenced by a paired bag set.
+    /// Custom bag contents are copied into the match snapshot, so other
+    /// multiplayer clients do not need the host's local custom-bag files.
+    /// </summary>
+    public static GameBagState CaptureSet(BagManager manager, BagSetLibraryStore.SetData set)
+    {
+        if (manager == null) throw new ArgumentNullException(nameof(manager));
+        if (set == null) throw new ArgumentNullException(nameof(set));
+
+        return new GameBagState
+        {
+            regularEntries = CaptureSetReference(manager, BagKind.Regular, set.numberBag),
+            monsterEntries = CaptureSetReference(manager, BagKind.Monster, set.monsterBag)
+        };
+    }
+
+    private static MatheMonster.GameCore.BagEntryState[] CaptureSetReference(
+        BagManager manager, BagKind kind, string reference)
+    {
+        if (string.IsNullOrWhiteSpace(reference))
+            return Array.Empty<MatheMonster.GameCore.BagEntryState>();
+
+        if (reference.StartsWith("official:", StringComparison.Ordinal))
+        {
+            if (!int.TryParse(reference.Substring("official:".Length), out int index))
+                return Array.Empty<MatheMonster.GameCore.BagEntryState>();
+            BagLibrary library = kind == BagKind.Monster ? manager.MonsterLibrary : manager.Library;
+            return CaptureDefinition(library, index);
+        }
+
+        if (reference.StartsWith("custom:", StringComparison.Ordinal))
+        {
+            CustomBagLibraryStore.CustomBagData custom =
+                CustomBagLibraryStore.Find(reference.Substring("custom:".Length));
+            if (custom == null || custom.kind != kind || custom.entries == null)
+                return Array.Empty<MatheMonster.GameCore.BagEntryState>();
+
+            var entries = new List<(string content, int count)>();
+            foreach (CustomBagLibraryStore.CustomBagEntryData entry in custom.entries)
+                if (entry != null) entries.Add((entry.content, entry.count));
+            return CaptureEntries(entries);
+        }
+
+        return Array.Empty<MatheMonster.GameCore.BagEntryState>();
+    }
+
     private static MatheMonster.GameCore.BagEntryState[] CaptureDefinition(BagLibrary library, int index)
     {
         BagDefinition definition = library != null ? library.Get(index) : null;

@@ -31,6 +31,8 @@ public sealed class MatchSession
     private readonly bool _requireLobby;
     private readonly HashSet<string> _readyPlayers = new();
     private string _hostPlayerId = "";
+    private string _bagSetId = "default-level-one";
+    private string _bagSetName = "Level One";
     private bool _started;
 
     private readonly GameMatchState _state;
@@ -45,7 +47,9 @@ public sealed class MatchSession
         GameBoardState? initialSharedBoard = null,
         GameBagState? initialBag = null,
         int maxPlayers = 2,
-        bool requireLobby = false)
+        bool requireLobby = false,
+        string bagSetId = "default-level-one",
+        string bagSetName = "Level One")
     {
         if (maxPlayers < 2 || maxPlayers > 4)
             throw new ArgumentOutOfRangeException(nameof(maxPlayers), "Match capacity must be between 2 and 4.");
@@ -53,6 +57,8 @@ public sealed class MatchSession
         MatchId = matchId;
         _maxPlayers = maxPlayers;
         _requireLobby = requireLobby;
+        _bagSetId = string.IsNullOrWhiteSpace(bagSetId) ? "default-level-one" : bagSetId.Trim();
+        _bagSetName = string.IsNullOrWhiteSpace(bagSetName) ? "Level One" : bagSetName.Trim();
         _started = !requireLobby;
         _state = new GameMatchState
         {
@@ -213,6 +219,35 @@ public sealed class MatchSession
                     return;
                 }
                 _maxPlayers = command.maxPlayers;
+                await BroadcastLobbyStateAsync();
+                return;
+            }
+
+            if (command.type == GameProtocol.SetLobbyBagSet)
+            {
+                if (!_requireLobby || _started || playerId != _hostPlayerId)
+                {
+                    await SendErrorToPlayerAsync(playerId, "Only the host can change the bag set in an open custom lobby.");
+                    return;
+                }
+                if (string.IsNullOrWhiteSpace(command.bagSetId) || command.bagSetId.Length > 64 ||
+                    command.initialBag == null)
+                {
+                    await SendErrorToPlayerAsync(playerId, "Choose a valid bag set.");
+                    return;
+                }
+                if (!PlayModeStateValidator.ValidateSharedBoardAndBag(
+                        _state.sharedBoard, command.initialBag, out string bagSetError))
+                {
+                    await SendErrorToPlayerAsync(playerId, "Invalid bag set: " + bagSetError);
+                    return;
+                }
+
+                _bagSetId = command.bagSetId.Trim();
+                string cleanBagSetName = (command.bagSetName ?? "").Trim();
+                _bagSetName = string.IsNullOrEmpty(cleanBagSetName)
+                    ? "Custom bag set" : cleanBagSetName.Substring(0, Math.Min(64, cleanBagSetName.Length));
+                _state.bag = command.initialBag.Clone();
                 await BroadcastLobbyStateAsync();
                 return;
             }
@@ -412,7 +447,9 @@ public sealed class MatchSession
                 hostName = hostName,
                 players = _playerOrder.Select(id => _players.TryGetValue(id, out var player) ? player.Name : "Player").ToArray(),
                 currentPlayers = _players.Count,
-                maxPlayers = _maxPlayers
+                maxPlayers = _maxPlayers,
+                bagSetId = _bagSetId,
+                bagSetName = _bagSetName
             };
         }
         finally { _gate.Release(); }
@@ -486,6 +523,8 @@ public sealed class MatchSession
                 isReady = _readyPlayers.Contains(pair.Key),
                 lobbyStatus = "waiting",
                 maxPlayers = _maxPlayers,
+                bagSetId = _bagSetId,
+                bagSetName = _bagSetName,
                 players = _playerOrder.Select(id => _players.TryGetValue(id, out var p) ? p.Name : "Player").ToArray(),
                 playerIds = _playerOrder.ToArray(),
                 playerReady = _playerOrder.Select(id => _readyPlayers.Contains(id)).ToArray(),
@@ -606,6 +645,8 @@ public sealed class MatchSession
             isReady = _readyPlayers.Contains(playerId),
             lobbyStatus = "waiting",
             maxPlayers = _maxPlayers,
+            bagSetId = _bagSetId,
+            bagSetName = _bagSetName,
             players = _playerOrder.Select(id => _players.TryGetValue(id, out var p) ? p.Name : "Player").ToArray(),
             playerIds = _playerOrder.ToArray(),
             playerReady = _playerOrder.Select(id => _readyPlayers.Contains(id)).ToArray(),

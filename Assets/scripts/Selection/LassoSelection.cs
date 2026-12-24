@@ -619,10 +619,14 @@ public class LassoSelection : MonoBehaviour
                 foreach (var groupCell in MultiBallMonsterRuntime.GetGroupCells(board, groupId))
                     cellsToDelete.Add(groupCell);
 
+            bool protectBagBalls = GridDragController.IsBagBallLockedInPlay();
             foreach (var cell in cellsToDelete)
             {
                 var ball = board.GetOrNull(cell);
                 if (ball == null) continue;
+                // Bag and monster-bag tiles carry BagBallMarker.
+                if (protectBagBalls && ball.GetComponent<BagBallMarker>() != null)
+                    continue;
                 board.ClearBracket(cell);
                 board.Remove(cell);
                 if (ball.gameObject != null) Destroy(ball.gameObject);
@@ -635,10 +639,13 @@ public class LassoSelection : MonoBehaviour
             if (board == null) return;
             if (!_selection.TryGetValue(board, out var set) || set.Count == 0) return;
 
+            bool protectBagBalls = GridDragController.IsBagBallLockedInPlay();
             foreach (var cell in set)
             {
                 var ball = board.GetOrNull(cell);
                 if (ball == null) continue;
+                if (protectBagBalls && ball.GetComponent<BagBallMarker>() != null)
+                    continue;
                 ball.ClearContent();
             }
             Clear();

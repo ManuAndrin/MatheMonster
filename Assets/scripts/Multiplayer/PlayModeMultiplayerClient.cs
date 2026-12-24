@@ -57,6 +57,11 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     private string _playerName = "";
     private string _joinMatchId = "";
     private int _maxPlayers = 2;
+    private string _quickPlayBagSetId = "default-level-one";
+    private string _customCreateBagSetId = "default-level-one";
+    private string _lobbyBagSetId = "default-level-one";
+    private string _lobbyBagSetName = "Level One";
+    private bool _multiplayerBagSetsInitialized;
     private string _matchId = "";
     private string _playerId = "";
     private string _activePlayerId = "";
@@ -346,6 +351,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
 
     private void DrawMultiplayerMenu()
     {
+        EnsureMultiplayerBagSetSelections();
         GUI.color = new Color(0.035f, 0.05f, 0.07f, 0.98f);
         GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
         GUI.color = Color.white;
@@ -367,6 +373,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
         {
             GUILayout.Label("PLAYER: " + _playerName, CenteredLabelStyle(16));
             GUILayout.Label("QUICK PLAY", CenteredLabelStyle(26));
+            GUILayout.Label("BAG SET: " + GetBagSetName(_quickPlayBagSetId), CenteredLabelStyle(16));
             GUILayout.Space(22f);
             GUILayout.Label(_queueStatus, CenteredLabelStyle(20));
             int elapsed = Mathf.Max(0, Mathf.FloorToInt(Time.realtimeSinceStartup - _queueStartedAt));
@@ -381,6 +388,10 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             GUILayout.Space(12f);
             GUILayout.Label("QUICK MATCH", CenteredLabelStyle(26));
             GUILayout.Space(12f);
+            DrawBagSetDropdown("BAG SET", true, _quickPlayBagSetId, id => _quickPlayBagSetId = id);
+            GUILayout.Space(10f);
+            if (GUILayout.Button("CUSTOM GAMES", GUILayout.Height(54f))) RequestCustomLobbies();
+            GUILayout.Space(12f);
             GUILayout.Label("Choose how many players should be in your game.", CenteredLabelStyle(16));
             GUILayout.Space(18f);
             GUI.enabled = !_busy;
@@ -388,8 +399,6 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             if (GUILayout.Button("3 PLAYERS", GUILayout.Height(76f))) QuickPlay(3);
             if (GUILayout.Button("4 PLAYERS", GUILayout.Height(76f))) QuickPlay(4);
             GUI.enabled = true;
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button("CUSTOM GAMES", GUILayout.Height(64f))) RequestCustomLobbies();
         }
         GUILayout.Space(12f);
         if (_busy) GUILayout.Label("Connecting...", CenteredLabelStyle(14));
@@ -401,7 +410,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             GUI.color = Color.white;
         }
         GUILayout.Space(8f);
-        if (GUILayout.Button("← MAIN MENU", GUILayout.Height(46f)))
+        if (GUILayout.Button("← BACK", GUILayout.Height(46f)))
             ReturnToMainMenu();
         GUILayout.EndArea();
     }
@@ -472,6 +481,8 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     {
         GUILayout.Label("CUSTOM GAMES", CenteredLabelStyle(26));
         GUILayout.Space(12f);
+        DrawBagSetDropdown("BAG SET FOR NEW LOBBY", false, _customCreateBagSetId, id => _customCreateBagSetId = id);
+        GUILayout.Space(10f);
         GUILayout.BeginHorizontal();
         if (GUILayout.Button("Refresh", GUILayout.Height(42f))) RequestCustomLobbies();
         if (GUILayout.Button("Create Custom Game", GUILayout.Height(42f))) CreateCustomGame();
@@ -491,6 +502,7 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
                 if (lobby == null) continue;
                 GUILayout.BeginVertical(GUI.skin.box);
                 GUILayout.Label(lobby.hostName + "'s game  (" + lobby.currentPlayers + " / " + lobby.maxPlayers + ")");
+                GUILayout.Label("Bag set: " + (string.IsNullOrEmpty(lobby.bagSetName) ? "Unknown" : lobby.bagSetName));
                 GUILayout.Label(lobby.players == null ? "" : string.Join(", ", lobby.players));
                 if (GUILayout.Button("Join", GUILayout.Height(42f))) JoinCustomLobby(lobby.matchId);
                 GUILayout.EndVertical();
@@ -514,7 +526,14 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             string role = i < _lobbyPlayerIds.Length && _lobbyPlayerIds[i] == _lobbyHostPlayerId ? "  (HOST)" : "";
             GUILayout.Label("• " + _lobbyPlayers[i] + role + (connected ? "" : "  — reconnecting"));
         }
-        GUILayout.Space(20f);
+        GUILayout.Space(14f);
+        GUILayout.Label("BAG SET", CenteredLabelStyle(15));
+        if (_isHost)
+            DrawBagSetDropdown("SELECTED SET", false, _lobbyBagSetId, SetLobbyBagSet);
+        else
+            GUILayout.Label(string.IsNullOrEmpty(_lobbyBagSetName) ? "Unknown" : _lobbyBagSetName,
+                CenteredLabelStyle(20));
+        GUILayout.Space(12f);
         if (_isHost)
         {
             GUILayout.Label("MAXIMUM PLAYERS");
@@ -635,6 +654,11 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             _lastError = "Play Mode is not fully initialized yet.";
             return;
         }
+        if (BagSetLibraryStore.Find(_customCreateBagSetId) == null)
+        {
+            _lastError = "Choose a valid bag set for the custom lobby.";
+            return;
+        }
 
         try
         {
@@ -652,7 +676,10 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
                 maxPlayers = _maxPlayers,
                 initialSharedBoard = initialMatch.sharedBoard,
                 initialPrivatePlayerState = initialPlayer,
-                initialBag = BagStateAdapter.Capture(BagManager.Instance)
+                bagSetId = _customCreateBagSetId,
+                bagSetName = GetBagSetName(_customCreateBagSetId),
+                initialBag = BagStateAdapter.CaptureSet(
+                    BagManager.Instance, BagSetLibraryStore.Find(_customCreateBagSetId))
             };
 
             await ConnectAndSendAsync(request);
@@ -685,6 +712,12 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     public async void QuickPlay(int capacity)
     {
         if (_busy || _connectionRequested || IsConnected || (capacity != 2 && capacity != 3 && capacity != 4)) return;
+        BagSetLibraryStore.SetData selectedSet = BagSetLibraryStore.Find(_quickPlayBagSetId);
+        if (selectedSet == null || !selectedSet.isDefault)
+        {
+            _lastError = "Quick Play only supports the default bag sets.";
+            return;
+        }
         if (_context == null || _context.MainBoard == null || _context.MiniBoard == null ||
             _context.Rack == null || BagManager.Instance == null)
         {
@@ -706,9 +739,12 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
                 type = GameProtocol.JoinQueue,
                 playerName = CleanPlayerName(),
                 queueKind = capacity == 2 ? GameProtocol.QuickPlayTwo : capacity == 3 ? GameProtocol.QuickPlayThree : GameProtocol.QuickPlayFour,
+                bagSetId = _quickPlayBagSetId,
+                bagSetName = GetBagSetName(_quickPlayBagSetId),
                 initialSharedBoard = initialMatch.sharedBoard,
                 initialPrivatePlayerState = initialPlayer,
-                initialBag = BagStateAdapter.CaptureOfficial(BagManager.Instance)
+                initialBag = BagStateAdapter.CaptureSet(
+                    BagManager.Instance, BagSetLibraryStore.Find(_quickPlayBagSetId))
             };
 
             _queueStartedAt = Time.realtimeSinceStartup;
@@ -780,6 +816,84 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
     {
         if (!_inLobby || !_isHost || capacity < 2 || capacity > 4 || capacity < _lobbyPlayers.Length) return;
         SendLobbyCommand(new ClientMessage { type = GameProtocol.SetLobbyCapacity, matchId = _matchId, maxPlayers = capacity });
+    }
+
+    public void SetLobbyBagSet(string bagSetId)
+    {
+        if (!_inLobby || !_isHost || string.IsNullOrWhiteSpace(bagSetId) ||
+            BagSetLibraryStore.Find(bagSetId) == null || BagManager.Instance == null)
+            return;
+
+        BagSetLibraryStore.SetData set = BagSetLibraryStore.Find(bagSetId);
+        GameBagState selectedBag = BagStateAdapter.CaptureSet(BagManager.Instance, set);
+        SendLobbyCommand(new ClientMessage
+        {
+            type = GameProtocol.SetLobbyBagSet,
+            matchId = _matchId,
+            bagSetId = set.id,
+            bagSetName = set.displayName,
+            initialBag = selectedBag
+        });
+    }
+
+    private void EnsureMultiplayerBagSetSelections()
+    {
+        if (_multiplayerBagSetsInitialized) return;
+        var sets = BagSetLibraryStore.Sets;
+        string saved = PlayerPrefs.GetString("SelectedBagSetId", "default-level-one");
+        BagSetLibraryStore.SetData selected = BagSetLibraryStore.Find(saved);
+        if (selected == null) selected = BagSetLibraryStore.Find("default-level-one");
+        if (selected != null)
+        {
+            _quickPlayBagSetId = selected.isDefault ? selected.id : "default-level-one";
+            _customCreateBagSetId = selected.id;
+        }
+        _multiplayerBagSetsInitialized = true;
+    }
+
+    private string GetBagSetName(string id)
+    {
+        BagSetLibraryStore.SetData set = BagSetLibraryStore.Find(id);
+        return set == null ? "Unknown set" : set.displayName;
+    }
+
+    private string _openBagSetDropdown = "";
+    private Vector2 _bagSetDropdownScroll;
+
+    private void DrawBagSetDropdown(
+        string label, bool defaultsOnly, string selectedId, Action<string> onSelected)
+    {
+        BagSetLibraryStore.SetData selected = BagSetLibraryStore.Find(selectedId);
+        GUILayout.BeginVertical(GUI.skin.box);
+        GUILayout.BeginHorizontal();
+        GUILayout.Label(label, GUILayout.Width(170f), GUILayout.Height(40f));
+        string arrow = _openBagSetDropdown == label ? "  ▲" : "  ▼";
+        if (GUILayout.Button((selected == null ? "Select bag set" : selected.displayName) + arrow,
+            GUILayout.Height(40f), GUILayout.ExpandWidth(true)))
+        {
+            _openBagSetDropdown = _openBagSetDropdown == label ? "" : label;
+        }
+        GUILayout.EndHorizontal();
+
+        if (_openBagSetDropdown == label)
+        {
+            _bagSetDropdownScroll = GUILayout.BeginScrollView(
+                _bagSetDropdownScroll, GUILayout.Height(Mathf.Min(190f, 38f * BagSetLibraryStore.Sets.Count)));
+            foreach (BagSetLibraryStore.SetData set in BagSetLibraryStore.Sets)
+            {
+                if (set == null || (defaultsOnly && !set.isDefault)) continue;
+                bool isSelected = set.id == selectedId;
+                GUI.backgroundColor = isSelected ? new Color(0.35f, 0.75f, 0.65f) : Color.white;
+                if (GUILayout.Button(set.displayName, GUILayout.Height(34f)))
+                {
+                    onSelected?.Invoke(set.id);
+                    _openBagSetDropdown = "";
+                }
+                GUI.backgroundColor = Color.white;
+            }
+            GUILayout.EndScrollView();
+        }
+        GUILayout.EndVertical();
     }
 
     public async void LeaveQueue()
@@ -1105,6 +1219,8 @@ public sealed class PlayModeMultiplayerClient : MonoBehaviour
             _isHost = message.isHost;
             _isReady = message.isReady;
             _lobbyCapacity = message.maxPlayers;
+            _lobbyBagSetId = message.bagSetId;
+            _lobbyBagSetName = message.bagSetName;
             _lobbyPlayers = message.players ?? Array.Empty<string>();
             _lobbyPlayerIds = message.playerIds ?? Array.Empty<string>();
             _lobbyHostPlayerId = message.hostPlayerId;

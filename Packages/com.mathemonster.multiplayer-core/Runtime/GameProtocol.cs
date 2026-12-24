@@ -16,6 +16,8 @@ namespace MatheMonster.Multiplayer
         public int maxPlayers = 2;
         public string resumeToken = "";
         public string queueKind = "";
+        public string bagSetId = "";
+        public string bagSetName = "";
         public bool ready;
         public string commandId = "";
         public long expectedRevision = -1;
@@ -68,6 +70,8 @@ namespace MatheMonster.Multiplayer
         public string resumeToken = "";
         public string lobbyStatus = "";
         public string queueKind = "";
+        public string bagSetId = "";
+        public string bagSetName = "";
         public int maxPlayers;
         public bool isHost;
         public bool isReady;
@@ -93,6 +97,8 @@ namespace MatheMonster.Multiplayer
         public string[] players = new string[0];
         public int currentPlayers;
         public int maxPlayers;
+        public string bagSetId = "";
+        public string bagSetName = "";
     }
 
     [System.Serializable]
@@ -184,7 +190,13 @@ namespace MatheMonster.Multiplayer
             }
         }
 
-        public const int CurrentVersion = 3;
+        public static bool IsDefaultQuickPlayBagSet(string id)
+        {
+            return id == "default-level-one" || id == "default-level-two" ||
+                   id == "default-scrabble" || id == "default-all-symbols";
+        }
+
+        public const int CurrentVersion = 4;
 
         public const string CreateMatch = "create-match";
         public const string JoinMatch = "join-match";
@@ -197,6 +209,7 @@ namespace MatheMonster.Multiplayer
         public const string ListLobbies = "list-lobbies";
         public const string LobbyList = "lobby-list";
         public const string SetLobbyCapacity = "set-lobby-capacity";
+        public const string SetLobbyBagSet = "set-lobby-bag-set";
         public const string LobbyState = "lobby-state";
         public const string QueueState = "queue-state";
         public const string MatchStarted = "match-started";
