@@ -121,12 +121,15 @@ public static class ModeLayerBuilder
         BuildBagButtons(ctx, canvasRoot.transform);
         BuildActionStrip(ctx, canvasRoot.transform);
 
-        // Single-player Play gets a small context menu. Dev and multiplayer
+        // Single-player Play gets a compact Clear Mini button beside the
+        // calculator, plus a context menu for copy/paste. Dev and multiplayer
         // keep their existing menu/input behaviour.
-        GameMode activeMode = GameModeHost.CurrentMode;
-        if (activeMode is PlayMode &&
-            PendingGameLaunch.Mode != PendingGameLaunch.LaunchMode.Multiplayer)
+        bool isSinglePlayerPlay = GameModeHost.CurrentMode is PlayMode &&
+            PendingGameLaunch.Mode != PendingGameLaunch.LaunchMode.Multiplayer;
+        if (isSinglePlayerPlay)
         {
+            miniWindow.CreateClearMiniButton(canvasRoot.transform);
+
             var menuObject = new GameObject("PlayContextMenu");
             menuObject.transform.SetParent(canvasRoot.transform, false);
             var playMenu = menuObject.AddComponent<PlayMenuUI>();
