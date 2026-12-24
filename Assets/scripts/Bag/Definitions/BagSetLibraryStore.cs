@@ -5,14 +5,14 @@ using UnityEngine;
 
 /// <summary>
 /// Combines immutable official set assets with locally saved custom sets.
-/// Official assets are loaded from Resources/BagSets; BagSets.json stores
-/// custom sets only. Legacy default entries in old saves are ignored.
+/// Official assets are read from the central BagSetLibrary asset in
+/// Assets/Prefabs/Libraries/Bag Sets; BagSets.json stores custom sets only.
 /// </summary>
 public static class BagSetLibraryStore
 {
     private const int CurrentVersion = 1;
     private const string FileName = "BagSets.json";
-    private const string ResourcesPath = "BagSets";
+    private const string LibraryReferencePath = "BagSetLibraryReference";
 
     private static Data _data;
     private static BagSetDefinition[] _officialAssets = Array.Empty<BagSetDefinition>();
@@ -180,7 +180,16 @@ public static class BagSetLibraryStore
         if (_data != null) return;
 
         _data = new Data();
-        _officialAssets = Resources.LoadAll<BagSetDefinition>(ResourcesPath);
+        BagSetLibraryReference libraryReference =
+            Resources.Load<BagSetLibraryReference>(LibraryReferencePath);
+        BagSetDefinition[] configuredSets =
+            libraryReference != null && libraryReference.library != null
+                ? libraryReference.library.sets
+                : null;
+        _officialAssets = configuredSets != null
+            ? (BagSetDefinition[])configuredSets.Clone()
+            : Array.Empty<BagSetDefinition>();
+
         Array.Sort(_officialAssets, (a, b) =>
         {
             if (a == null) return b == null ? 0 : 1;
@@ -223,8 +232,10 @@ public static class BagSetLibraryStore
         if (removed > 0) Save();
 
         RefreshSets();
-        if (_officialAssets.Length == 0)
-            Debug.LogWarning("[BagSetLibraryStore] No official BagSetDefinition assets were found in Resources/BagSets.");
+        if (libraryReference == null || libraryReference.library == null)
+            Debug.LogError("[BagSetLibraryStore] Missing Resources/BagSetLibraryReference or its BagSetLibrary assignment.");
+        else if (_officialAssets.Length == 0)
+            Debug.LogWarning("[BagSetLibraryStore] The BagSetLibrary asset contains no official sets.");
     }
 
     private static void RefreshSets()
