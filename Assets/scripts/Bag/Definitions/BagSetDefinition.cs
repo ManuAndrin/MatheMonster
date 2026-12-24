@@ -12,6 +12,8 @@ public class BagSetDefinition : ScriptableObject
 
     public string displayName = "New Set";
     public int sortOrder;
+    public BagLibrary regularLibrary;
+    public BagLibrary monsterLibrary;
     public BagDefinition regularBag;
     public BagDefinition monsterBag;
 }
