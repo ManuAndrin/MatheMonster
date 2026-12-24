@@ -502,7 +502,7 @@ public class MainMenuUI : MonoBehaviour
     private void DrawIndividualBagsTab(Rect body, BagKind kind)
     {
         BagManager manager = BagManager.Instance;
-        BagLibrary library = manager == null ? null : (kind == BagKind.Monster ? manager.MonsterLibrary : manager.Library);
+        BagLibrary library = BagSetLibraryStore.GetOfficialLibrary(kind);
         string title = kind == BagKind.Monster ? "Monster Bags" : "Normal Bags";
         float leftWidth = Mathf.Clamp(body.width * 0.24f, 180f, 250f);
         Rect left = new Rect(body.x, body.y, leftWidth, body.height);
@@ -694,8 +694,7 @@ public class MainMenuUI : MonoBehaviour
         if (reference.StartsWith("official:"))
         {
             int index;
-            BagLibrary library = manager == null ? null :
-                (kind == BagKind.Monster ? manager.MonsterLibrary : manager.Library);
+            BagLibrary library = BagSetLibraryStore.GetOfficialLibrary(kind);
             if (int.TryParse(reference.Substring("official:".Length), out index) &&
                 library != null && index >= 0 && index < library.Count)
                 return library.GetName(index);
@@ -787,8 +786,7 @@ public class MainMenuUI : MonoBehaviour
         if (definition == null && reference.StartsWith("official:"))
         {
             int index;
-            BagLibrary library = manager == null ? null :
-                (kind == BagKind.Monster ? manager.MonsterLibrary : manager.Library);
+            BagLibrary library = BagSetLibraryStore.GetOfficialLibrary(kind);
             if (int.TryParse(reference.Substring("official:".Length), out index) &&
                 library != null && index >= 0 && index < library.Count)
                 definition = library.Get(index);
@@ -840,8 +838,7 @@ public class MainMenuUI : MonoBehaviour
         }
 
         BagManager manager = BagManager.Instance;
-        BagLibrary library = manager == null ? null :
-            (kind == BagKind.Monster ? manager.MonsterLibrary : manager.Library);
+        BagLibrary library = BagSetLibraryStore.GetOfficialLibrary(kind);
         int officialCount = library != null ? library.Count : 0;
         int customCount = 0;
         foreach (var bag in CustomBagLibraryStore.Bags)
@@ -1413,8 +1410,8 @@ public class MainMenuUI : MonoBehaviour
     {
         EnsureGeneratedLibraryTilesLoaded();
         var catalog = new List<BagLibraryTile>();
-        AddLibraryTiles(catalog, manager == null ? null : manager.Library);
-        AddLibraryTiles(catalog, manager == null ? null : manager.MonsterLibrary);
+        AddLibraryTiles(catalog, BagSetLibraryStore.GetOfficialLibrary(BagKind.Regular));
+        AddLibraryTiles(catalog, BagSetLibraryStore.GetOfficialLibrary(BagKind.Monster));
 
         // Custom bags can contain arbitrary user-created tiles. Keep those
         // discoverable in the shared library regardless of which bag holds them.
