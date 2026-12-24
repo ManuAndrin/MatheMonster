@@ -982,8 +982,7 @@ public class MainMenuUI : MonoBehaviour
         if (custom != null) bagName = custom.displayName;
         else if (_selectedOfficialBagIndex >= 0)
         {
-            BagLibrary library = manager == null ? null :
-                (kind == BagKind.Monster ? manager.MonsterLibrary : manager.Library);
+            BagLibrary library = BagSetLibraryStore.GetOfficialLibrary(kind);
             if (library != null && _selectedOfficialBagIndex < library.Count)
             {
                 official = library.Get(_selectedOfficialBagIndex);
