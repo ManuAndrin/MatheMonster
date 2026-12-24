@@ -442,8 +442,7 @@ public class MainMenuUI : MonoBehaviour
 
     private void DrawBagSetOverviewSlot(Rect rect, BagSetLibraryStore.SetData set, BagKind kind, Color color)
     {
-        string reference = BagSetLibraryStore.GetBag(set, kind);
-        string bagName = string.IsNullOrEmpty(reference) ? "Empty" : GetBagReferenceName(BagManager.Instance, kind, reference);
+        string bagName = BagSetLibraryStore.GetBagDisplayName(set, kind);
         Color old = GUI.backgroundColor;
         GUI.backgroundColor = color;
         GUI.Box(rect, bagName, _sideButtonStyle);
@@ -467,7 +466,7 @@ public class MainMenuUI : MonoBehaviour
         }
 
         GUI.Label(new Rect(body.x + 104f, body.y, body.width - 230f, 36f), set.displayName, _sectionStyle);
-        if (GUI.Button(new Rect(body.xMax - 116f, body.y, 108f, 32f), "Edit", _sideButtonStyle))
+        if (GUI.Button(new Rect(body.xMax - 116f, body.y, 108f, 32f), "Copy Set", _sideButtonStyle))
             BeginSetCopy(set);
         if (!set.isDefault)
         {
@@ -503,7 +502,7 @@ public class MainMenuUI : MonoBehaviour
     private void DrawIndividualBagsTab(Rect body, BagKind kind)
     {
         BagManager manager = BagManager.Instance;
-        BagLibrary library = manager == null ? null : (kind == BagKind.Monster ? manager.MonsterLibrary : manager.Library);
+        BagLibrary library = BagSetLibraryStore.GetOfficialLibrary(kind);
         string title = kind == BagKind.Monster ? "Monster Bags" : "Normal Bags";
         float leftWidth = Mathf.Clamp(body.width * 0.24f, 180f, 250f);
         Rect left = new Rect(body.x, body.y, leftWidth, body.height);
@@ -578,6 +577,22 @@ public class MainMenuUI : MonoBehaviour
     private void DrawBagSetSidePanel(Rect rect, BagSetLibraryStore.SetData set, BagKind kind, string title)
     {
         string reference = BagSetLibraryStore.GetBag(set, kind);
+
+        // Official set contents and pairings come only from their assets.
+        // They can be inspected, but not replaced, removed, or edited here.
+        if (set.isDefault)
+        {
+            GUI.Box(rect, GUIContent.none, _panelBoxStyle);
+            GUI.Label(new Rect(rect.x + 14f, rect.y + 12f, rect.width - 28f, 34f), title, _sectionStyle);
+            GUI.Label(new Rect(rect.x + 16f, rect.y + 48f, rect.width - 32f, 36f),
+                BagSetLibraryStore.GetBagDisplayName(set, kind), _sectionStyle);
+            DrawBagSlotPreview(new Rect(rect.x + 14f, rect.y + 88f, rect.width - 28f, 76f),
+                kind, reference, set);
+            GUI.Label(new Rect(rect.x + 14f, rect.yMax - 44f, rect.width - 28f, 36f),
+                "Official asset — read-only. Copy this set to customize it.", _hintStyle);
+            return;
+        }
+
         if (_bagPickerOpen && _bagPickerKind == kind)
         {
             DrawBagPicker(rect, set, kind);
@@ -650,8 +665,8 @@ public class MainMenuUI : MonoBehaviour
     {
         BagManager manager = BagManager.Instance;
         if (manager == null || manager.IsOnline || set == null) return;
-        ApplyBagReference(manager, BagKind.Regular, set.numberBag);
-        ApplyBagReference(manager, BagKind.Monster, set.monsterBag);
+        ApplyBagReference(manager, BagKind.Regular, BagSetLibraryStore.GetBag(set, BagKind.Regular));
+        ApplyBagReference(manager, BagKind.Monster, BagSetLibraryStore.GetBag(set, BagKind.Monster));
     }
 
     private void ApplyBagReference(BagManager manager, BagKind kind, string reference)
@@ -679,8 +694,7 @@ public class MainMenuUI : MonoBehaviour
         if (reference.StartsWith("official:"))
         {
             int index;
-            BagLibrary library = manager == null ? null :
-                (kind == BagKind.Monster ? manager.MonsterLibrary : manager.Library);
+            BagLibrary library = BagSetLibraryStore.GetOfficialLibrary(kind);
             if (int.TryParse(reference.Substring("official:".Length), out index) &&
                 library != null && index >= 0 && index < library.Count)
                 return library.GetName(index);
@@ -698,7 +712,18 @@ public class MainMenuUI : MonoBehaviour
         GUI.Box(rect, GUIContent.none, _panelBoxStyle);
         GUI.Label(new Rect(rect.x + 8f, rect.y + 8f, rect.width - 16f, 32f), title, _sectionStyle);
         string reference = BagSetLibraryStore.GetBag(set, kind);
-        string bagName = GetBagReferenceName(BagManager.Instance, kind, reference);
+        string bagName = BagSetLibraryStore.GetBagDisplayName(set, kind);
+
+        if (set.isDefault)
+        {
+            GUI.Label(new Rect(rect.x + 12f, rect.y + 54f, rect.width - 24f, 42f), bagName, _sectionStyle);
+            DrawBagSlotPreview(new Rect(rect.x + 12f, rect.y + 98f, rect.width - 24f, 72f),
+                kind, reference, set);
+            GUI.Label(new Rect(rect.x + 12f, rect.yMax - 42f, rect.width - 24f, 34f),
+                "Official bag — read-only.", _hintStyle);
+            return;
+        }
+
         if (string.IsNullOrEmpty(reference))
         {
             GUI.Label(new Rect(rect.x + 12f, rect.y + 58f, rect.width - 24f, 42f),
@@ -715,7 +740,7 @@ public class MainMenuUI : MonoBehaviour
         }
 
         GUI.Label(new Rect(rect.x + 12f, rect.y + 54f, rect.width - 24f, 42f), bagName, _sectionStyle);
-        DrawBagSlotPreview(new Rect(rect.x + 12f, rect.y + 98f, rect.width - 24f, 72f), kind, reference);
+        DrawBagSlotPreview(new Rect(rect.x + 12f, rect.y + 98f, rect.width - 24f, 72f), kind, reference, set);
         if (GUI.Button(new Rect(rect.x + 12f, rect.y + 176f, rect.width - 24f, 34f), "Edit Bag", _sideButtonStyle))
         {
             OpenBagReference(kind, reference);
@@ -750,16 +775,17 @@ public class MainMenuUI : MonoBehaviour
         }
     }
 
-    private void DrawBagSlotPreview(Rect rect, BagKind kind, string reference)
+    private void DrawBagSlotPreview(Rect rect, BagKind kind, string reference,
+        BagSetLibraryStore.SetData set = null)
     {
-        BagDefinition definition = null;
+        BagDefinition definition = set != null && set.isDefault
+            ? BagSetLibraryStore.GetOfficialDefinition(set, kind)
+            : null;
         CustomBagLibraryStore.CustomBagData custom = null;
-        BagManager manager = BagManager.Instance;
-        if (reference.StartsWith("official:"))
+        if (definition == null && reference.StartsWith("official:"))
         {
             int index;
-            BagLibrary library = manager == null ? null :
-                (kind == BagKind.Monster ? manager.MonsterLibrary : manager.Library);
+            BagLibrary library = BagSetLibraryStore.GetOfficialLibrary(kind);
             if (int.TryParse(reference.Substring("official:".Length), out index) &&
                 library != null && index >= 0 && index < library.Count)
                 definition = library.Get(index);
@@ -801,6 +827,12 @@ public class MainMenuUI : MonoBehaviour
 
     private void DrawBagPicker(Rect rect, BagSetLibraryStore.SetData set, BagKind kind)
     {
+        if (set == null || set.isDefault)
+        {
+            _bagPickerOpen = false;
+            return;
+        }
+
         GUI.Box(rect, GUIContent.none, _panelBoxStyle);
         GUI.Label(new Rect(rect.x + 12f, rect.y + 8f, rect.width - 124f, 36f),
             "Add " + (kind == BagKind.Monster ? "Monster" : "Number") + " Bag", _sectionStyle);
@@ -810,9 +842,7 @@ public class MainMenuUI : MonoBehaviour
             return;
         }
 
-        BagManager manager = BagManager.Instance;
-        BagLibrary library = manager == null ? null :
-            (kind == BagKind.Monster ? manager.MonsterLibrary : manager.Library);
+        BagLibrary library = BagSetLibraryStore.GetOfficialLibrary(kind);
         int officialCount = library != null ? library.Count : 0;
         int customCount = 0;
         foreach (var bag in CustomBagLibraryStore.Bags)
@@ -957,8 +987,7 @@ public class MainMenuUI : MonoBehaviour
         if (custom != null) bagName = custom.displayName;
         else if (_selectedOfficialBagIndex >= 0)
         {
-            BagLibrary library = manager == null ? null :
-                (kind == BagKind.Monster ? manager.MonsterLibrary : manager.Library);
+            BagLibrary library = BagSetLibraryStore.GetOfficialLibrary(kind);
             if (library != null && _selectedOfficialBagIndex < library.Count)
             {
                 official = library.Get(_selectedOfficialBagIndex);
@@ -974,7 +1003,8 @@ public class MainMenuUI : MonoBehaviour
         }
 
         GUI.Label(new Rect(right.x + 16f, right.y + 8f, right.width - 126f, 34f), bagName, _sectionStyle);
-        if (GUI.Button(new Rect(right.xMax - 102f, right.y + 8f, 86f, 28f), "Edit", _sideButtonStyle))
+        if (GUI.Button(new Rect(right.xMax - 102f, right.y + 8f, 86f, 28f),
+            custom != null ? "Copy Bag" : "Copy to Custom", _sideButtonStyle))
         {
             string editSourceReference = custom != null
                 ? "custom:" + custom.id
@@ -1003,7 +1033,7 @@ public class MainMenuUI : MonoBehaviour
         }
 
         BagSetLibraryStore.SetData ownerSet = BagSetLibraryStore.Find(_selectedBagSetId);
-        if (ownerSet != null)
+        if (ownerSet != null && !ownerSet.isDefault)
         {
             if (GUI.Button(new Rect(right.x + 16f, top, 112f, 28f), "Replace Bag", _sideButtonStyle))
             {
@@ -1019,7 +1049,7 @@ public class MainMenuUI : MonoBehaviour
                 return;
             }
         }
-        top += ownerSet != null ? 34f : 4f;
+        top += ownerSet != null && !ownerSet.isDefault ? 34f : 4f;
 
         float gap = 10f;
         float panelWidth = showLibrary ? (right.width - 30f - gap) * 0.5f : right.width - 20f;
@@ -1203,9 +1233,7 @@ public class MainMenuUI : MonoBehaviour
         {
             int index;
             if (!int.TryParse(reference.Substring("official:".Length), out index)) return null;
-            BagManager manager = BagManager.Instance;
-            BagLibrary library = manager == null ? null :
-                (kind == BagKind.Monster ? manager.MonsterLibrary : manager.Library);
+            BagLibrary library = BagSetLibraryStore.GetOfficialLibrary(kind);
             BagDefinition definition = library != null ? library.Get(index) : null;
             if (definition == null || definition.entries == null) return null;
             foreach (var entry in definition.entries)
@@ -1383,8 +1411,8 @@ public class MainMenuUI : MonoBehaviour
     {
         EnsureGeneratedLibraryTilesLoaded();
         var catalog = new List<BagLibraryTile>();
-        AddLibraryTiles(catalog, manager == null ? null : manager.Library);
-        AddLibraryTiles(catalog, manager == null ? null : manager.MonsterLibrary);
+        AddLibraryTiles(catalog, BagSetLibraryStore.GetOfficialLibrary(BagKind.Regular));
+        AddLibraryTiles(catalog, BagSetLibraryStore.GetOfficialLibrary(BagKind.Monster));
 
         // Custom bags can contain arbitrary user-created tiles. Keep those
         // discoverable in the shared library regardless of which bag holds them.

@@ -248,12 +248,12 @@ public static class BagDefinitionFiller
         Add(def, "100", 1);
         Add(def, "9.8", 1);
         Add(def, "343", 1);
-        Add(def, "12", 1);
-        Add(def, "24", 1);
+        Add(def, "89", 1);
+        Add(def, "12.4", 1);
         Add(def, "60", 1);
         Add(def, "90", 1);
         Add(def, "360", 1);
-        Add(def, "21", 1);
+        Add(def, "76", 1);
         Add(def, "496", 1);
     }
 
@@ -263,42 +263,46 @@ public static class BagDefinitionFiller
 
     private static void LevelTwo(BagDefinition def)
     {
-        Add(def, "1", 9);
-        Add(def, "2", 8);
-        Add(def, "3", 7);
-        Add(def, "4", 4);
-        Add(def, "5", 3);
-        Add(def, "6", 2);
-        Add(def, "7", 2);
-        Add(def, "8", 2);
-        Add(def, "9", 2);
+        Add(def, "1", 5);
+        Add(def, "2", 4);
+        Add(def, "3", 2);
+        Add(def, "4", 2);
+        Add(def, "5", 1);
+        Add(def, "6", 0);
+        Add(def, "7", 0);
+        Add(def, "8", 1);
+        Add(def, "9", 0);
 
         Add(def, "-1", 2);
-        Add(def, "-2", 2);
+        Add(def, "-2", 1);
         Add(def, "-3", 1);
-        Add(def, "-4", 1);
-        Add(def, "-5", 1);
+        Add(def, "-4", 0);
+        Add(def, "-5", 0);
 
         Add(def, "/2", 2);
+        Add(def, "/3", 1);
+        Add(def, "/4", 1);
         Add(def, "e", 2);
         Add(def, "pi", 2);
         Add(def, "x", 2);
         Add(def, "y", 2);
 
-        Add(def, "+", 9);
-        Add(def, "-", 6);
+        Add(def, "+", 4);
+        Add(def, "-", 4);
         Add(def, "*", 8);
         Add(def, "/", 4);
-        Add(def, "^", 3);
+        Add(def, "^", 4);
         Add(def, "^2", 2);
         Add(def, "^3", 1);
+        Add(def, "√2", 1);
+        Add(def, "√5", 1);
 
         Add(def, "sin", 2);
         Add(def, "cos", 2);
         Add(def, "tan", 1);
         Add(def, "log", 1);
         Add(def, "ln", 1);
-        Add(def, "root", 2);
+        Add(def, "root", 4);
         Add(def, "=", 12);
     }
 
@@ -312,20 +316,14 @@ public static class BagDefinitionFiller
         Add(def, "φ", 1);
         Add(def, "37", 1);
         Add(def, "7.5", 1);
-        Add(def, "√2", 1);
         Add(def, "100", 1);
-        Add(def, "√3", 1);
-        Add(def, "√5", 1);
         Add(def, "9.8", 1);
         Add(def, "sin 60", 1);
         Add(def, "tan 30", 1);
         Add(def, "343", 1);
-        Add(def, "12", 1);
-        Add(def, "24", 1);
         Add(def, "60", 1);
         Add(def, "90", 1);
         Add(def, "360", 1);
-        Add(def, "21", 1);
         Add(def, "496", 1);
         Add(def, "2 + √3", 1);
     }

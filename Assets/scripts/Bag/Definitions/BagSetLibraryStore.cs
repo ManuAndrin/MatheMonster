@@ -4,19 +4,26 @@ using System.IO;
 using UnityEngine;
 
 /// <summary>
-/// Local paired bag sets. Each set has an independent Number and Monster slot.
-/// References use "official:<index>", "custom:<id>", or an empty string.
+/// Combines immutable official set assets with locally saved custom sets.
+/// Official assets are loaded from Resources/BagSets; BagSets.json stores
+/// custom sets only. Legacy default entries in old saves are ignored.
 /// </summary>
 public static class BagSetLibraryStore
 {
     private const int CurrentVersion = 1;
     private const string FileName = "BagSets.json";
+    private const string ResourcesPath = "BagSets";
+
     private static Data _data;
+    private static BagSetDefinition[] _officialAssets = Array.Empty<BagSetDefinition>();
+    private static List<SetData> _allSets = new List<SetData>();
 
     [Serializable]
     public sealed class Data
     {
         public int version = CurrentVersion;
+        // Kept as "sets" so existing custom BagSets.json files remain compatible.
+        // Official entries are filtered out and never written back.
         public List<SetData> sets = new List<SetData>();
     }
 
@@ -28,31 +35,42 @@ public static class BagSetLibraryStore
         public bool isDefault;
         public string numberBag = "";
         public string monsterBag = "";
+
+        [NonSerialized] public BagLibrary regularLibrary;
+        [NonSerialized] public BagLibrary monsterLibrary;
+        [NonSerialized] public BagDefinition regularDefinition;
+        [NonSerialized] public BagDefinition monsterDefinition;
     }
 
-    public static IReadOnlyList<SetData> Sets { get { EnsureLoaded(); return _data.sets; } }
+    public static IReadOnlyList<SetData> Sets
+    {
+        get { EnsureLoaded(); RefreshSets(); return _allSets; }
+    }
 
     public static SetData Find(string id)
     {
         EnsureLoaded();
-        return _data.sets.Find(s => s != null && s.id == id);
+        RefreshSets();
+        return _allSets.Find(s => s != null && s.id == id);
     }
 
     public static SetData Create(string name)
     {
         EnsureLoaded();
-        var set = new SetData {
+        var set = new SetData
+        {
             id = Guid.NewGuid().ToString("N"),
             displayName = string.IsNullOrWhiteSpace(name) ? "New Set" : name.Trim()
         };
         _data.sets.Add(set);
         Save();
+        RefreshSets();
         return set;
     }
 
     public static bool Rename(string id, string name)
     {
-        var set = Find(id);
+        SetData set = Find(id);
         if (set == null || set.isDefault || string.IsNullOrWhiteSpace(name)) return false;
         set.displayName = name.Trim();
         Save();
@@ -66,58 +84,188 @@ public static class BagSetLibraryStore
         if (index < 0) return false;
         _data.sets.RemoveAt(index);
         Save();
+        RefreshSets();
         return true;
     }
 
     public static bool SetBag(string setId, BagKind kind, string bagReference)
     {
-        var set = Find(setId);
-        if (set == null) return false;
+        SetData set = Find(setId);
+        // Official pairings are defined only by their ScriptableObject assets.
+        if (set == null || set.isDefault) return false;
+
         if (kind == BagKind.Regular) set.numberBag = bagReference ?? "";
         else set.monsterBag = bagReference ?? "";
         Save();
         return true;
     }
 
-    public static string GetBag(SetData set, BagKind kind) =>
-        set == null ? "" : (kind == BagKind.Regular ? set.numberBag : set.monsterBag);
+    public static string GetBag(SetData set, BagKind kind)
+    {
+        if (set == null) return "";
+        if (!set.isDefault)
+            return kind == BagKind.Regular ? set.numberBag ?? "" : set.monsterBag ?? "";
+
+        BagLibrary library = kind == BagKind.Regular ? set.regularLibrary : set.monsterLibrary;
+        BagDefinition definition = kind == BagKind.Regular ? set.regularDefinition : set.monsterDefinition;
+        if (library == null || definition == null) return "";
+        int index = library.IndexOf(definition);
+        return index >= 0 ? "official:" + index : "";
+    }
+
+    public static BagDefinition GetOfficialDefinition(SetData set, BagKind kind)
+    {
+        if (set == null || !set.isDefault) return null;
+        return kind == BagKind.Regular ? set.regularDefinition : set.monsterDefinition;
+    }
+
+    public static BagLibrary GetOfficialLibrary(BagKind kind)
+    {
+        EnsureLoaded();
+        BagManager manager = BagManager.Instance;
+        BagLibrary activeLibrary = manager == null ? null :
+            (kind == BagKind.Regular ? manager.Library : manager.MonsterLibrary);
+        if (activeLibrary != null) return activeLibrary;
+
+        foreach (BagSetDefinition asset in _officialAssets)
+        {
+            if (asset == null) continue;
+            BagLibrary library = kind == BagKind.Regular ? asset.regularLibrary : asset.monsterLibrary;
+            if (library != null) return library;
+        }
+        return null;
+    }
+
+    public static BagDefinition GetOfficialDefinition(BagKind kind, int index)
+    {
+        BagLibrary library = GetOfficialLibrary(kind);
+        return library != null ? library.Get(index) : null;
+    }
+
+    public static string GetBagDisplayName(SetData set, BagKind kind)
+    {
+        if (set == null) return "Empty";
+        if (set.isDefault)
+        {
+            BagLibrary library = kind == BagKind.Regular ? set.regularLibrary : set.monsterLibrary;
+            BagDefinition definition = kind == BagKind.Regular ? set.regularDefinition : set.monsterDefinition;
+            if (definition == null) return "Empty";
+            int index = library != null ? library.IndexOf(definition) : -1;
+            return index >= 0 ? library.GetName(index) : definition.name;
+        }
+
+        string reference = GetBag(set, kind);
+        if (string.IsNullOrEmpty(reference)) return "Empty";
+        if (reference.StartsWith("custom:"))
+        {
+            CustomBagLibraryStore.CustomBagData bag =
+                CustomBagLibraryStore.Find(reference.Substring("custom:".Length));
+            return bag != null ? bag.displayName : "Missing Bag";
+        }
+        if (reference.StartsWith("official:"))
+        {
+            int index;
+            if (int.TryParse(reference.Substring("official:".Length), out index))
+            {
+                BagLibrary library = GetOfficialLibrary(kind);
+                if (library != null && index >= 0 && index < library.Count)
+                    return library.GetName(index);
+            }
+        }
+        return "Missing Bag";
+    }
 
     private static void EnsureLoaded()
     {
         if (_data != null) return;
+
         _data = new Data();
+        _officialAssets = Resources.LoadAll<BagSetDefinition>(ResourcesPath);
+        Array.Sort(_officialAssets, (a, b) =>
+        {
+            if (a == null) return b == null ? 0 : 1;
+            if (b == null) return -1;
+            int order = a.sortOrder.CompareTo(b.sortOrder);
+            return order != 0 ? order : string.CompareOrdinal(a.id, b.id);
+        });
+
         if (File.Exists(SavePath))
         {
             try
             {
-                var loaded = JsonUtility.FromJson<Data>(File.ReadAllText(SavePath));
+                Data loaded = JsonUtility.FromJson<Data>(File.ReadAllText(SavePath));
                 if (loaded == null || loaded.version != CurrentVersion || loaded.sets == null)
                     throw new InvalidDataException("Invalid bag-set save.");
                 _data = loaded;
             }
             catch (Exception e)
             {
-                Debug.LogError("[BagSetLibraryStore] Could not load bag sets: " + e.Message);
-                try { File.Copy(SavePath, SavePath + ".corrupt-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss"), true); }
+                Debug.LogError("[BagSetLibraryStore] Could not load custom bag sets: " + e.Message);
+                try
+                {
+                    File.Copy(SavePath, SavePath + ".corrupt-" +
+                        DateTime.UtcNow.ToString("yyyyMMddHHmmss"), true);
+                }
                 catch (Exception backupError) { Debug.LogWarning(backupError.Message); }
                 _data = new Data();
             }
         }
 
-        AddDefault("default-level-one", "Level One", "official:0", "official:0");
-        AddDefault("default-level-two", "Level Two", "official:1", "");
-        AddDefault("default-scrabble", "Scrabble Bag", "official:2", "");
-        AddDefault("default-all-symbols", "All Symbols", "official:3", "official:1");
-        Save();
+        // Remove legacy built-in records so old BagSets.json files cannot
+        // override the asset definitions or retain obsolete bag index mappings.
+        var officialIds = new HashSet<string>();
+        foreach (BagSetDefinition asset in _officialAssets)
+            if (asset != null && !string.IsNullOrWhiteSpace(asset.id))
+                officialIds.Add(asset.id);
+
+        int removed = _data.sets.RemoveAll(s =>
+            s == null || s.isDefault || string.IsNullOrWhiteSpace(s.id) || officialIds.Contains(s.id));
+        if (removed > 0) Save();
+
+        RefreshSets();
+        if (_officialAssets.Length == 0)
+            Debug.LogWarning("[BagSetLibraryStore] No official BagSetDefinition assets were found in Resources/BagSets.");
     }
 
-    private static void AddDefault(string id, string name, string number, string monster)
+    private static void RefreshSets()
     {
-        if (_data.sets.Exists(s => s != null && s.id == id)) return;
-        _data.sets.Add(new SetData {
-            id = id, displayName = name, isDefault = true,
-            numberBag = number, monsterBag = monster
-        });
+        _allSets = new List<SetData>();
+
+        var seenIds = new HashSet<string>();
+        foreach (BagSetDefinition asset in _officialAssets)
+        {
+            if (asset == null || string.IsNullOrWhiteSpace(asset.id)) continue;
+            if (!seenIds.Add(asset.id))
+            {
+                Debug.LogError("[BagSetLibraryStore] Duplicate official bag-set ID: " + asset.id);
+                continue;
+            }
+
+            var officialSet = new SetData
+            {
+                id = asset.id,
+                displayName = string.IsNullOrWhiteSpace(asset.displayName) ? asset.name : asset.displayName,
+                isDefault = true,
+                regularLibrary = asset.regularLibrary,
+                monsterLibrary = asset.monsterLibrary,
+                regularDefinition = asset.regularBag,
+                monsterDefinition = asset.monsterBag
+            };
+            // Keep the legacy reference fields populated for callers that
+            // inspect SetData directly; GetBag still resolves from asset refs.
+            officialSet.numberBag = GetBag(officialSet, BagKind.Regular);
+            officialSet.monsterBag = GetBag(officialSet, BagKind.Monster);
+            _allSets.Add(officialSet);
+        }
+
+        foreach (SetData custom in _data.sets)
+        {
+            if (custom == null || string.IsNullOrWhiteSpace(custom.id) || seenIds.Contains(custom.id))
+                continue;
+            seenIds.Add(custom.id);
+            custom.isDefault = false;
+            _allSets.Add(custom);
+        }
     }
 
     private static string SavePath => Path.Combine(Application.persistentDataPath, FileName);
@@ -130,6 +278,9 @@ public static class BagSetLibraryStore
             Directory.CreateDirectory(Application.persistentDataPath);
             File.WriteAllText(SavePath, JsonUtility.ToJson(_data, true));
         }
-        catch (Exception e) { Debug.LogError("[BagSetLibraryStore] Could not save bag sets: " + e.Message); }
+        catch (Exception e)
+        {
+            Debug.LogError("[BagSetLibraryStore] Could not save custom bag sets: " + e.Message);
+        }
     }
 }
