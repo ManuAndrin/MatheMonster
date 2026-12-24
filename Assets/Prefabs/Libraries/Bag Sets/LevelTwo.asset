@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a0b1c2d3e4f567890123456789abcdef, type: 3}
+  m_Name: LevelTwo
+  m_EditorClassIdentifier: 
+  id: default-level-two
+  displayName: Level Two
+  sortOrder: 1
+  regularLibrary: {fileID: 11400000, guid: c009cb2a86bf61747a966e1be90e481d, type: 2}
+  monsterLibrary: {fileID: 11400000, guid: 7ba1078c0d68975448ad114faa4337b7, type: 2}
+  regularBag: {fileID: 11400000, guid: 7588d94ff90d6104f94ad756e9c6b296, type: 2}
+  monsterBag: {fileID: 11400000, guid: 5c2dbefbd1cacb245b381b70b759f67d, type: 2}
