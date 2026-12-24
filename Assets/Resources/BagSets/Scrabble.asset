@@ -15,5 +15,7 @@ MonoBehaviour:
   id: default-scrabble
   displayName: Scrabble Bag
   sortOrder: 2
+  regularLibrary: {fileID: 11400000, guid: c009cb2a86bf61747a966e1be90e481d, type: 2}
+  monsterLibrary: {fileID: 11400000, guid: 7ba1078c0d68975448ad114faa4337b7, type: 2}
   regularBag: {fileID: 11400000, guid: 64bf5ba187617164d8969238414fc6ed, type: 2}
   monsterBag: {fileID: 0}
