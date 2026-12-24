@@ -782,7 +782,6 @@ public class MainMenuUI : MonoBehaviour
             ? BagSetLibraryStore.GetOfficialDefinition(set, kind)
             : null;
         CustomBagLibraryStore.CustomBagData custom = null;
-        BagManager manager = BagManager.Instance;
         if (definition == null && reference.StartsWith("official:"))
         {
             int index;
@@ -828,6 +827,12 @@ public class MainMenuUI : MonoBehaviour
 
     private void DrawBagPicker(Rect rect, BagSetLibraryStore.SetData set, BagKind kind)
     {
+        if (set == null || set.isDefault)
+        {
+            _bagPickerOpen = false;
+            return;
+        }
+
         GUI.Box(rect, GUIContent.none, _panelBoxStyle);
         GUI.Label(new Rect(rect.x + 12f, rect.y + 8f, rect.width - 124f, 36f),
             "Add " + (kind == BagKind.Monster ? "Monster" : "Number") + " Bag", _sectionStyle);
