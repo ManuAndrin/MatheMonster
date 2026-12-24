@@ -443,7 +443,7 @@ public class MainMenuUI : MonoBehaviour
     private void DrawBagSetOverviewSlot(Rect rect, BagSetLibraryStore.SetData set, BagKind kind, Color color)
     {
         string reference = BagSetLibraryStore.GetBag(set, kind);
-        string bagName = string.IsNullOrEmpty(reference) ? "Empty" : GetBagReferenceName(BagManager.Instance, kind, reference);
+        string bagName = BagSetLibraryStore.GetBagDisplayName(set, kind);
         Color old = GUI.backgroundColor;
         GUI.backgroundColor = color;
         GUI.Box(rect, bagName, _sideButtonStyle);
@@ -467,7 +467,7 @@ public class MainMenuUI : MonoBehaviour
         }
 
         GUI.Label(new Rect(body.x + 104f, body.y, body.width - 230f, 36f), set.displayName, _sectionStyle);
-        if (GUI.Button(new Rect(body.xMax - 116f, body.y, 108f, 32f), "Edit", _sideButtonStyle))
+        if (GUI.Button(new Rect(body.xMax - 116f, body.y, 108f, 32f), "Copy Set", _sideButtonStyle))
             BeginSetCopy(set);
         if (!set.isDefault)
         {
@@ -578,6 +578,22 @@ public class MainMenuUI : MonoBehaviour
     private void DrawBagSetSidePanel(Rect rect, BagSetLibraryStore.SetData set, BagKind kind, string title)
     {
         string reference = BagSetLibraryStore.GetBag(set, kind);
+
+        // Official set contents and pairings come only from their assets.
+        // They can be inspected, but not replaced, removed, or edited here.
+        if (set.isDefault)
+        {
+            GUI.Box(rect, GUIContent.none, _panelBoxStyle);
+            GUI.Label(new Rect(rect.x + 14f, rect.y + 12f, rect.width - 28f, 34f), title, _sectionStyle);
+            GUI.Label(new Rect(rect.x + 16f, rect.y + 48f, rect.width - 32f, 36f),
+                BagSetLibraryStore.GetBagDisplayName(set, kind), _sectionStyle);
+            DrawBagSlotPreview(new Rect(rect.x + 14f, rect.y + 88f, rect.width - 28f, 76f),
+                kind, reference, set);
+            GUI.Label(new Rect(rect.x + 14f, rect.yMax - 44f, rect.width - 28f, 36f),
+                "Official asset — read-only. Copy this set to customize it.", _hintStyle);
+            return;
+        }
+
         if (_bagPickerOpen && _bagPickerKind == kind)
         {
             DrawBagPicker(rect, set, kind);
@@ -650,8 +666,8 @@ public class MainMenuUI : MonoBehaviour
     {
         BagManager manager = BagManager.Instance;
         if (manager == null || manager.IsOnline || set == null) return;
-        ApplyBagReference(manager, BagKind.Regular, set.numberBag);
-        ApplyBagReference(manager, BagKind.Monster, set.monsterBag);
+        ApplyBagReference(manager, BagKind.Regular, BagSetLibraryStore.GetBag(set, BagKind.Regular));
+        ApplyBagReference(manager, BagKind.Monster, BagSetLibraryStore.GetBag(set, BagKind.Monster));
     }
 
     private void ApplyBagReference(BagManager manager, BagKind kind, string reference)
@@ -698,7 +714,7 @@ public class MainMenuUI : MonoBehaviour
         GUI.Box(rect, GUIContent.none, _panelBoxStyle);
         GUI.Label(new Rect(rect.x + 8f, rect.y + 8f, rect.width - 16f, 32f), title, _sectionStyle);
         string reference = BagSetLibraryStore.GetBag(set, kind);
-        string bagName = GetBagReferenceName(BagManager.Instance, kind, reference);
+        string bagName = BagSetLibraryStore.GetBagDisplayName(set, kind);
         if (string.IsNullOrEmpty(reference))
         {
             GUI.Label(new Rect(rect.x + 12f, rect.y + 58f, rect.width - 24f, 42f),
@@ -715,7 +731,7 @@ public class MainMenuUI : MonoBehaviour
         }
 
         GUI.Label(new Rect(rect.x + 12f, rect.y + 54f, rect.width - 24f, 42f), bagName, _sectionStyle);
-        DrawBagSlotPreview(new Rect(rect.x + 12f, rect.y + 98f, rect.width - 24f, 72f), kind, reference);
+        DrawBagSlotPreview(new Rect(rect.x + 12f, rect.y + 98f, rect.width - 24f, 72f), kind, reference, set);
         if (GUI.Button(new Rect(rect.x + 12f, rect.y + 176f, rect.width - 24f, 34f), "Edit Bag", _sideButtonStyle))
         {
             OpenBagReference(kind, reference);
@@ -750,12 +766,15 @@ public class MainMenuUI : MonoBehaviour
         }
     }
 
-    private void DrawBagSlotPreview(Rect rect, BagKind kind, string reference)
+    private void DrawBagSlotPreview(Rect rect, BagKind kind, string reference,
+        BagSetLibraryStore.SetData set = null)
     {
-        BagDefinition definition = null;
+        BagDefinition definition = set != null && set.isDefault
+            ? BagSetLibraryStore.GetOfficialDefinition(set, kind)
+            : null;
         CustomBagLibraryStore.CustomBagData custom = null;
         BagManager manager = BagManager.Instance;
-        if (reference.StartsWith("official:"))
+        if (definition == null && reference.StartsWith("official:"))
         {
             int index;
             BagLibrary library = manager == null ? null :
@@ -1003,7 +1022,7 @@ public class MainMenuUI : MonoBehaviour
         }
 
         BagSetLibraryStore.SetData ownerSet = BagSetLibraryStore.Find(_selectedBagSetId);
-        if (ownerSet != null)
+        if (ownerSet != null && !ownerSet.isDefault)
         {
             if (GUI.Button(new Rect(right.x + 16f, top, 112f, 28f), "Replace Bag", _sideButtonStyle))
             {
@@ -1019,7 +1038,7 @@ public class MainMenuUI : MonoBehaviour
                 return;
             }
         }
-        top += ownerSet != null ? 34f : 4f;
+        top += ownerSet != null && !ownerSet.isDefault ? 34f : 4f;
 
         float gap = 10f;
         float panelWidth = showLibrary ? (right.width - 30f - gap) * 0.5f : right.width - 20f;
