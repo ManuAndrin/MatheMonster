@@ -114,9 +114,57 @@ public class BagManager : NetworkBehaviour
 
             _regularCustomBagId = PlayerPrefs.GetString("RegularCustomBagId", "");
             _monsterCustomBagId = PlayerPrefs.GetString("MonsterCustomBagId", "");
+
+            // The main menu scene has no BagManager, so it saves only the
+            // selected set ID. Resolve its asset-backed pairing once this
+            // scene's BagManager and its libraries are available.
+            ApplySavedBagSetSelection();
+
             ResetOffline(BagKind.Regular);
             ResetOffline(BagKind.Monster);
         }
+    }
+
+    
+    private void ApplySavedBagSetSelection()
+    {
+        string selectedSetId = PlayerPrefs.GetString("SelectedBagSetId", "");
+        if (string.IsNullOrWhiteSpace(selectedSetId)) return;
+
+        BagSetLibraryStore.SetData set = BagSetLibraryStore.Find(selectedSetId);
+        if (set == null) return;
+
+        ApplySavedBagReference(BagKind.Regular, BagSetLibraryStore.GetBag(set, BagKind.Regular));
+        ApplySavedBagReference(BagKind.Monster, BagSetLibraryStore.GetBag(set, BagKind.Monster));
+    }
+
+    private void ApplySavedBagReference(BagKind kind, string reference)
+    {
+        if (string.IsNullOrEmpty(reference))
+        {
+            RequestClearBag(kind);
+            return;
+        }
+
+        if (reference.StartsWith("official:"))
+        {
+            int index;
+            if (int.TryParse(reference.Substring("official:".Length), out index))
+                RequestSelectBag(kind, index);
+            else
+                RequestClearBag(kind);
+            return;
+        }
+
+        if (reference.StartsWith("custom:"))
+        {
+            string customId = reference.Substring("custom:".Length);
+            if (!RequestSelectCustomBag(kind, customId))
+                RequestClearBag(kind);
+            return;
+        }
+
+        RequestClearBag(kind);
     }
 
     public override void OnNetworkSpawn()
