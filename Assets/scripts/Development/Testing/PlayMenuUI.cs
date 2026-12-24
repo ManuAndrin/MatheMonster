@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// Minimal context menu for single-player Play Mode. It exposes only selection
-/// copy/paste and the protected mini-board clear action.
+/// copy and paste actions.
 /// </summary>
 public sealed class PlayMenuUI : BaseMenuUI
 {
@@ -39,10 +39,6 @@ public sealed class PlayMenuUI : BaseMenuUI
         if (GUILayout.Button("PASTE", _actionButtonStyle) && board != null)
             LassoSelection.PasteFormation(board, originCell);
         GUILayout.EndHorizontal();
-
-        GUILayout.Space(8f);
-        if (GUILayout.Button("CLEAR MINI", _actionButtonStyle))
-            BagActions.ClearMiniBoard();
 
         GUILayout.EndArea();
     }
