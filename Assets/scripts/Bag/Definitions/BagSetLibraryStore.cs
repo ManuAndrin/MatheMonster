@@ -119,6 +119,29 @@ public static class BagSetLibraryStore
         return kind == BagKind.Regular ? set.regularDefinition : set.monsterDefinition;
     }
 
+    public static BagLibrary GetOfficialLibrary(BagKind kind)
+    {
+        EnsureLoaded();
+        BagManager manager = BagManager.Instance;
+        BagLibrary activeLibrary = manager == null ? null :
+            (kind == BagKind.Regular ? manager.Library : manager.MonsterLibrary);
+        if (activeLibrary != null) return activeLibrary;
+
+        foreach (BagSetDefinition asset in _officialAssets)
+        {
+            if (asset == null) continue;
+            BagLibrary library = kind == BagKind.Regular ? asset.regularLibrary : asset.monsterLibrary;
+            if (library != null) return library;
+        }
+        return null;
+    }
+
+    public static BagDefinition GetOfficialDefinition(BagKind kind, int index)
+    {
+        BagLibrary library = GetOfficialLibrary(kind);
+        return library != null ? library.Get(index) : null;
+    }
+
     public static string GetBagDisplayName(SetData set, BagKind kind)
     {
         if (set == null) return "Empty";
@@ -144,18 +167,7 @@ public static class BagSetLibraryStore
             int index;
             if (int.TryParse(reference.Substring("official:".Length), out index))
             {
-                BagManager manager = BagManager.Instance;
-                BagLibrary library = manager == null ? null :
-                    (kind == BagKind.Regular ? manager.Library : manager.MonsterLibrary);
-                if (library == null)
-                {
-                    foreach (BagSetDefinition asset in _officialAssets)
-                    {
-                        if (asset == null) continue;
-                        library = kind == BagKind.Regular ? asset.regularLibrary : asset.monsterLibrary;
-                        if (library != null) break;
-                    }
-                }
+                BagLibrary library = GetOfficialLibrary(kind);
                 if (library != null && index >= 0 && index < library.Count)
                     return library.GetName(index);
             }
