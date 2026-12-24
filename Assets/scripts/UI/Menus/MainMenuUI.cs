@@ -442,7 +442,6 @@ public class MainMenuUI : MonoBehaviour
 
     private void DrawBagSetOverviewSlot(Rect rect, BagSetLibraryStore.SetData set, BagKind kind, Color color)
     {
-        string reference = BagSetLibraryStore.GetBag(set, kind);
         string bagName = BagSetLibraryStore.GetBagDisplayName(set, kind);
         Color old = GUI.backgroundColor;
         GUI.backgroundColor = color;
@@ -715,6 +714,17 @@ public class MainMenuUI : MonoBehaviour
         GUI.Label(new Rect(rect.x + 8f, rect.y + 8f, rect.width - 16f, 32f), title, _sectionStyle);
         string reference = BagSetLibraryStore.GetBag(set, kind);
         string bagName = BagSetLibraryStore.GetBagDisplayName(set, kind);
+
+        if (set.isDefault)
+        {
+            GUI.Label(new Rect(rect.x + 12f, rect.y + 54f, rect.width - 24f, 42f), bagName, _sectionStyle);
+            DrawBagSlotPreview(new Rect(rect.x + 12f, rect.y + 98f, rect.width - 24f, 72f),
+                kind, reference, set);
+            GUI.Label(new Rect(rect.x + 12f, rect.yMax - 42f, rect.width - 24f, 34f),
+                "Official bag — read-only.", _hintStyle);
+            return;
+        }
+
         if (string.IsNullOrEmpty(reference))
         {
             GUI.Label(new Rect(rect.x + 12f, rect.y + 58f, rect.width - 24f, 42f),
@@ -993,7 +1003,8 @@ public class MainMenuUI : MonoBehaviour
         }
 
         GUI.Label(new Rect(right.x + 16f, right.y + 8f, right.width - 126f, 34f), bagName, _sectionStyle);
-        if (GUI.Button(new Rect(right.xMax - 102f, right.y + 8f, 86f, 28f), "Edit", _sideButtonStyle))
+        if (GUI.Button(new Rect(right.xMax - 102f, right.y + 8f, 86f, 28f),
+            custom != null ? "Copy Bag" : "Copy to Custom", _sideButtonStyle))
         {
             string editSourceReference = custom != null
                 ? "custom:" + custom.id
