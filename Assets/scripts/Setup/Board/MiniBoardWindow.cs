@@ -159,6 +159,47 @@ public class MiniBoardWindow : MonoBehaviour
         CreateCalculator(canvasTransform, asBottomStrip);
     }
 
+    public void CreateClearMiniButton(Transform canvasTransform)
+    {
+        if (canvasTransform == null) return;
+
+        // The calculator occupies x=20..420 and y=20..110 in the floating
+        // Play layout. Keep this compact button centered beside it.
+        var buttonGo = new GameObject("ClearMiniButton");
+        buttonGo.transform.SetParent(canvasTransform, false);
+        var rect = buttonGo.AddComponent<RectTransform>();
+        buttonGo.AddComponent<CanvasRenderer>();
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.zero;
+        rect.pivot = Vector2.zero;
+        rect.anchoredPosition = new Vector2(432f, 46f);
+        rect.sizeDelta = new Vector2(104f, 38f);
+
+        var image = buttonGo.AddComponent<Image>();
+        image.color = new Color(0x30 / 255f, 0xBA / 255f, 0xB3 / 255f, 1f);
+
+        var labelGo = new GameObject("Label");
+        labelGo.transform.SetParent(buttonGo.transform, false);
+        var labelRect = labelGo.AddComponent<RectTransform>();
+        labelGo.AddComponent<CanvasRenderer>();
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = new Vector2(3f, 2f);
+        labelRect.offsetMax = new Vector2(-3f, -2f);
+
+        var label = labelGo.AddComponent<Text>();
+        label.text = "CLEAR MINI";
+        label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        label.fontSize = 13;
+        label.fontStyle = FontStyle.Bold;
+        label.alignment = TextAnchor.MiddleCenter;
+        label.color = new Color(0x18 / 255f, 0x1E / 255f, 0x28 / 255f);
+
+        var button = buttonGo.AddComponent<Button>();
+        button.targetGraphic = image;
+        button.onClick.AddListener(BagActions.ClearMiniBoard);
+    }
+
     private void CreateCalculator(Transform canvasTransform, bool asBottomStrip)
     {
         var root = new GameObject("MiniBoardCalculator");
