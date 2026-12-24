@@ -697,14 +697,8 @@ public class BagManager : NetworkBehaviour
 #if UNITY_EDITOR
     internal void SaveActiveDefinitionFromPool()
     {
-        var def = ActiveDefinition(ActiveDrawBag);
-        if (def == null) return;
-        def.entries.Clear();
-        var pool = IsOnline ? (IEnumerable<BagEntryState>)GetNetworkPool(ActiveDrawBag) : GetOfflinePool(ActiveDrawBag);
-        foreach (var e in pool)
-            def.entries.Add(new BagDefinition.Entry { content = e.Content.ToString(), count = e.Count });
-        UnityEditor.EditorUtility.SetDirty(def);
-        UnityEditor.AssetDatabase.SaveAssets();
+        // Runtime pool state must never be written back into official assets.
+        Debug.LogWarning("[BagManager] Saving live bag contents into official BagDefinition assets is disabled. Edit the asset directly in the Unity Inspector.");
     }
 #endif
 }
