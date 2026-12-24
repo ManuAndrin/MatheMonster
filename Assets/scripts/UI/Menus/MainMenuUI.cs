@@ -837,7 +837,6 @@ public class MainMenuUI : MonoBehaviour
             return;
         }
 
-        BagManager manager = BagManager.Instance;
         BagLibrary library = BagSetLibraryStore.GetOfficialLibrary(kind);
         int officialCount = library != null ? library.Count : 0;
         int customCount = 0;
@@ -1230,9 +1229,7 @@ public class MainMenuUI : MonoBehaviour
         {
             int index;
             if (!int.TryParse(reference.Substring("official:".Length), out index)) return null;
-            BagManager manager = BagManager.Instance;
-            BagLibrary library = manager == null ? null :
-                (kind == BagKind.Monster ? manager.MonsterLibrary : manager.Library);
+            BagLibrary library = BagSetLibraryStore.GetOfficialLibrary(kind);
             BagDefinition definition = library != null ? library.Get(index) : null;
             if (definition == null || definition.entries == null) return null;
             foreach (var entry in definition.entries)
