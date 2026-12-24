@@ -220,7 +220,7 @@ public static class BagSetLibraryStore
                 continue;
             }
 
-            _allSets.Add(new SetData
+            var officialSet = new SetData
             {
                 id = asset.id,
                 displayName = string.IsNullOrWhiteSpace(asset.displayName) ? asset.name : asset.displayName,
@@ -229,7 +229,12 @@ public static class BagSetLibraryStore
                 monsterLibrary = asset.monsterLibrary,
                 regularDefinition = asset.regularBag,
                 monsterDefinition = asset.monsterBag
-            });
+            };
+            // Keep the legacy reference fields populated for callers that
+            // inspect SetData directly; GetBag still resolves from asset refs.
+            officialSet.numberBag = GetBag(officialSet, BagKind.Regular);
+            officialSet.monsterBag = GetBag(officialSet, BagKind.Monster);
+            _allSets.Add(officialSet);
         }
 
         foreach (SetData custom in _data.sets)
