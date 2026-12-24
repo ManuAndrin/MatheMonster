@@ -15,5 +15,7 @@ MonoBehaviour:
   id: default-level-one
   displayName: Level One
   sortOrder: 0
+  regularLibrary: {fileID: 11400000, guid: c009cb2a86bf61747a966e1be90e481d, type: 2}
+  monsterLibrary: {fileID: 11400000, guid: 7ba1078c0d68975448ad114faa4337b7, type: 2}
   regularBag: {fileID: 11400000, guid: 1cc3bdb4cc3df2b4b9083d5fc7001d7a, type: 2}
   monsterBag: {fileID: 11400000, guid: 14475a1282755ea479bda5ec78e33ae8, type: 2}
