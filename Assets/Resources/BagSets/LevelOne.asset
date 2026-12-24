@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a0b1c2d3e4f567890123456789abcdef, type: 3}
+  m_Name: LevelOne
+  m_EditorClassIdentifier: 
+  id: default-level-one
+  displayName: Level One
+  sortOrder: 0
+  regularBag: {fileID: 11400000, guid: 1cc3bdb4cc3df2b4b9083d5fc7001d7a, type: 2}
+  monsterBag: {fileID: 11400000, guid: 14475a1282755ea479bda5ec78e33ae8, type: 2}
