@@ -15,7 +15,7 @@ MonoBehaviour:
   bags:
   - displayName: MonsterLevelOne
     definition: {fileID: 11400000, guid: 14475a1282755ea479bda5ec78e33ae8, type: 2}
-  - displayName: MonsterLevelTwo
-    definition: {fileID: 11400000, guid: 5c2dbefbd1cacb245b381b70b759f67d, type: 2}
   - displayName: AllMonsters
     definition: {fileID: 11400000, guid: 13fcbe401615be245b27e8684b2c2f5d, type: 2}
+  - displayName: MonsterLevelTwo
+    definition: {fileID: 11400000, guid: 5c2dbefbd1cacb245b381b70b759f67d, type: 2}
