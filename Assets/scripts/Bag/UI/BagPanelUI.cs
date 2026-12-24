@@ -166,8 +166,11 @@ public class BagPanelUI : MonoBehaviour
         var bagManager = BagManager.Instance;
         if (bagManager == null) return;
 
+        bool canEdit = !bagManager.IsOnline &&
+            !string.IsNullOrEmpty(bagManager.GetActiveCustomBagId(_currentKind));
         GUILayout.Label("Pool", _sectionStyle);
-        GUILayout.Label($"{bagManager.RemainingCount(_currentKind)} balls remaining", _hintStyle);
+        GUILayout.Label($"{bagManager.RemainingCount(_currentKind)} balls remaining" +
+            (canEdit ? "" : " — read-only"), _hintStyle);
         GUILayout.Space(4);
 
         _poolScroll = GUILayout.BeginScrollView(_poolScroll, GUILayout.Height(220));
@@ -188,26 +191,29 @@ public class BagPanelUI : MonoBehaviour
                 GUILayout.Label("× " + count, _countStyle, GUILayout.Width(60));
                 GUILayout.FlexibleSpace();
 
-                if (GUILayout.Button("−", _smallButtonStyle,
-                                     GUILayout.Width(32), GUILayout.Height(28)))
+                if (canEdit)
                 {
-                    bagManager.RequestSetEntryCount(_currentKind, content, count - 1);
-                    GUIUtility.ExitGUI();
-                    return;
-                }
-                if (GUILayout.Button("+", _smallButtonStyle,
-                                     GUILayout.Width(32), GUILayout.Height(28)))
-                {
-                    bagManager.RequestAddEntry(_currentKind, content, 1);
-                    GUIUtility.ExitGUI();
-                    return;
-                }
-                if (GUILayout.Button("✕", _dangerButtonStyle,
-                                     GUILayout.Width(32), GUILayout.Height(28)))
-                {
-                    bagManager.RequestSetEntryCount(_currentKind, content, 0);
-                    GUIUtility.ExitGUI();
-                    return;
+                    if (GUILayout.Button("−", _smallButtonStyle,
+                                         GUILayout.Width(32), GUILayout.Height(28)))
+                    {
+                        bagManager.RequestSetEntryCount(_currentKind, content, count - 1);
+                        GUIUtility.ExitGUI();
+                        return;
+                    }
+                    if (GUILayout.Button("+", _smallButtonStyle,
+                                         GUILayout.Width(32), GUILayout.Height(28)))
+                    {
+                        bagManager.RequestAddEntry(_currentKind, content, 1);
+                        GUIUtility.ExitGUI();
+                        return;
+                    }
+                    if (GUILayout.Button("✕", _dangerButtonStyle,
+                                         GUILayout.Width(32), GUILayout.Height(28)))
+                    {
+                        bagManager.RequestSetEntryCount(_currentKind, content, 0);
+                        GUIUtility.ExitGUI();
+                        return;
+                    }
                 }
 
                 GUILayout.EndHorizontal();
@@ -222,6 +228,16 @@ public class BagPanelUI : MonoBehaviour
     {
         var bagManager = BagManager.Instance;
         if (bagManager == null) return;
+
+        bool canEdit = !bagManager.IsOnline &&
+            !string.IsNullOrEmpty(bagManager.GetActiveCustomBagId(_currentKind));
+        if (!canEdit)
+        {
+            GUILayout.Label(
+                "Official bags are read-only. Copy an official bag to a custom bag in Collection to edit it.",
+                _hintStyle);
+            return;
+        }
 
         GUILayout.Label("Add entry", _sectionStyle);
         GUILayout.Space(4);
@@ -244,7 +260,7 @@ public class BagPanelUI : MonoBehaviour
             {
                 bagManager.RequestAddEntry(_currentKind, _newEntryContent, count);
                 _newEntryContent = "";
-                _newEntryCount   = "1";
+                _newEntryCount = "1";
                 GUIUtility.ExitGUI();
             }
         }
